@@ -36,23 +36,34 @@ export function useWebRTC(): UseWebRTCReturn {
     // Handle ICE candidates
     peerConnection.onicecandidate = (event) => {
       if (event.candidate) {
+        console.log('ICE candidate generated:', event.candidate);
         // Emit ICE candidate through socket
         const socket = (window as any).webrtcSocket;
-        if (socket && socket.readyState === WebSocket.OPEN) {
+        if (socket && socket.connected) {
           socket.emit('ice-candidate', { candidate: event.candidate });
+          console.log('ICE candidate sent via socket');
+        } else {
+          console.warn('Socket not available for ICE candidate');
         }
       }
     };
 
     // Handle remote stream
     peerConnection.ontrack = (event) => {
+      console.log('Remote track received:', event);
       const [stream] = event.streams;
+      console.log('Setting remote stream:', stream);
       setRemoteStream(stream);
     };
 
     // Handle connection state changes
     peerConnection.onconnectionstatechange = () => {
       console.log('Connection state:', peerConnection.connectionState);
+    };
+
+    // Handle ICE connection state changes
+    peerConnection.oniceconnectionstatechange = () => {
+      console.log('ICE connection state:', peerConnection.iceConnectionState);
     };
 
     return peerConnection;
@@ -76,8 +87,6 @@ export function useWebRTC(): UseWebRTCReturn {
       stream.getTracks().forEach((track) => {
         peerConnection.addTrack(track, stream);
       });
-
-      return stream;
     } catch (error) {
       console.error('Error accessing media devices:', error);
       throw error;
@@ -92,24 +101,36 @@ export function useWebRTC(): UseWebRTCReturn {
   }, [localStream]);
 
   const createOffer = useCallback(async () => {
+    console.log('🔧 Creating offer...');
     const peerConnection = createPeerConnection();
     
     // Add local stream tracks if available
     if (localStream) {
+      console.log('Adding local stream tracks to peer connection');
       localStream.getTracks().forEach((track) => {
+        console.log('Adding track:', track.kind, track.enabled);
         peerConnection.addTrack(track, localStream);
       });
+    } else {
+      console.warn('No local stream available when creating offer');
     }
 
+    console.log('Creating WebRTC offer...');
     const offer = await peerConnection.createOffer();
+    console.log('Setting local description...');
     await peerConnection.setLocalDescription(offer);
+    console.log('✅ Offer created successfully:', offer);
     return offer;
   }, [createPeerConnection, localStream]);
 
   const createAnswer = useCallback(async () => {
+    console.log('🔧 Creating answer...');
     const peerConnection = createPeerConnection();
+    console.log('Creating WebRTC answer...');
     const answer = await peerConnection.createAnswer();
+    console.log('Setting local description for answer...');
     await peerConnection.setLocalDescription(answer);
+    console.log('✅ Answer created successfully:', answer);
     return answer;
   }, [createPeerConnection]);
 

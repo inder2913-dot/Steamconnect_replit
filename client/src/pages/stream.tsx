@@ -77,12 +77,20 @@ export default function Stream() {
     };
 
     const handleOffer = async (data: { offer: RTCSessionDescriptionInit }) => {
-      if (!isReceiving) return;
+      console.log('Offer received:', data, 'isReceiving:', isReceiving);
+      if (!isReceiving) {
+        console.log('Ignoring offer - not receiving');
+        return;
+      }
       
       try {
+        console.log('Setting remote description...');
         await setRemoteDescription(data.offer);
+        console.log('Creating answer...');
         const answer = await createAnswer();
+        console.log('Answer created:', answer);
         socket.emit('answer', { answer });
+        console.log('Answer sent');
         setStreamStatus("Connected");
       } catch (error) {
         console.error('Error handling offer:', error);
@@ -91,10 +99,16 @@ export default function Stream() {
     };
 
     const handleAnswer = async (data: { answer: RTCSessionDescriptionInit }) => {
-      if (!isStreaming) return;
+      console.log('Answer received:', data, 'isStreaming:', isStreaming);
+      if (!isStreaming) {
+        console.log('Ignoring answer - not streaming');
+        return;
+      }
       
       try {
+        console.log('Setting remote description from answer...');
         await setRemoteDescription(data.answer);
+        console.log('Answer processed successfully');
         setConnectionStatus("Connected");
       } catch (error) {
         console.error('Error handling answer:', error);
@@ -125,10 +139,13 @@ export default function Stream() {
 
   const handleStartStreaming = async () => {
     try {
+      console.log('Starting local stream...');
       await startLocalStream();
+      console.log('Local stream started successfully');
       setIsStreaming(true);
       setConnectionStatus("Streaming");
       socket?.emit('join-as-sender');
+      console.log('Joined as sender');
     } catch (error) {
       console.error('Error starting stream:', error);
       setConnectionStatus("Error - Camera Access Denied");
@@ -143,9 +160,11 @@ export default function Stream() {
   };
 
   const handleJoinAsReceiver = async () => {
+    console.log('Joining as receiver...');
     setIsReceiving(true);
     setStreamStatus("Connecting...");
     socket?.emit('join-as-receiver');
+    console.log('Joined as receiver');
   };
 
   const handleLeaveStream = () => {
@@ -180,13 +199,19 @@ export default function Stream() {
     if (!socket) return;
 
     const handleReceiverJoined = async () => {
+      console.log('Receiver joined event received, isStreaming:', isStreaming, 'localStream:', !!localStream);
       if (isStreaming && localStream) {
         try {
+          console.log('Creating offer...');
           const offer = await createOffer();
+          console.log('Offer created successfully:', offer);
           socket.emit('offer', { offer });
+          console.log('Offer sent to receiver');
         } catch (error) {
           console.error('Error creating offer:', error);
         }
+      } else {
+        console.log('Not creating offer - isStreaming:', isStreaming, 'localStream:', !!localStream);
       }
     };
 
