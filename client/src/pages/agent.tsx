@@ -25,6 +25,14 @@ export default function AgentPortal() {
   
   const { toast } = useToast();
 
+  // Effect to set video source when remote stream changes
+  useEffect(() => {
+    if (remoteStream && remoteVideoRef.current) {
+      console.log('Agent: Setting remote video srcObject');
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream]);
+
   // Initialize socket connection
   useEffect(() => {
     const socketConnection = io();
@@ -111,29 +119,21 @@ export default function AgentPortal() {
     try {
       console.log('Agent joining as receiver...');
       
-      // Create peer connection
-      const pc = createPeerConnection();
-      setPeerConnection(pc);
+      // Only create peer connection if we don't have one
+      if (!peerConnection) {
+        const pc = createPeerConnection();
+        setPeerConnection(pc);
 
-      if (socket) {
-        socket.emit('join-as-receiver');
-        
-        socket.on('offer', async (offer) => {
-          console.log('Received offer from sender');
-          try {
-            await pc.setRemoteDescription(offer);
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            console.log('Answer created and set, sending to sender');
-            socket.emit('answer', answer);
-          } catch (err) {
-            console.error('Error handling offer:', err);
-          }
-        });
-
-        socket.on('ice-candidate', async (candidate) => {
-          await pc.addIceCandidate(candidate);
-        });
+        if (socket) {
+          socket.emit('join-as-receiver');
+          console.log('Agent emitted join-as-receiver');
+        }
+      } else {
+        console.log('Agent already has peer connection');
+        if (socket) {
+          socket.emit('join-as-receiver');
+          console.log('Agent re-emitted join-as-receiver');
+        }
       }
 
     } catch (error) {
@@ -158,12 +158,7 @@ export default function AgentPortal() {
       console.log('Agent received remote stream from user');
       const stream = event.streams[0];
       setRemoteStream(stream);
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = stream;
-      }
       setIsVideoSessionActive(true);
-      
-      // Agent just receives - no need to echo back
       
       toast({
         title: 'Video Stream Connected',
