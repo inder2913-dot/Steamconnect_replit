@@ -312,7 +312,7 @@ export function AnnotationCanvas({
               onClick={() => setCurrentTool('pen')}
               className="flex items-center justify-center"
             >
-              ✏️ Pen
+              <i className="fas fa-pen text-sm" />
             </Button>
             <Button
               variant={currentTool === 'highlighter' ? 'default' : 'outline'}
@@ -320,7 +320,7 @@ export function AnnotationCanvas({
               onClick={() => setCurrentTool('highlighter')}
               className="flex items-center justify-center"
             >
-              🖍️ Highlight
+              <i className="fas fa-highlighter text-sm" />
             </Button>
             <Button
               variant={currentTool === 'arrow' ? 'default' : 'outline'}
@@ -328,7 +328,7 @@ export function AnnotationCanvas({
               onClick={() => setCurrentTool('arrow')}
               className="flex items-center justify-center"
             >
-              ➡️ Arrow
+              <i className="fas fa-arrow-right text-sm" />
             </Button>
             <Button
               variant={currentTool === 'circle' ? 'default' : 'outline'}
@@ -336,7 +336,7 @@ export function AnnotationCanvas({
               onClick={() => setCurrentTool('circle')}
               className="flex items-center justify-center"
             >
-              ⭕ Circle
+              <i className="fas fa-circle text-sm" />
             </Button>
           </div>
         </div>
@@ -375,16 +375,20 @@ export function AnnotationCanvas({
           />
         </div>
 
-        {/* Clear Button */}
         <Separator />
-        <Button 
-          onClick={clearCanvas}
-          variant="outline"
-          size="sm"
-          className="w-full"
-        >
-          🗑️ Clear All
-        </Button>
+
+        {/* Actions */}
+        <div className="space-y-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={clearCanvas}
+            className="w-full"
+          >
+            <i className="fas fa-eraser mr-2" />
+            Clear All
+          </Button>
+        </div>
       </div>
     </div>
   );

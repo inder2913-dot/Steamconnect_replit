@@ -23,11 +23,11 @@ export function PinInput({ length = 6, onComplete, className, disabled = false }
   const handleChange = (index: number, value: string) => {
     if (disabled) return;
     
-    // Only allow alphanumeric input
-    if (value && !/^[A-Za-z0-9]$/.test(value)) return;
+    // Only allow numeric input
+    if (value && !/^\d$/.test(value)) return;
 
     const newValues = [...values];
-    newValues[index] = value.toUpperCase();
+    newValues[index] = value;
     setValues(newValues);
 
     // Move to next input if value is entered
@@ -65,11 +65,11 @@ export function PinInput({ length = 6, onComplete, className, disabled = false }
     
     e.preventDefault();
     const paste = e.clipboardData.getData('text');
-    const chars = paste.replace(/[^A-Za-z0-9]/g, '').slice(0, length).toUpperCase();
+    const digits = paste.replace(/\D/g, '').slice(0, length);
     
     const newValues = new Array(length).fill('');
-    for (let i = 0; i < chars.length; i++) {
-      newValues[i] = chars[i];
+    for (let i = 0; i < digits.length; i++) {
+      newValues[i] = digits[i];
     }
     
     setValues(newValues);
@@ -91,7 +91,7 @@ export function PinInput({ length = 6, onComplete, className, disabled = false }
           key={index}
           ref={(el) => (inputRefs.current[index] = el)}
           type="text"
-          inputMode="text"
+          inputMode="numeric"
           maxLength={1}
           value={value}
           onChange={(e) => handleChange(index, e.target.value)}
@@ -103,7 +103,6 @@ export function PinInput({ length = 6, onComplete, className, disabled = false }
             'focus:ring-2 focus:ring-primary focus:border-primary',
             disabled && 'opacity-50 cursor-not-allowed'
           )}
-          data-testid={`pin-input-${index}`}
         />
       ))}
     </div>

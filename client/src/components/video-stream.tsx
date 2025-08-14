@@ -66,14 +66,13 @@ export const VideoStream = forwardRef<HTMLVideoElement, VideoStreamProps>(({
         playsInline
         muted={isLocal}
         className="w-full h-full object-cover"
-        data-testid={isLocal ? "local-video" : "remote-video"}
       />
 
       {/* Frozen Screen Overlay */}
       {isFrozen && (
         <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center">
           <div className="text-center text-white">
-            <div className="text-3xl mb-2">⏸️</div>
+            <i className="fas fa-pause text-3xl mb-2" />
             <p className="text-lg font-medium">Screen Frozen</p>
             <p className="text-sm opacity-75">
               {isLocal ? 'Technician is adding instructions' : 'Adding instructions...'}
@@ -90,17 +89,15 @@ export const VideoStream = forwardRef<HTMLVideoElement, VideoStreamProps>(({
               size="sm"
               className="w-12 h-12 bg-black/50 backdrop-blur-sm text-white border-none hover:bg-black/70"
               onClick={() => onFreeze?.(!isFrozen)}
-              data-testid="freeze-button"
             >
-              {isFrozen ? '▶️' : '⏸️'}
+              <i className={cn('fas', isFrozen ? 'fa-play' : 'fa-pause')} />
             </Button>
             <Button
               size="sm"
               className="w-12 h-12 bg-black/50 backdrop-blur-sm text-white border-none hover:bg-black/70"
               onClick={onSnapshot}
-              data-testid="snapshot-button"
             >
-              📷
+              <i className="fas fa-camera" />
             </Button>
           </div>
 
@@ -123,7 +120,8 @@ export const VideoStream = forwardRef<HTMLVideoElement, VideoStreamProps>(({
             getQualityColor(connectionQuality)
           )}
         >
-          📶 {connectionQuality}
+          <i className="fas fa-signal mr-1 text-xs" />
+          {connectionQuality}
         </Badge>
       </div>
 
@@ -131,7 +129,7 @@ export const VideoStream = forwardRef<HTMLVideoElement, VideoStreamProps>(({
       {!stream && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center text-white">
-            <div className="text-4xl mb-4 opacity-50">📹</div>
+            <i className="fas fa-video-slash text-4xl mb-4 opacity-50" />
             <p className="text-lg">Waiting for video stream...</p>
           </div>
         </div>
