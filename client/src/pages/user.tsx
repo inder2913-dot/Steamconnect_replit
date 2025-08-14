@@ -55,23 +55,36 @@ export default function UserPortal() {
     return pc;
   };
 
-  // Start streaming - exactly like simple-stream
+  // Start streaming - exactly like simple-stream with mobile error handling
   const startStreaming = async () => {
     try {
       setUserType('sender');
       setStatus('Starting stream...');
 
-      // Get user media
+      // Get user media with mobile-friendly constraints
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480 },
+        video: { 
+          width: { ideal: 640 }, 
+          height: { ideal: 480 },
+          facingMode: 'user' // Use front camera on mobile
+        },
         audio: false
       });
 
       setLocalStream(stream);
 
-      // Set video element
+      // Set video element with error handling
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
+        
+        // Handle video play promise for mobile
+        try {
+          await localVideoRef.current.play();
+          console.log('Video is playing');
+        } catch (playError) {
+          console.log('Auto-play failed, user interaction required:', playError);
+          // This is normal on mobile, video will play when user interacts
+        }
       }
 
       // Create peer connection and add stream
@@ -95,23 +108,51 @@ export default function UserPortal() {
             setStatus('Connected - streaming video');
           } catch (err) {
             console.error('Error creating offer:', err);
+            setStatus('Error creating offer: ' + err);
           }
         });
 
         socket.on('answer', async (answer) => {
-          await pc.setRemoteDescription(answer);
-          console.log('Connected - streaming video');
-          setStatus('Connected - streaming video');
+          try {
+            await pc.setRemoteDescription(answer);
+            console.log('Connected - streaming video');
+            setStatus('Connected - streaming video');
+          } catch (err) {
+            console.error('Error handling answer:', err);
+            setStatus('Error handling answer: ' + err);
+          }
         });
 
         socket.on('ice-candidate', async (candidate) => {
-          await pc.addIceCandidate(candidate);
+          try {
+            await pc.addIceCandidate(candidate);
+          } catch (err) {
+            console.error('Error adding ICE candidate:', err);
+          }
         });
       }
 
+      setStatus('Ready - streaming video');
+
     } catch (error) {
       console.error('Error starting stream:', error);
-      setStatus('Error: ' + (error instanceof Error ? error.message : 'Unknown error'));
+      
+      // Better error messages for mobile
+      let errorMessage = 'Camera access failed';
+      if (error instanceof Error) {
+        if (error.name === 'NotAllowedError') {
+          errorMessage = 'Camera permission denied. Please allow camera access and try again.';
+        } else if (error.name === 'NotFoundError') {
+          errorMessage = 'No camera found on this device.';
+        } else if (error.name === 'NotReadableError') {
+          errorMessage = 'Camera is already in use by another app.';
+        } else {
+          errorMessage = `Camera error: ${error.message}`;
+        }
+      }
+      
+      setStatus('Error: ' + errorMessage);
+      setShowPinEntry(true); // Return to PIN entry on error
     }
   };
 
@@ -231,8 +272,18 @@ export default function UserPortal() {
                 autoPlay
                 muted
                 playsInline
+                controls={false}
+                webkit-playsinline="true"
                 className="w-full h-full object-cover"
                 data-testid="local-video"
+                onLoadedMetadata={() => {
+                  // Ensure video plays on mobile
+                  if (localVideoRef.current) {
+                    localVideoRef.current.play().catch(err => {
+                      console.log('Video autoplay prevented:', err);
+                    });
+                  }
+                }}
               />
               {!localStream && (
                 <div className="absolute inset-0 flex items-center justify-center text-white">
