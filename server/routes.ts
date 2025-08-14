@@ -179,29 +179,31 @@ export function registerRoutes(app: Express): Server {
       sendUserCounts(sessionId);
     });
 
+    // Simple-stream WebRTC signaling handlers
+    socket.on('join-as-sender', () => {
+      console.log('Sender joined (legacy):', socket.id);
+      socket.broadcast.emit('sender-joined');
+    });
+
+    socket.on('join-as-receiver', () => {
+      console.log('User joined as receiver (legacy):', socket.id);
+      socket.broadcast.emit('receiver-joined');
+    });
+
     // WebRTC signaling - scoped to session
     socket.on('offer', (offer) => {
-      console.log('Relaying offer from host to guest');
-      const sessionPin = socket.data.sessionPin;
-      if (sessionPin) {
-        socket.to(`session-${sessionPin}`).emit('offer', offer);
-      }
+      console.log('Relaying offer from sender to receiver');
+      socket.broadcast.emit('offer', offer);
     });
 
     socket.on('answer', (answer) => {
-      console.log('Relaying answer from guest to host');
-      const sessionPin = socket.data.sessionPin;
-      if (sessionPin) {
-        socket.to(`session-${sessionPin}`).emit('answer', answer);
-      }
+      console.log('Relaying answer from receiver to sender');
+      socket.broadcast.emit('answer', answer);
     });
 
     socket.on('ice-candidate', (candidate) => {
       console.log('Relaying ICE candidate');
-      const sessionPin = socket.data.sessionPin;
-      if (sessionPin) {
-        socket.to(`session-${sessionPin}`).emit('ice-candidate', candidate);
-      }
+      socket.broadcast.emit('ice-candidate', candidate);
     });
 
     // Annotation handling
