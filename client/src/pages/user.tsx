@@ -89,27 +89,14 @@ export default function UserPortal() {
       // Try basic constraints first for mobile compatibility
       let stream;
       try {
-        // Try with full constraints first
+        // Use exact same constraints as working simple-stream
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { 
-            width: { ideal: 1280, max: 1920 },
-            height: { ideal: 720, max: 1080 },
-            frameRate: { ideal: 30, max: 60 },
-            facingMode: 'user'
-          },
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
+          video: { width: 640, height: 480 },
+          audio: false
         });
       } catch (err) {
-        console.log('Full constraints failed, trying basic constraints:', err);
-        // Fallback to basic constraints
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user' },
-          audio: true
-        });
+        console.log('Camera access failed:', err);
+        throw err;
       }
 
       setLocalStream(stream);
@@ -127,13 +114,30 @@ export default function UserPortal() {
       });
       setPeerConnection(pc);
 
-      // Create and send offer
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      
       if (socket) {
-        socket.emit('offer', offer);
-        console.log('User sent offer to agent');
+        socket.emit('join-as-sender');
+        
+        // Handle receiver joining - exactly like simple-stream
+        socket.on('receiver-joined', async () => {
+          console.log('Receiver joined, creating offer');
+          try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            console.log('Offer created and set, sending to receiver');
+            socket.emit('offer', offer);
+          } catch (err) {
+            console.error('Error creating offer:', err);
+          }
+        });
+
+        socket.on('answer', async (answer) => {
+          await pc.setRemoteDescription(answer);
+          console.log('User: Connected - streaming video');
+        });
+
+        socket.on('ice-candidate', async (candidate) => {
+          await pc.addIceCandidate(candidate);
+        });
       }
 
       setScreenState('active-session');
@@ -148,8 +152,10 @@ export default function UserPortal() {
       } else if (error.name === 'NotReadableError') {
         alert('Camera is already in use by another application. Please close other apps and try again.');
       } else {
-        alert('Error accessing camera. Please refresh the page and try again.');
+        alert('Camera error: ' + error.message);
       }
+      
+      setScreenState('pin-entry');
     }
   };
 

@@ -64,6 +64,16 @@ export default function AgentPortal() {
       }
     });
 
+    // Listen for sender joining - exactly like simple-stream receiver
+    socketConnection.on('sender-joined', () => {
+      console.log('Sender joined, agent joining as receiver');
+      if (!peerConnection) {
+        const pc = createPeerConnection();
+        setPeerConnection(pc);
+        socketConnection.emit('join-as-receiver');
+      }
+    });
+
     socketConnection.on('join-session', (data) => {
       console.log('Agent: User joined session', data);
       if (data.sessionId === currentSession?.pin && data.role === 'guest') {
@@ -71,13 +81,6 @@ export default function AgentPortal() {
           title: 'User Connected',
           description: 'User has joined the session and is sharing their camera.'
         });
-        
-        // Create peer connection when user joins
-        if (!peerConnection) {
-          const pc = createPeerConnection();
-          setPeerConnection(pc);
-          console.log('Agent: Created peer connection for incoming user');
-        }
         setIsVideoSessionActive(true);
       }
     });
