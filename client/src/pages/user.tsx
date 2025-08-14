@@ -330,7 +330,7 @@ export default function UserPortal() {
             <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg p-2">
               <div className="flex items-center space-x-2 text-white text-sm">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>Session: {sessionPin}</span>
+                <span>Session: {pin}</span>
               </div>
             </div>
           </div>
