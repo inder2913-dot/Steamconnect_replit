@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Camera Debug Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        video { width: 100%; max-width: 640px; height: auto; background: black; }
+        .error { color: red; margin: 10px 0; }
+        .success { color: green; margin: 10px 0; }
+        .info { margin: 10px 0; }
+        button { padding: 10px 20px; margin: 10px 5px; font-size: 16px; }
+    </style>
+</head>
+<body>
+    <h1>Camera Debug Test</h1>
+    
+    <div class="info">
+        <p><strong>Browser Support:</strong></p>
+        <p>Navigator mediaDevices: <span id="mediaDevicesSupport"></span></p>
+        <p>getUserMedia: <span id="getUserMediaSupport"></span></p>
+        <p>Secure Context: <span id="secureContext"></span></p>
+        <p>Protocol: <span id="protocol"></span></p>
+    </div>
+    
+    <button onclick="testCamera()">Test Camera Access</button>
+    <button onclick="listDevices()">List Media Devices</button>
+    <button onclick="stopCamera()">Stop Camera</button>
+    
+    <div id="messages"></div>
+    
+    <video id="video" autoplay muted playsinline></video>
+    
+    <script>
+        let stream = null;
+        const video = document.getElementById('video');
+        const messages = document.getElementById('messages');
+        
+        function log(message, type = 'info') {
+            console.log(message);
+            const div = document.createElement('div');
+            div.className = type;
+            div.textContent = new Date().toLocaleTimeString() + ': ' + message;
+            messages.appendChild(div);
+            messages.scrollTop = messages.scrollHeight;
+        }
+        
+        // Check browser support
+        document.getElementById('mediaDevicesSupport').textContent = !!navigator.mediaDevices ? 'Yes' : 'No';
+        document.getElementById('getUserMediaSupport').textContent = !!navigator.mediaDevices?.getUserMedia ? 'Yes' : 'No';
+        document.getElementById('secureContext').textContent = window.isSecureContext ? 'Yes' : 'No';
+        document.getElementById('protocol').textContent = window.location.protocol;
+        
+        async function testCamera() {
+            try {
+                log('Starting camera test...');
+                
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('Browser does not support camera access');
+                }
+                
+                // Try different camera configurations
+                const configurations = [
+                    // Back camera for mobile
+                    { 
+                        video: { 
+                            facingMode: 'environment',
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        }
+                    },
+                    // Front camera
+                    { 
+                        video: { 
+                            facingMode: 'user',
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        }
+                    },
+                    // Any camera
+                    { 
+                        video: {
+                            width: { ideal: 640 },
+                            height: { ideal: 480 }
+                        }
+                    },
+                    // Basic video only
+                    { video: true }
+                ];
+                
+                for (let i = 0; i < configurations.length; i++) {
+                    try {
+                        log(`Trying configuration ${i + 1}: ${JSON.stringify(configurations[i])}`);
+                        stream = await navigator.mediaDevices.getUserMedia(configurations[i]);
+                        log(`Success with configuration ${i + 1}!`, 'success');
+                        break;
+                    } catch (error) {
+                        log(`Configuration ${i + 1} failed: ${error.name} - ${error.message}`, 'error');
+                        if (i === configurations.length - 1) {
+                            throw error;
+                        }
+                    }
+                }
+                
+                if (stream) {
+                    video.srcObject = stream;
+                    
+                    const tracks = stream.getTracks();
+                    log(`Stream obtained with ${tracks.length} tracks:`, 'success');
+                    tracks.forEach(track => {
+                        log(`- ${track.kind}: ${track.label} (enabled: ${track.enabled}, state: ${track.readyState})`);
+                    });
+                    
+                    const videoTracks = stream.getVideoTracks();
+                    if (videoTracks.length > 0) {
+                        const settings = videoTracks[0].getSettings();
+                        log(`Video settings: ${settings.width}x${settings.height}, facing: ${settings.facingMode || 'unknown'}`);
+                    }
+                }
+                
+            } catch (error) {
+                log(`Camera test failed: ${error.name} - ${error.message}`, 'error');
+                
+                // Provide specific guidance based on error type
+                if (error.name === 'NotAllowedError') {
+                    log('Permission denied. Please allow camera access and try again.', 'error');
+                } else if (error.name === 'NotFoundError') {
+                    log('No camera found. Please check camera connection.', 'error');
+                } else if (error.name === 'NotReadableError') {
+                    log('Camera in use by another application.', 'error');
+                } else if (error.name === 'OverconstrainedError') {
+                    log('Camera does not support requested settings.', 'error');
+                }
+            }
+        }
+        
+        async function listDevices() {
+            try {
+                log('Listing media devices...');
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                log(`Found ${videoDevices.length} video input devices:`);
+                
+                videoDevices.forEach((device, index) => {
+                    log(`${index + 1}. ${device.label || 'Unknown Camera'} (ID: ${device.deviceId})`);
+                });
+                
+                if (videoDevices.length === 0) {
+                    log('No video input devices found!', 'error');
+                }
+                
+            } catch (error) {
+                log(`Failed to list devices: ${error.message}`, 'error');
+            }
+        }
+        
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => {
+                    track.stop();
+                    log(`Stopped ${track.kind} track`);
+                });
+                stream = null;
+                video.srcObject = null;
+                log('Camera stopped', 'success');
+            } else {
+                log('No active camera stream to stop');
+            }
+        }
+        
+        // Auto-test on page load
+        log('Page loaded, browser support checked');
+    </script>
+</body>
+</html>

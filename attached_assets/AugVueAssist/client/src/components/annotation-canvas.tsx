@@ -1,0 +1,395 @@
+import { useRef, useEffect, useState, useCallback } from 'react';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Slider } from '@/components/ui/slider';
+import { cn } from '@/lib/utils';
+
+export interface AnnotationData {
+  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'clear';
+  points?: { x: number; y: number }[];
+  color: string;
+  size: number;
+  startPoint?: { x: number; y: number };
+  endPoint?: { x: number; y: number };
+  center?: { x: number; y: number };
+  radius?: number;
+}
+
+interface AnnotationCanvasProps {
+  width: number;
+  height: number;
+  isAdmin: boolean;
+  onAnnotation?: (data: AnnotationData) => void;
+  className?: string;
+}
+
+export function AnnotationCanvas({ 
+  width, 
+  height, 
+  isAdmin, 
+  onAnnotation,
+  className 
+}: AnnotationCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle'>('pen');
+  const [currentColor, setCurrentColor] = useState('#EF4444');
+  const [brushSize, setBrushSize] = useState(3);
+  const [currentPath, setCurrentPath] = useState<{ x: number; y: number }[]>([]);
+  const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
+
+  const colors = [
+    { name: 'Red', value: '#EF4444' },
+    { name: 'Blue', value: '#2563EB' },
+    { name: 'Green', value: '#10B981' },
+    { name: 'Yellow', value: '#F59E0B' },
+    { name: 'Black', value: '#000000' },
+  ];
+
+  const getCanvasCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+
+    let clientX, clientY;
+
+    if ('touches' in e) {
+      const touch = e.touches[0] || e.changedTouches[0];
+      clientX = touch.clientX;
+      clientY = touch.clientY;
+    } else {
+      clientX = e.clientX;
+      clientY = e.clientY;
+    }
+
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }, []);
+
+  const startDrawing = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if (!isAdmin) return;
+    
+    e.preventDefault();
+    setIsDrawing(true);
+    
+    const coords = getCanvasCoordinates(e);
+    
+    if (currentTool === 'pen' || currentTool === 'highlighter') {
+      setCurrentPath([coords]);
+    } else if (currentTool === 'arrow' || currentTool === 'circle') {
+      setStartPoint(coords);
+    }
+  }, [isAdmin, currentTool, getCanvasCoordinates]);
+
+  const draw = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if (!isDrawing || !isAdmin) return;
+    
+    e.preventDefault();
+    const coords = getCanvasCoordinates(e);
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!ctx || !canvas) return;
+
+    if (currentTool === 'pen' || currentTool === 'highlighter') {
+      const newPath = [...currentPath, coords];
+      setCurrentPath(newPath);
+
+      // Draw current stroke
+      ctx.globalAlpha = currentTool === 'highlighter' ? 0.5 : 1;
+      ctx.strokeStyle = currentColor;
+      ctx.lineWidth = brushSize;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (newPath.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(newPath[newPath.length - 2].x, newPath[newPath.length - 2].y);
+        ctx.lineTo(coords.x, coords.y);
+        ctx.stroke();
+      }
+    }
+  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, getCanvasCoordinates]);
+
+  const stopDrawing = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if (!isDrawing || !isAdmin) return;
+    
+    e.preventDefault();
+    setIsDrawing(false);
+    
+    const coords = getCanvasCoordinates(e);
+    let annotationData: AnnotationData;
+
+    if (currentTool === 'pen' || currentTool === 'highlighter') {
+      annotationData = {
+        type: currentTool,
+        points: [...currentPath, coords],
+        color: currentColor,
+        size: brushSize
+      };
+    } else if (currentTool === 'arrow' && startPoint) {
+      annotationData = {
+        type: 'arrow',
+        startPoint,
+        endPoint: coords,
+        color: currentColor,
+        size: brushSize
+      };
+      
+      // Draw arrow on canvas
+      const ctx = canvasRef.current?.getContext('2d');
+      if (ctx) {
+        drawArrow(ctx, startPoint, coords);
+      }
+    } else if (currentTool === 'circle' && startPoint) {
+      const radius = Math.sqrt(
+        Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
+      );
+      
+      annotationData = {
+        type: 'circle',
+        center: startPoint,
+        radius,
+        color: currentColor,
+        size: brushSize
+      };
+      
+      // Draw circle on canvas
+      const ctx = canvasRef.current?.getContext('2d');
+      if (ctx) {
+        drawCircle(ctx, startPoint, radius);
+      }
+    } else {
+      return;
+    }
+
+    onAnnotation?.(annotationData);
+    setCurrentPath([]);
+    setStartPoint(null);
+  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, onAnnotation, getCanvasCoordinates]);
+
+  const drawArrow = (ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }) => {
+    ctx.strokeStyle = currentColor;
+    ctx.lineWidth = brushSize;
+    ctx.lineCap = 'round';
+
+    // Draw line
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+
+    // Draw arrowhead
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const arrowLength = 15;
+    
+    ctx.beginPath();
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(
+      end.x - arrowLength * Math.cos(angle - Math.PI / 6),
+      end.y - arrowLength * Math.sin(angle - Math.PI / 6)
+    );
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(
+      end.x - arrowLength * Math.cos(angle + Math.PI / 6),
+      end.y - arrowLength * Math.sin(angle + Math.PI / 6)
+    );
+    ctx.stroke();
+  };
+
+  const drawCircle = (ctx: CanvasRenderingContext2D, center: { x: number; y: number }, radius: number) => {
+    ctx.strokeStyle = currentColor;
+    ctx.lineWidth = brushSize;
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, radius, 0, 2 * Math.PI);
+    ctx.stroke();
+  };
+
+  const clearCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (ctx && canvas) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      onAnnotation?.({ type: 'clear', color: '', size: 0 });
+    }
+  }, [onAnnotation]);
+
+  const drawAnnotation = useCallback((data: AnnotationData) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!ctx) return;
+
+    ctx.globalAlpha = data.type === 'highlighter' ? 0.5 : 1;
+    ctx.strokeStyle = data.color;
+    ctx.lineWidth = data.size;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    switch (data.type) {
+      case 'pen':
+      case 'highlighter':
+        if (data.points && data.points.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(data.points[0].x, data.points[0].y);
+          for (let i = 1; i < data.points.length; i++) {
+            ctx.lineTo(data.points[i].x, data.points[i].y);
+          }
+          ctx.stroke();
+        }
+        break;
+      
+      case 'arrow':
+        if (data.startPoint && data.endPoint) {
+          drawArrow(ctx, data.startPoint, data.endPoint);
+        }
+        break;
+      
+      case 'circle':
+        if (data.center && data.radius) {
+          drawCircle(ctx, data.center, data.radius);
+        }
+        break;
+      
+      case 'clear':
+        if (canvas) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        break;
+    }
+
+    ctx.globalAlpha = 1;
+  }, []);
+
+  // Expose drawAnnotation method for external use
+  useEffect(() => {
+    (window as any).drawAnnotation = drawAnnotation;
+  }, [drawAnnotation]);
+
+  if (!isAdmin) {
+    // Read-only canvas for users
+    return (
+      <canvas
+        ref={canvasRef}
+        width={width}
+        height={height}
+        className={cn('absolute top-0 left-0 pointer-events-none', className)}
+        style={{ zIndex: 10 }}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col space-y-4">
+      <canvas
+        ref={canvasRef}
+        width={width}
+        height={height}
+        className={cn('absolute top-0 left-0 cursor-crosshair', className)}
+        style={{ zIndex: 10 }}
+        onMouseDown={startDrawing}
+        onMouseMove={draw}
+        onMouseUp={stopDrawing}
+        onTouchStart={startDrawing}
+        onTouchMove={draw}
+        onTouchEnd={stopDrawing}
+      />
+      
+      {/* Annotation Tools Panel */}
+      <div className="bg-gray-50 rounded-lg p-4 space-y-4">
+        <h4 className="font-medium text-gray-900">Annotation Tools</h4>
+        
+        {/* Drawing Tools */}
+        <div>
+          <p className="text-sm font-medium text-gray-700 mb-2">Drawing Tools</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant={currentTool === 'pen' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCurrentTool('pen')}
+              className="flex items-center justify-center"
+            >
+              <i className="fas fa-pen text-sm" />
+            </Button>
+            <Button
+              variant={currentTool === 'highlighter' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCurrentTool('highlighter')}
+              className="flex items-center justify-center"
+            >
+              <i className="fas fa-highlighter text-sm" />
+            </Button>
+            <Button
+              variant={currentTool === 'arrow' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCurrentTool('arrow')}
+              className="flex items-center justify-center"
+            >
+              <i className="fas fa-arrow-right text-sm" />
+            </Button>
+            <Button
+              variant={currentTool === 'circle' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCurrentTool('circle')}
+              className="flex items-center justify-center"
+            >
+              <i className="fas fa-circle text-sm" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Colors */}
+        <div>
+          <p className="text-sm font-medium text-gray-700 mb-2">Colors</p>
+          <div className="flex space-x-2">
+            {colors.map((color) => (
+              <button
+                key={color.value}
+                onClick={() => setCurrentColor(color.value)}
+                className={cn(
+                  'w-6 h-6 rounded-full border-2 shadow-sm transition-all',
+                  currentColor === color.value ? 'border-gray-900 scale-110' : 'border-white'
+                )}
+                style={{ backgroundColor: color.value }}
+                title={color.name}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Brush Size */}
+        <div>
+          <p className="text-sm font-medium text-gray-700 mb-2">
+            Brush Size: {brushSize}px
+          </p>
+          <Slider
+            value={[brushSize]}
+            onValueChange={(value) => setBrushSize(value[0])}
+            min={1}
+            max={10}
+            step={1}
+            className="w-full"
+          />
+        </div>
+
+        <Separator />
+
+        {/* Actions */}
+        <div className="space-y-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={clearCanvas}
+            className="w-full"
+          >
+            <i className="fas fa-eraser mr-2" />
+            Clear All
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

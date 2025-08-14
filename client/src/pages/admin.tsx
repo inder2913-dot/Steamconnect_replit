@@ -1,0 +1,490 @@
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import { useSocket } from '@/hooks/use-socket';
+import { useWebRTC } from '@/hooks/use-webrtc';
+import { VideoStream } from '@/components/video-stream';
+import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas';
+import { queryClient } from '@/lib/queryClient';
+
+export default function AdminPortal() {
+  const [currentSession, setCurrentSession] = useState<any>(null);
+  const [sessionNotes, setSessionNotes] = useState('');
+  const [isVideoSessionActive, setIsVideoSessionActive] = useState(false);
+  const [sessionTimer, setSessionTimer] = useState('00:00');
+  const [isConnected, setIsConnected] = useState(false);
+  
+  const { toast } = useToast();
+
+  // Socket connection for session management
+  const { socket, isConnected: socketConnected } = useSocket();
+
+  // Set up socket message handlers
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleMessage = (message: any) => {
+      if (message.type === 'user-joined' && message.role === 'guest') {
+        console.log('Admin received user-joined message');
+        if (currentSession) {
+          console.log('User joined session - activating video session');
+          toast({
+            title: 'User Connected',
+            description: 'User has joined the session successfully.'
+          });
+          setIsVideoSessionActive(true);
+        }
+      } else if (message.type === 'session-ended') {
+        setCurrentSession(null);
+        setIsVideoSessionActive(false);
+        webrtc.cleanup();
+        toast({
+          title: 'Session Ended',
+          description: 'The session has been terminated.'
+        });
+      }
+    };
+
+    const handleOffer = async (data: any) => {
+      console.log('Admin received offer from user');
+      try {
+        await webrtc.setRemoteDescription(data.offer);
+        const answer = await webrtc.createAnswer();
+        socket.emit('answer', { 
+          sessionId: data.sessionId, 
+          answer, 
+          role: 'host' 
+        });
+        console.log('Admin sent answer to user');
+      } catch (error) {
+        console.error('Failed to handle offer:', error);
+      }
+    };
+
+    socket.on('message', handleMessage);
+    socket.on('offer', handleOffer);
+    
+    return () => {
+      socket.off('message', handleMessage);
+      socket.off('offer', handleOffer);
+    };
+  }, [socket, currentSession]);
+
+  // WebRTC connection for receiving user video
+  const webrtc = useWebRTC();
+
+  useEffect(() => {
+    setIsConnected(socketConnected);
+  }, [socketConnected]);
+
+  // Fetch active sessions
+  const { data: activeSessions = [] } = useQuery<any[]>({
+    queryKey: ['/api/sessions'],
+    refetchInterval: 5000,
+  });
+
+  // Create session mutation
+  const createSessionMutation = useMutation({
+    mutationFn: async (data: { sessionType: string; estimatedDuration: string }) => {
+      const response = await fetch('/api/start-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'host' })
+      });
+      if (!response.ok) throw new Error('Failed to create session');
+      return response.json();
+    },
+    onSuccess: (session) => {
+      console.log('Admin: Session created, auto-joining...', session.pin);
+      setCurrentSession(session);
+      
+      // Automatically join the session as admin
+      if (socket) {
+        socket.emit('join-session', {
+          sessionId: session.pin,
+          role: 'host',
+          userId: 'admin-user'
+        });
+      }
+      
+      toast({
+        title: 'PIN Generated Successfully',
+        description: `Session PIN: ${session.pin}`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/sessions'] });
+    },
+    onError: () => {
+      toast({
+        title: 'Error',
+        description: 'Failed to generate PIN. Please try again.',
+        variant: 'destructive'
+      });
+    }
+  });
+
+  // Session timer effect
+  useEffect(() => {
+    if (!currentSession || !isVideoSessionActive) return;
+
+    const startTime = currentSession.connectedAt ? new Date(currentSession.connectedAt) : new Date();
+    const interval = setInterval(() => {
+      const elapsed = Date.now() - startTime.getTime();
+      const minutes = Math.floor(elapsed / 60000);
+      const seconds = Math.floor((elapsed % 60000) / 1000);
+      setSessionTimer(`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [currentSession, isVideoSessionActive]);
+
+  const handleGeneratePin = () => {
+    createSessionMutation.mutate({
+      sessionType: 'Hardware Troubleshooting',
+      estimatedDuration: '30 minutes'
+    });
+  };
+
+  const handleJoinSession = (session: any) => {
+    console.log('Admin joining session:', session.pin);
+    setCurrentSession(session);
+    if (socket) {
+      socket.emit('join-session', {
+        sessionId: session.pin,
+        role: 'host',
+        userId: 'admin-user'
+      });
+    }
+    
+    if (!isVideoSessionActive) {
+      setIsVideoSessionActive(true);
+    }
+  };
+
+  const handleFreezeScreen = (frozen: boolean) => {
+    if (currentSession && socket) {
+      socket.emit('freeze-screen', {
+        sessionId: currentSession.pin,
+        frozen
+      });
+    }
+  };
+
+  const handleAnnotation = (data: AnnotationData) => {
+    if (currentSession && socket) {
+      socket.emit('annotation', {
+        sessionId: currentSession.pin,
+        annotationType: data.type,
+        data: data
+      });
+    }
+  };
+
+  const handleClearAnnotations = () => {
+    if (currentSession && socket) {
+      socket.emit('clear-annotations', {
+        sessionId: currentSession.pin
+      });
+    }
+  };
+
+  const handleEndSession = () => {
+    if (currentSession && socket) {
+      socket.emit('end-session', {
+        sessionId: currentSession.pin
+      });
+      
+      setCurrentSession(null);
+      setIsVideoSessionActive(false);
+      webrtc.cleanup();
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="bg-white shadow-sm border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 bg-gradient-to-br from-primary to-blue-600 rounded-lg flex items-center justify-center">
+                  👁️
+                </div>
+                <h1 className="text-xl font-bold text-gray-900">AugVue</h1>
+              </div>
+              <span className="text-sm text-gray-500">Admin Portal</span>
+            </div>
+            
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`}></div>
+                <span className="text-sm text-gray-600">
+                  {isConnected ? 'Connected' : 'Disconnected'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Dashboard Header */}
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Admin Dashboard</h2>
+          <p className="text-gray-600">Generate PINs, manage sessions, and provide remote visual assistance</p>
+        </div>
+
+        {/* Quick Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Active Sessions</p>
+                  <p className="text-2xl font-bold text-gray-900">{activeSessions.length}</p>
+                </div>
+                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
+                  📹
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Connection Quality</p>
+                  <p className="text-2xl font-bold text-gray-900">Good</p>
+                </div>
+                <div className="w-12 h-12 bg-green-500/10 rounded-lg flex items-center justify-center">
+                  📶
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Current Session</p>
+                  <p className="text-2xl font-bold text-gray-900">{sessionTimer}</p>
+                </div>
+                <div className="w-12 h-12 bg-blue-500/10 rounded-lg flex items-center justify-center">
+                  ⏰
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Status</p>
+                  <p className="text-2xl font-bold text-gray-900">Online</p>
+                </div>
+                <div className="w-12 h-12 bg-green-500/10 rounded-lg flex items-center justify-center">
+                  ✅
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {!isVideoSessionActive ? (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* PIN Generation Card */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  Generate Session PIN
+                  <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
+                    ➕
+                  </div>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Session Type</label>
+                  <Select>
+                    <SelectTrigger data-testid="session-type-select">
+                      <SelectValue placeholder="Select session type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="hardware">Hardware Troubleshooting</SelectItem>
+                      <SelectItem value="printer">Printer Issues</SelectItem>
+                      <SelectItem value="network">Network Configuration</SelectItem>
+                      <SelectItem value="assembly">Assembly Line Support</SelectItem>
+                      <SelectItem value="general">General Support</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Estimated Duration</label>
+                  <Select>
+                    <SelectTrigger data-testid="duration-select">
+                      <SelectValue placeholder="Select duration" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="15">15 minutes</SelectItem>
+                      <SelectItem value="30">30 minutes</SelectItem>
+                      <SelectItem value="45">45 minutes</SelectItem>
+                      <SelectItem value="60">60 minutes</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <Button 
+                  onClick={handleGeneratePin}
+                  disabled={createSessionMutation.isPending}
+                  className="w-full"
+                  data-testid="generate-pin-button"
+                >
+                  {createSessionMutation.isPending ? '⏳ Generating...' : '🔢 Generate PIN'}
+                </Button>
+                
+                {currentSession && (
+                  <div className="mt-4 p-4 bg-green-50 rounded-lg">
+                    <div className="text-center">
+                      <p className="text-sm text-green-700 mb-2">Session PIN Generated</p>
+                      <p className="text-3xl font-bold text-green-800" data-testid="generated-pin">
+                        {currentSession.pin}
+                      </p>
+                      <p className="text-xs text-green-600 mt-2">Share this PIN with the user</p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Active Sessions */}
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>Active Sessions</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {activeSessions.length === 0 ? (
+                  <div className="text-center py-8">
+                    <div className="text-4xl mb-4">📋</div>
+                    <p className="text-gray-500">No active sessions</p>
+                    <p className="text-sm text-gray-400">Generate a PIN to start a new session</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {activeSessions.map((session: any) => (
+                      <div key={session.pin} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div>
+                          <p className="font-medium">PIN: {session.pin}</p>
+                          <p className="text-sm text-gray-500">Status: {session.status}</p>
+                        </div>
+                        <div className="flex space-x-2">
+                          <Button 
+                            size="sm" 
+                            onClick={() => handleJoinSession(session)}
+                            data-testid={`join-session-${session.pin}`}
+                          >
+                            🔗 Join
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Video Stream */}
+            <div className="lg:col-span-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    User Camera Feed
+                    <Badge variant="outline">PIN: {currentSession?.pin}</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
+                    <VideoStream
+                      stream={webrtc.remoteStream}
+                      isLocal={false}
+                      showControls={true}
+                      onFreeze={handleFreezeScreen}
+                      className="w-full h-full"
+                    />
+                    
+                    {/* Annotation overlay */}
+                    <AnnotationCanvas
+                      width={640}
+                      height={360}
+                      isAdmin={true}
+                      onAnnotation={handleAnnotation}
+                      className="absolute top-0 left-0"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Controls */}
+            <div className="space-y-6">
+              {/* Session Controls */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Session Controls</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Button 
+                    onClick={handleClearAnnotations} 
+                    variant="outline" 
+                    className="w-full"
+                    data-testid="clear-annotations-button"
+                  >
+                    🗑️ Clear Annotations
+                  </Button>
+                  
+                  <Button 
+                    onClick={handleEndSession} 
+                    variant="destructive" 
+                    className="w-full"
+                    data-testid="end-session-button"
+                  >
+                    📞 End Session
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Session Notes */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Session Notes</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Textarea
+                    placeholder="Add notes about this support session..."
+                    value={sessionNotes}
+                    onChange={(e) => setSessionNotes(e.target.value)}
+                    rows={6}
+                    data-testid="session-notes"
+                  />
+                  <Button className="w-full mt-4" size="sm">
+                    💾 Save Notes
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

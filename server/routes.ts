@@ -23,6 +23,61 @@ export function registerRoutes(app: Express): Server {
     });
   });
 
+  // API endpoint to start a new session (for admin)
+  app.post('/api/start-session', (req, res) => {
+    const { role } = req.body;
+    
+    if (role !== 'host') {
+      return res.status(400).json({ error: 'Invalid role' });
+    }
+
+    // Generate a 6-character alphanumeric PIN
+    const pin = Math.random().toString(36).substring(2, 8).toUpperCase();
+    
+    // Create session
+    const session = {
+      pin,
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      connectedAt: null
+    };
+
+    res.json(session);
+  });
+
+  // API endpoint to join session with PIN (for users)
+  app.post('/api/join-session', (req, res) => {
+    const { pin, role } = req.body;
+    
+    if (!pin || role !== 'guest') {
+      return res.status(400).json({ error: 'Invalid PIN or role' });
+    }
+
+    // For now, accept any 6-character PIN (in real app, would validate against active sessions)
+    if (pin.length !== 6) {
+      return res.status(400).json({ error: 'Invalid PIN format' });
+    }
+
+    const session = {
+      pin,
+      status: 'active',
+      connectedAt: new Date().toISOString()
+    };
+
+    res.json(session);
+  });
+
+  // API endpoint to get active sessions
+  app.get('/api/sessions', (req, res) => {
+    const sessions = Array.from(activeSessions.entries()).map(([pin, data]) => ({
+      pin,
+      status: 'active',
+      createdAt: new Date().toISOString()
+    }));
+    
+    res.json(sessions);
+  });
+
   // Socket.IO for CareAR streaming
   io.on('connection', (socket) => {
     console.log('Client connected:', socket.id);
