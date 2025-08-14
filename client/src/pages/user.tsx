@@ -58,10 +58,14 @@ export default function UserPortal() {
         
         if (returnVideoRef.current) {
           returnVideoRef.current.srcObject = stream;
+          returnVideoRef.current.play().catch(err => {
+            console.log('User: Return video autoplay prevented:', err);
+          });
         }
         
         // Hide local video when we get the return stream
         setShowLocalVideo(false);
+        console.log('User: Switched to agent annotated view');
       };
       
       pc.onicecandidate = (event) => {
@@ -73,21 +77,32 @@ export default function UserPortal() {
         }
       };
       
-      await pc.setRemoteDescription(offer);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      
-      socketConnection.emit('return-answer', {
-        sessionId: pin,
-        answer: answer
-      });
+      try {
+        await pc.setRemoteDescription(offer);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        
+        socketConnection.emit('return-answer', {
+          sessionId: pin,
+          answer: answer
+        });
+        
+        console.log('User: Sent return answer to agent');
+      } catch (error) {
+        console.error('User: Error handling return offer:', error);
+      }
       
       setReturnPeerConnection(pc);
     });
 
     socketConnection.on('return-ice-candidate', async (data) => {
+      console.log('User: Received return ICE candidate from agent');
       if (returnPeerConnection && data.candidate) {
-        await returnPeerConnection.addIceCandidate(data.candidate);
+        try {
+          await returnPeerConnection.addIceCandidate(data.candidate);
+        } catch (error) {
+          console.error('User: Error adding return ICE candidate:', error);
+        }
       }
     });
 

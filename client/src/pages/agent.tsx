@@ -88,17 +88,21 @@ export default function AgentPortal() {
 
   // Set up peer connection to send annotated stream back to user
   const setupReturnConnection = (stream: MediaStream) => {
+    console.log('Agent: Setting up return peer connection with composite stream');
+    
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
     });
     
     // Add the composite stream to peer connection
     stream.getTracks().forEach(track => {
+      console.log('Agent: Adding track to return peer connection:', track.kind);
       pc.addTrack(track, stream);
     });
     
     pc.onicecandidate = (event) => {
       if (event.candidate && socket) {
+        console.log('Agent: Sending return ICE candidate');
         socket.emit('return-ice-candidate', { 
           sessionId: currentSession?.pin,
           candidate: event.candidate 
@@ -106,31 +110,50 @@ export default function AgentPortal() {
       }
     };
     
+    pc.onconnectionstatechange = () => {
+      console.log('Agent: Return connection state:', pc.connectionState);
+    };
+    
     setReturnPeerConnection(pc);
     
     // Listen for answer from user
     if (socket) {
-      socket.on('return-answer', async (answer) => {
+      socket.on('return-answer', async (data) => {
         console.log('Agent: Received return answer from user');
-        await pc.setRemoteDescription(answer);
+        try {
+          await pc.setRemoteDescription(data.answer);
+        } catch (error) {
+          console.error('Agent: Error setting return answer:', error);
+        }
       });
     }
   };
 
   // Send return offer to user
   const sendReturnOffer = async () => {
-    if (!returnPeerConnection || !socket || !currentSession) return;
+    if (!returnPeerConnection || !socket) {
+      console.log('Agent: Cannot send return offer - missing requirements');
+      return;
+    }
     
-    console.log('Agent: Sending return offer to user');
+    const sessionPin = currentSession?.pin || currentPin;
+    if (!sessionPin) {
+      console.log('Agent: Cannot send return offer - no session pin');
+      return;
+    }
+    
+    console.log('Agent: Sending return offer to user for session:', sessionPin);
     
     try {
       const offer = await returnPeerConnection.createOffer();
       await returnPeerConnection.setLocalDescription(offer);
       
       socket.emit('return-offer', {
-        sessionId: currentSession.pin,
+        sessionId: sessionPin,
         offer: offer
       });
+      
+      console.log('Agent: Return offer sent successfully');
     } catch (error) {
       console.error('Agent: Error creating return offer:', error);
     }
@@ -210,10 +233,26 @@ export default function AgentPortal() {
         
         // Send return offer to user when they join
         setTimeout(() => {
-          if (compositeStream) {
+          console.log('Agent: Checking for return offer prerequisites...');
+          console.log('- Composite stream:', !!compositeStream);
+          console.log('- Return peer connection:', !!returnPeerConnection);
+          console.log('- Current session:', !!currentSession);
+          
+          if (returnPeerConnection) {
             sendReturnOffer();
+          } else {
+            console.log('Agent: No return peer connection available, attempting to create one');
+            // If composite stream exists but no return connection, set it up
+            if (compositeStream) {
+              setupReturnConnection(compositeStream);
+              setTimeout(() => {
+                if (returnPeerConnection) {
+                  sendReturnOffer();
+                }
+              }, 1000);
+            }
           }
-        }, 3000); // Wait for video and composite stream to be established
+        }, 2000); // Reduced timeout for faster response
       }
     });
     
