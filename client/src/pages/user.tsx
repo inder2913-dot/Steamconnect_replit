@@ -199,13 +199,18 @@ export default function UserPortal() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* Debug: Current screen state */}
+      <div className="fixed top-0 right-0 bg-red-500 text-white p-1 text-xs z-50 md:hidden">
+        State: {screenState}
+      </div>
+
       {/* Header - Hidden during active session for full-screen experience */}
       {screenState !== 'active-session' && (
         <div className="bg-white shadow-sm border-b border-gray-200">
-          <div className="max-w-md mx-auto px-4">
+          <div className="w-full max-w-md mx-auto px-4">
             <div className="flex justify-between items-center h-16">
               <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-to-br from-primary to-blue-600 rounded-lg flex items-center justify-center">
+                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
                   <i className="fas fa-mobile-alt text-white text-sm"></i>
                 </div>
                 <h1 className="text-xl font-bold text-gray-900">AugVue</h1>
@@ -221,8 +226,8 @@ export default function UserPortal() {
 
       {/* Content Container - Hidden during active session */}
       {screenState !== 'active-session' && (
-        <div className="max-w-md mx-auto px-4 py-8">
-        {screenState === 'pin-entry' && (
+        <div className="w-full max-w-md mx-auto px-4 py-8">
+          {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
             <div className="text-center mb-8">
