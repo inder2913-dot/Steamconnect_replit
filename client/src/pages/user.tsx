@@ -1,7 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-
 import { PinInput } from '@/components/pin-input';
 import { io, Socket } from 'socket.io-client';
 
@@ -10,57 +9,23 @@ export default function UserPortal() {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [peerConnection, setPeerConnection] = useState<RTCPeerConnection | null>(null);
-  const [screenState, setScreenState] = useState<'pin-entry' | 'camera-permission' | 'active-session' | 'session-complete'>('pin-entry');
+  const [userType, setUserType] = useState<'sender' | null>(null);
+  const [status, setStatus] = useState('Disconnected');
   const [pin, setPin] = useState('');
-  const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
-  const [sessionTimer, setSessionTimer] = useState('00:00');
+  const [showPinEntry, setShowPinEntry] = useState(true);
 
-  // Console log for debugging
-  console.log('UserPortal: Current state:', screenState, 'Local stream:', !!localStream);
-
-  // Effect to set video source when stream changes
-  useEffect(() => {
-    if (localStream && localVideoRef.current) {
-      console.log('Setting video srcObject to localStream');
-      localVideoRef.current.srcObject = localStream;
-    }
-  }, [localStream]);
-
-  // Initialize socket connection
+  // Initialize socket connection - exactly like simple-stream
   useEffect(() => {
     const socketConnection = io();
     
     socketConnection.on('connect', () => {
       console.log('Connected to server');
-      setConnectionStatus('connected');
+      setStatus('Connected to server');
     });
 
     socketConnection.on('disconnect', () => {
       console.log('Disconnected from server');
-      setConnectionStatus('disconnected');
-    });
-
-    // Socket handlers for WebRTC signaling
-    socketConnection.on('offer', async (offer) => {
-      console.log('User received offer from agent');
-      if (peerConnection) {
-        try {
-          await peerConnection.setRemoteDescription(offer);
-          const answer = await peerConnection.createAnswer();
-          await peerConnection.setLocalDescription(answer);
-          socketConnection.emit('answer', answer);
-          console.log('User sent answer to agent');
-        } catch (error) {
-          console.error('Error handling offer:', error);
-        }
-      }
-    });
-
-    socketConnection.on('ice-candidate', async (candidate) => {
-      if (peerConnection) {
-        await peerConnection.addIceCandidate(candidate);
-        console.log('User added ICE candidate');
-      }
+      setStatus('Disconnected');
     });
 
     setSocket(socketConnection);
@@ -68,9 +33,9 @@ export default function UserPortal() {
     return () => {
       socketConnection.disconnect();
     };
-  }, [peerConnection]);
+  }, []);
 
-  // Create peer connection
+  // Create peer connection - exactly like simple-stream
   const createPeerConnection = () => {
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
@@ -79,39 +44,34 @@ export default function UserPortal() {
     pc.onicecandidate = (event) => {
       if (event.candidate && socket) {
         socket.emit('ice-candidate', event.candidate);
-        console.log('User sent ICE candidate');
       }
     };
 
-    // User doesn't need to receive remote stream - they just send their camera
-
     pc.onconnectionstatechange = () => {
-      console.log('User connection state:', pc.connectionState);
+      console.log('Connection state:', pc.connectionState);
+      setStatus(`Connection: ${pc.connectionState}`);
     };
 
     return pc;
   };
 
-  // Start local video stream
-  const startLocalVideo = async () => {
+  // Start streaming - exactly like simple-stream
+  const startStreaming = async () => {
     try {
-      // Try basic constraints first for mobile compatibility
-      let stream;
-      try {
-        // Use exact same constraints as working simple-stream
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480 },
-          audio: false
-        });
-      } catch (err) {
-        console.log('Camera access failed:', err);
-        throw err;
-      }
+      setUserType('sender');
+      setStatus('Starting stream...');
+
+      // Get user media
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 },
+        audio: false
+      });
 
       setLocalStream(stream);
+
+      // Set video element
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
-        console.log('User: Set local video stream, attempting to play');
       }
 
       // Create peer connection and add stream
@@ -124,7 +84,7 @@ export default function UserPortal() {
       if (socket) {
         socket.emit('join-as-sender');
         
-        // Handle receiver joining - exactly like simple-stream
+        // Handle receiver joining
         socket.on('receiver-joined', async () => {
           console.log('Receiver joined, creating offer');
           try {
@@ -132,6 +92,7 @@ export default function UserPortal() {
             await pc.setLocalDescription(offer);
             console.log('Offer created and set, sending to receiver');
             socket.emit('offer', offer);
+            setStatus('Connected - streaming video');
           } catch (err) {
             console.error('Error creating offer:', err);
           }
@@ -139,7 +100,8 @@ export default function UserPortal() {
 
         socket.on('answer', async (answer) => {
           await pc.setRemoteDescription(answer);
-          console.log('User: Connected - streaming video');
+          console.log('Connected - streaming video');
+          setStatus('Connected - streaming video');
         });
 
         socket.on('ice-candidate', async (candidate) => {
@@ -147,29 +109,13 @@ export default function UserPortal() {
         });
       }
 
-      setScreenState('active-session');
     } catch (error) {
-      console.error('Error starting video:', error);
-      
-      // More specific error handling for mobile
-      if (error instanceof Error) {
-        if (error.name === 'NotAllowedError') {
-          alert('Camera access denied. Please allow camera access in your browser settings and try again.');
-        } else if (error.name === 'NotFoundError') {
-          alert('No camera found. Please ensure your device has a camera and try again.');
-        } else if (error.name === 'NotReadableError') {
-          alert('Camera is already in use by another application. Please close other apps and try again.');
-        } else {
-          alert('Camera error: ' + error.message);
-        }
-      } else {
-        alert('Camera access failed. Please try again.');
-      }
-      
-      setScreenState('pin-entry');
+      console.error('Error starting stream:', error);
+      setStatus('Error: ' + (error instanceof Error ? error.message : 'Unknown error'));
     }
   };
 
+  // Handle PIN submission
   const handlePinSubmit = async () => {
     if (pin.length !== 6) {
       alert('Please enter a 6-digit PIN');
@@ -191,9 +137,11 @@ export default function UserPortal() {
             role: 'guest',
             userId: `guest-${Date.now()}`
           });
-          console.log('User: Joined session as guest, PIN:', pin);
+          console.log('Joined session as guest, PIN:', pin);
         }
-        setScreenState('camera-permission');
+        setShowPinEntry(false);
+        // Auto-start streaming after PIN entry
+        await startStreaming();
       } else {
         alert('Invalid PIN. Please check and try again.');
       }
@@ -203,7 +151,8 @@ export default function UserPortal() {
     }
   };
 
-  const handleEndSession = () => {
+  // Stop streaming
+  const stopStreaming = () => {
     if (localStream) {
       localStream.getTracks().forEach(track => track.stop());
       setLocalStream(null);
@@ -212,25 +161,14 @@ export default function UserPortal() {
       peerConnection.close();
       setPeerConnection(null);
     }
-    setScreenState('session-complete');
+    setUserType(null);
+    setStatus('Stopped');
+    setShowPinEntry(true);
+    setPin('');
   };
 
-  // Session timer
-  useEffect(() => {
-    if (screenState === 'active-session') {
-      const startTime = Date.now();
-      const interval = setInterval(() => {
-        const elapsed = Date.now() - startTime;
-        const minutes = Math.floor(elapsed / 60000);
-        const seconds = Math.floor((elapsed % 60000) / 1000);
-        setSessionTimer(`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`);
-      }, 1000);
-
-      return () => clearInterval(interval);
-    }
-  }, [screenState]);
-
-  if (screenState === 'pin-entry') {
+  // Show PIN entry screen
+  if (showPinEntry) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
@@ -254,21 +192,21 @@ export default function UserPortal() {
             <Button 
               onClick={handlePinSubmit}
               className="w-full"
-              disabled={pin.length !== 6 || connectionStatus !== 'connected'}
+              disabled={pin.length !== 6 || status === 'Disconnected'}
               data-testid="join-session-button"
             >
-              {connectionStatus !== 'connected' ? 'Connecting...' : 'Join Session'}
+              {status === 'Disconnected' ? 'Connecting...' : 'Join Session'}
             </Button>
 
             <div className="text-center text-xs text-gray-500">
               <p>Get your PIN from the support agent</p>
               <div className={`mt-2 flex items-center justify-center space-x-2 ${
-                connectionStatus === 'connected' ? 'text-green-600' : 'text-gray-400'
+                status !== 'Disconnected' ? 'text-green-600' : 'text-gray-400'
               }`}>
                 <div className={`w-2 h-2 rounded-full ${
-                  connectionStatus === 'connected' ? 'bg-green-500' : 'bg-gray-400'
+                  status !== 'Disconnected' ? 'bg-green-500' : 'bg-gray-400'
                 }`}></div>
-                <span>{connectionStatus === 'connected' ? 'Connected' : 'Connecting...'}</span>
+                <span>{status !== 'Disconnected' ? 'Connected' : 'Connecting...'}</span>
               </div>
             </div>
           </CardContent>
@@ -277,137 +215,80 @@ export default function UserPortal() {
     );
   }
 
-  if (screenState === 'camera-permission') {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <div className="w-16 h-16 bg-blue-500 rounded-full mx-auto mb-4 flex items-center justify-center">
-              📹
-            </div>
-            <CardTitle className="text-xl font-bold">Camera Access Required</CardTitle>
-            <p className="text-gray-600">Allow camera access to start the session</p>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="text-center">
-              <p className="text-sm text-gray-600 mb-4">
-                The support agent needs to see your camera to provide assistance.
-              </p>
-              <Button 
-                onClick={startLocalVideo}
-                className="w-full"
-                data-testid="allow-camera-button"
-              >
-                📷 Allow Camera Access
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  if (screenState === 'active-session') {
-    return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-4xl mx-auto space-y-6">
-          {/* Sender (Your Camera) */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Sender (Your Camera)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  muted
-                  playsInline
-                  className="w-full h-full object-cover"
-                  data-testid="local-video"
-                />
-                {!localStream && (
-                  <div className="absolute inset-0 flex items-center justify-center text-white">
-                    <div className="text-center">
-                      <div className="text-6xl mb-4">📹</div>
-                      <p className="text-xl">Your Camera</p>
-                    </div>
-                  </div>
-                )}
-                {localStream && (
-                  <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
-                    ● LIVE
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* CareAR Controls */}
-          <Card>
-            <CardHeader>
-              <CardTitle>CareAR Controls</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex gap-2">
-                <Button 
-                  disabled={true}
-                  className="flex-1 bg-blue-500 hover:bg-blue-600"
-                  data-testid="start-streaming-button"
-                >
-                  📹 Start Streaming (Sender)
-                </Button>
-                <Button 
-                  disabled={true}
-                  variant="secondary"
-                  className="flex-1"
-                  data-testid="join-as-receiver-button"
-                >
-                  📺 Join as Receiver
-                </Button>
-              </div>
-              <Button 
-                onClick={handleEndSession}
-                variant="destructive"
-                className="w-full"
-                data-testid="stop-button"
-              >
-                Stop
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-
-  if (screenState === 'session-complete') {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <div className="w-16 h-16 bg-green-500 rounded-full mx-auto mb-4 flex items-center justify-center">
-              ✅
-            </div>
-            <CardTitle className="text-xl font-bold">Session Complete</CardTitle>
-            <p className="text-gray-600">Thank you for using AugVue Assist</p>
+  // Show streaming interface - clean and simple
+  return (
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Sender (Your Camera) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Sender (Your Camera)</CardTitle>
           </CardHeader>
           <CardContent>
+            <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
+              <video
+                ref={localVideoRef}
+                autoPlay
+                muted
+                playsInline
+                className="w-full h-full object-cover"
+                data-testid="local-video"
+              />
+              {!localStream && (
+                <div className="absolute inset-0 flex items-center justify-center text-white">
+                  <div className="text-center">
+                    <div className="text-6xl mb-4">📹</div>
+                    <p className="text-xl">Your Camera</p>
+                  </div>
+                </div>
+              )}
+              {localStream && (
+                <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
+                  ● LIVE
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* CareAR Controls */}
+        <Card>
+          <CardHeader>
+            <CardTitle>CareAR Controls</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex gap-2">
+              <Button 
+                disabled={true}
+                className="flex-1 bg-blue-500 hover:bg-blue-600"
+                data-testid="start-streaming-button"
+              >
+                📹 Start Streaming (Sender)
+              </Button>
+              <Button 
+                disabled={true}
+                variant="secondary"
+                className="flex-1"
+                data-testid="join-as-receiver-button"
+              >
+                📺 Join as Receiver
+              </Button>
+            </div>
             <Button 
-              onClick={() => {
-                setPin('');
-                setScreenState('pin-entry');
-              }}
+              onClick={stopStreaming}
+              variant="destructive"
               className="w-full"
-              data-testid="new-session-button"
+              data-testid="stop-button"
             >
-              Start New Session
+              Stop
             </Button>
+            <div className="text-center text-sm text-gray-600">
+              <p>Status: {status}</p>
+              <p>PIN: {pin}</p>
+            </div>
           </CardContent>
         </Card>
       </div>
-    );
-  }
-
-  return null;
+    </div>
+  );
 }
