@@ -106,6 +106,41 @@ export default function AgentPortal() {
     };
   }, []); // Remove dependencies to prevent reconnections
 
+  // Join as receiver - exactly like simple-stream
+  const joinAsReceiver = async () => {
+    try {
+      console.log('Agent joining as receiver...');
+      
+      // Create peer connection
+      const pc = createPeerConnection();
+      setPeerConnection(pc);
+
+      if (socket) {
+        socket.emit('join-as-receiver');
+        
+        socket.on('offer', async (offer) => {
+          console.log('Received offer from sender');
+          try {
+            await pc.setRemoteDescription(offer);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            console.log('Answer created and set, sending to sender');
+            socket.emit('answer', answer);
+          } catch (err) {
+            console.error('Error handling offer:', err);
+          }
+        });
+
+        socket.on('ice-candidate', async (candidate) => {
+          await pc.addIceCandidate(candidate);
+        });
+      }
+
+    } catch (error) {
+      console.error('Error joining as receiver:', error);
+    }
+  };
+
   // Create peer connection for receiving user stream
   const createPeerConnection = () => {
     const pc = new RTCPeerConnection({
@@ -466,6 +501,14 @@ export default function AgentPortal() {
                           >
                             🔗 Join
                           </Button>
+                          <Button 
+                            size="sm" 
+                            variant="secondary"
+                            onClick={joinAsReceiver}
+                            data-testid="join-as-receiver-button"
+                          >
+                            📺 Join as Receiver
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -532,6 +575,14 @@ export default function AgentPortal() {
                   <CardTitle>Session Controls</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  <Button 
+                    onClick={joinAsReceiver}
+                    variant="default"
+                    className="w-full mb-2"
+                    data-testid="join-as-receiver-button"
+                  >
+                    📺 Join as Receiver
+                  </Button>
                   <Button 
                     onClick={handleClearAnnotations} 
                     variant="outline" 
