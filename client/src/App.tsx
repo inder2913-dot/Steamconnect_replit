@@ -7,6 +7,7 @@ import CareARStream from "@/pages/carear-stream";
 import SimpleStream from "@/pages/simple-stream";
 import UserPortal from "@/pages/user";
 import AdminPortal from "@/pages/admin";
+import AgentPortal from "@/pages/agent";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -14,6 +15,7 @@ function Router() {
     <Switch>
       <Route path="/" component={UserPortal} />
       <Route path="/admin" component={AdminPortal} />
+      <Route path="/agent" component={AgentPortal} />
       <Route path="/carear" component={CareARStream} />
       <Route path="/simple" component={SimpleStream} />
       <Route component={NotFound} />
