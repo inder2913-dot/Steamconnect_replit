@@ -199,25 +199,29 @@ export default function UserPortal() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-md mx-auto px-4">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-gradient-to-br from-primary to-blue-600 rounded-lg flex items-center justify-center">
-                <i className="fas fa-mobile-alt text-white text-sm"></i>
+      {/* Header - Hidden during active session for full-screen experience */}
+      {screenState !== 'active-session' && (
+        <div className="bg-white shadow-sm border-b border-gray-200">
+          <div className="max-w-md mx-auto px-4">
+            <div className="flex justify-between items-center h-16">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 bg-gradient-to-br from-primary to-blue-600 rounded-lg flex items-center justify-center">
+                  <i className="fas fa-mobile-alt text-white text-sm"></i>
+                </div>
+                <h1 className="text-xl font-bold text-gray-900">AugVue</h1>
               </div>
-              <h1 className="text-xl font-bold text-gray-900">AugVue</h1>
+              
+              <Badge variant={connectionStatus === 'connected' ? 'default' : 'secondary'}>
+                {connectionStatus}
+              </Badge>
             </div>
-            
-            <Badge variant={connectionStatus === 'connected' ? 'default' : 'secondary'}>
-              {connectionStatus}
-            </Badge>
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="max-w-md mx-auto px-4 py-8">
+      {/* Content Container - Hidden during active session */}
+      {screenState !== 'active-session' && (
+        <div className="max-w-md mx-auto px-4 py-8">
         {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
@@ -300,98 +304,130 @@ export default function UserPortal() {
         )}
 
         {screenState === 'active-session' && (
-          <div className="space-y-6">
-            {/* Session Status */}
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <p className="font-semibold text-gray-900">Session Active</p>
-                    <p className="text-sm text-gray-600">PIN: {currentSession?.pin}</p>
-                  </div>
-                  <Badge variant="default" className="bg-green-500">
-                    <div className="w-2 h-2 bg-white rounded-full mr-1 animate-pulse"></div>
-                    Live
-                  </Badge>
-                </div>
-                
-                <Button onClick={handleEndSession} variant="destructive" className="w-full">
-                  <i className="fas fa-phone-slash mr-2"></i>
-                  End Session
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Video Stream Display */}
-            {localStream && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-center">Your Camera</CardTitle>
-                </CardHeader>
-                <CardContent className="p-4">
-                  <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
-                    <video 
-                      ref={(video) => {
-                        if (video && localStream) {
-                          video.srcObject = localStream;
+          <>
+            {localStream ? (
+              /* Full-Screen Camera View - Native Camera App Experience */
+              <div className="fixed inset-0 bg-black z-50">
+                {/* Video Stream - Full Viewport */}
+                <div className="relative w-full h-full">
+                  <video 
+                    ref={(video) => {
+                      if (video && localStream) {
+                        video.srcObject = localStream;
+                      }
+                    }}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover"
+                  />
+                  
+                  {/* Annotation overlay - agent annotations appear here */}
+                  <div className="absolute inset-0 pointer-events-none">
+                    <canvas 
+                      width={1920}
+                      height={1080}
+                      className="w-full h-full"
+                      style={{ zIndex: 10 }}
+                      ref={(canvas) => {
+                        if (canvas) {
+                          console.log('User: Setting up annotation canvas');
+                          (window as any).drawAnnotation = (data: any) => {
+                            console.log('User: Drawing annotation received:', data);
+                            const ctx = canvas.getContext('2d');
+                            if (!ctx) return;
+                            
+                            if (data.type === 'clear') {
+                              console.log('User: Clearing canvas');
+                              ctx.clearRect(0, 0, canvas.width, canvas.height);
+                              return;
+                            }
+                            
+                            // Draw annotations from agent
+                            ctx.strokeStyle = data.color || '#ff0000';
+                            ctx.lineWidth = data.size || 3;
+                            ctx.lineCap = 'round';
+                            ctx.lineJoin = 'round';
+                            
+                            if (data.type === 'pen' && data.points) {
+                              ctx.beginPath();
+                              data.points.forEach((point: any, i: number) => {
+                                // Scale points to canvas size (matching agent's 1920x1080)
+                                const x = (point.x / 1920) * canvas.width;
+                                const y = (point.y / 1080) * canvas.height;
+                                if (i === 0) ctx.moveTo(x, y);
+                                else ctx.lineTo(x, y);
+                              });
+                              ctx.stroke();
+                              console.log('User: Drew annotation with', data.points.length, 'points');
+                            }
+                          };
                         }
                       }}
-                      autoPlay
-                      muted
-                      className="w-full h-full object-cover"
                     />
-                    {/* Annotation overlay - agent annotations appear here */}
-                    <div className="absolute inset-0 pointer-events-none">
-                      <canvas 
-                        width={640}
-                        height={360}
-                        className="w-full h-full"
-                        style={{ zIndex: 10 }}
-                        ref={(canvas) => {
-                          if (canvas) {
-                            console.log('User: Setting up annotation canvas');
-                            (window as any).drawAnnotation = (data: any) => {
-                              console.log('User: Drawing annotation received:', data);
-                              const ctx = canvas.getContext('2d');
-                              if (!ctx) return;
-                              
-                              if (data.type === 'clear') {
-                                console.log('User: Clearing canvas');
-                                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                                return;
-                              }
-                              
-                              // Draw annotations from agent
-                              ctx.strokeStyle = data.color || '#ff0000';
-                              ctx.lineWidth = data.size || 3;
-                              ctx.lineCap = 'round';
-                              ctx.lineJoin = 'round';
-                              
-                              if (data.type === 'pen' && data.points) {
-                                ctx.beginPath();
-                                data.points.forEach((point: any, i: number) => {
-                                  // Scale points to canvas size
-                                  const x = (point.x / 640) * canvas.width;
-                                  const y = (point.y / 360) * canvas.height;
-                                  if (i === 0) ctx.moveTo(x, y);
-                                  else ctx.lineTo(x, y);
-                                });
-                                ctx.stroke();
-                                console.log('User: Drew annotation with', data.points.length, 'points');
-                              }
-                            };
-                          }
-                        }}
-                      />
+                  </div>
+                  
+                  {/* Top Status Bar - iOS Style */}
+                  <div className="absolute top-0 left-0 right-0 z-20 bg-gradient-to-b from-black/60 to-transparent">
+                    <div className="flex items-center justify-between p-4 pt-safe-8 md:pt-4" style={{ paddingTop: 'max(env(safe-area-inset-top), 2rem)' }}>
+                      {/* Session Info */}
+                      <div className="flex items-center space-x-3">
+                        <div className="flex items-center space-x-2 text-white">
+                          <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                          <span className="text-sm font-medium">LIVE</span>
+                        </div>
+                        <div className="text-white/80 text-sm">
+                          PIN: {currentSession?.pin}
+                        </div>
+                      </div>
+                      
+                      {/* Connection Status */}
+                      <div className="text-white/80 text-sm">
+                        {connectionStatus}
+                      </div>
                     </div>
                   </div>
-                  <p className="text-xs text-center text-gray-500 mt-2">
-                    The support technician can see this view and may draw annotations to help you
-                  </p>
-                </CardContent>
-              </Card>
+                  
+                  {/* Bottom Controls - Camera App Style */}
+                  <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/60 to-transparent">
+                    <div className="flex items-center justify-center p-6 pb-safe-6 md:pb-6" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 2rem)' }}>
+                      {/* End Session Button - Red Phone Button Style */}
+                      <button
+                        onClick={handleEndSession}
+                        className="w-16 h-16 bg-red-500 hover:bg-red-600 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 active:scale-95"
+                      >
+                        <i className="fas fa-phone-slash text-white text-xl"></i>
+                      </button>
+                    </div>
+                    
+                    {/* Helper Text */}
+                    <div className="text-center pb-4">
+                      <p className="text-white/60 text-sm">
+                        Support agent can see your camera and draw annotations
+                      </p>
+                    </div>
+                  </div>
+                  
+
+                </div>
+              </div>
+            ) : (
+              /* Loading State */
+              <div className="space-y-6">
+                <Card>
+                  <CardContent className="p-6 text-center">
+                    <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                      <i className="fas fa-camera text-blue-500 text-2xl animate-pulse"></i>
+                    </div>
+                    <CardTitle className="mb-2">Starting Camera...</CardTitle>
+                    <p className="text-gray-600">
+                      Preparing your camera feed for the support session
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
             )}
-          </div>
+          </>
         )}
 
         {screenState === 'session-complete' && (
@@ -414,7 +450,8 @@ export default function UserPortal() {
             </Card>
           </div>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
