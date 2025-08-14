@@ -424,15 +424,7 @@ export default function AdminPortal() {
                       autoPlay
                       className="w-full h-full object-cover"
                     />
-                    {/* Annotation canvas overlay for agent to draw on */}
-                    <div className="absolute inset-0">
-                      <AnnotationCanvas
-                        width={640}
-                        height={360}
-                        isAdmin={true}
-                        onAnnotation={handleAnnotation}
-                      />
-                    </div>
+                    {/* Clean video feed - no overlays */}
                   </div>
                 ) : (
                   <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
@@ -487,6 +479,19 @@ export default function AdminPortal() {
                           className="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer slider"
                         />
                       </div>
+                    </div>
+                    
+                    {/* Drawing Canvas Area - Separate from video */}
+                    <div className="bg-gray-100 rounded-lg overflow-hidden aspect-video relative border-2 border-dashed border-gray-300">
+                      <div className="absolute inset-0 bg-gray-50 flex items-center justify-center pointer-events-none">
+                        <p className="text-gray-400 text-sm">Draw here - annotations appear on user's screen</p>
+                      </div>
+                      <AnnotationCanvas
+                        width={640}
+                        height={360}
+                        isAdmin={true}
+                        onAnnotation={handleAnnotation}
+                      />
                     </div>
                     
                     {/* Clear Button */}
