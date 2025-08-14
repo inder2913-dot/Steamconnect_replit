@@ -1,6 +1,6 @@
 # Overview
 
-This is a real-time video streaming application that enables users to broadcast and receive live video streams through WebRTC technology. The application features a modern web interface built with React and shadcn/ui components, with real-time communication handled via Socket.IO and Express.js backend. Users can stream their camera feed to multiple viewers, with support for audio/video controls and connection status monitoring.
+This is a CareAR-like remote assistance application that enables real-time video collaboration between hosts and guests through WebRTC technology. The application features PIN-based session management, live video streaming, and real-time annotation tools for remote support scenarios. Built with React and shadcn/ui components, it provides professional remote assistance capabilities similar to enterprise AR support platforms.
 
 # User Preferences
 
@@ -25,11 +25,13 @@ Preferred communication style: Simple, everyday language.
 - **Development**: Hot module replacement with Vite middleware integration
 
 ## Core Features
+- **PIN-Based Sessions**: 4-character alphanumeric session codes for secure host-guest pairing
 - **Video Streaming**: WebRTC-based peer-to-peer video streaming with STUN server configuration
 - **Real-time Signaling**: Socket.IO handles offer/answer exchange and ICE candidate signaling
-- **Connection Management**: User role separation (senders/receivers) with live count tracking
-- **Media Controls**: Audio/video toggle, stream start/stop functionality
-- **Connection Status**: Real-time feedback on streaming and connection states
+- **Role Management**: Host/guest role separation with session-specific permissions
+- **Annotation Tools**: Real-time collaborative annotation with arrows, highlights, drawing, and text
+- **Media Controls**: Video toggle, session end/leave functionality
+- **Session Management**: Active session tracking, auto-cleanup on host disconnect
 
 ## Data Storage Solutions
 - **Database ORM**: Drizzle ORM configured for PostgreSQL with type-safe schema definitions

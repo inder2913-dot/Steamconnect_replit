@@ -2,6 +2,9 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { Server as SocketServer } from "socket.io";
 
+// Store active sessions with PINs
+const activeSessions: Map<string, { hostSocketId: string; annotations: any[] }> = new Map();
+
 export function registerRoutes(app: Express): Server {
   const httpServer = createServer(app);
   const io = new SocketServer(httpServer, {
@@ -11,17 +14,165 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // Simple API endpoint for status
+  // API endpoint for status
   app.get('/api/status', (req, res) => {
-    res.json({ status: 'connected', timestamp: new Date().toISOString() });
+    res.json({ 
+      status: 'connected', 
+      timestamp: new Date().toISOString(),
+      activeSessions: activeSessions.size
+    });
   });
 
-  // Socket.IO for simple streaming
+  // Socket.IO for CareAR streaming
   io.on('connection', (socket) => {
     console.log('Client connected:', socket.id);
 
-    // Send current user counts
-    const sendUserCounts = () => {
+    // Send current user counts for a session
+    const sendUserCounts = (sessionPin?: string) => {
+      if (sessionPin) {
+        const roomName = `session-${sessionPin}`;
+        const room = io.sockets.adapter.rooms.get(roomName);
+        let hosts = 0, guests = 0;
+        
+        if (room) {
+          room.forEach(socketId => {
+            const socket = io.sockets.sockets.get(socketId);
+            if (socket?.data?.role === 'host') hosts++;
+            if (socket?.data?.role === 'guest') guests++;
+          });
+        }
+        
+        io.to(roomName).emit('user-count', { hosts, guests });
+        console.log(`Session ${sessionPin}: ${hosts} hosts, ${guests} guests`);
+      }
+    };
+
+    // Host starts a session with PIN
+    socket.on('join-as-host', (pin: string) => {
+      console.log('User starting session as host with PIN:', pin);
+      socket.data.role = 'host';
+      socket.data.sessionPin = pin;
+      
+      const roomName = `session-${pin}`;
+      socket.join(roomName);
+      
+      // Store session
+      activeSessions.set(pin, { 
+        hostSocketId: socket.id, 
+        annotations: [] 
+      });
+      
+      sendUserCounts(pin);
+      socket.to(roomName).emit('host-joined');
+    });
+
+    // Guest joins session with PIN
+    socket.on('join-as-guest', (pin: string) => {
+      console.log('User joining as guest with PIN:', pin);
+      
+      // Check if session exists
+      if (!activeSessions.has(pin)) {
+        socket.emit('invalid-pin');
+        return;
+      }
+      
+      socket.data.role = 'guest';
+      socket.data.sessionPin = pin;
+      
+      const roomName = `session-${pin}`;
+      socket.join(roomName);
+      
+      sendUserCounts(pin);
+      socket.to(roomName).emit('guest-joined');
+    });
+
+    // WebRTC signaling - scoped to session
+    socket.on('offer', (offer) => {
+      console.log('Relaying offer from host to guest');
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin) {
+        socket.to(`session-${sessionPin}`).emit('offer', offer);
+      }
+    });
+
+    socket.on('answer', (answer) => {
+      console.log('Relaying answer from guest to host');
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin) {
+        socket.to(`session-${sessionPin}`).emit('answer', answer);
+      }
+    });
+
+    socket.on('ice-candidate', (candidate) => {
+      console.log('Relaying ICE candidate');
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin) {
+        socket.to(`session-${sessionPin}`).emit('ice-candidate', candidate);
+      }
+    });
+
+    // Annotation handling
+    socket.on('annotation-add', (annotation) => {
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin && activeSessions.has(sessionPin)) {
+        const session = activeSessions.get(sessionPin)!;
+        session.annotations.push(annotation);
+        
+        // Broadcast to all users in session
+        io.to(`session-${sessionPin}`).emit('annotation-update', session.annotations);
+        console.log(`Annotation added to session ${sessionPin}`);
+      }
+    });
+
+    socket.on('annotation-undo', () => {
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin && activeSessions.has(sessionPin)) {
+        const session = activeSessions.get(sessionPin)!;
+        session.annotations.pop();
+        
+        // Broadcast updated annotations
+        io.to(`session-${sessionPin}`).emit('annotation-update', session.annotations);
+        console.log(`Annotation undone in session ${sessionPin}`);
+      }
+    });
+
+    // End session (only host can do this)
+    socket.on('end-session', () => {
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin && socket.data.role === 'host') {
+        // Notify all users in session
+        io.to(`session-${sessionPin}`).emit('session-ended');
+        
+        // Clean up session
+        activeSessions.delete(sessionPin);
+        console.log(`Session ${sessionPin} ended by host`);
+      }
+    });
+
+    // Handle disconnect
+    socket.on('disconnect', () => {
+      console.log('Client disconnected:', socket.id);
+      
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin) {
+        // If host disconnects, end the session
+        if (socket.data.role === 'host') {
+          io.to(`session-${sessionPin}`).emit('session-ended');
+          activeSessions.delete(sessionPin);
+          console.log(`Session ${sessionPin} ended due to host disconnect`);
+        } else {
+          // Just update user counts for guest disconnect
+          sendUserCounts(sessionPin);
+        }
+      }
+    });
+
+    // Legacy simple streaming support (for backwards compatibility)
+    socket.on('join-as-sender', () => {
+      console.log('User joined as sender (legacy):', socket.id);
+      socket.data.role = 'sender';
+      socket.join('streaming-room');
+      
       const room = io.sockets.adapter.rooms.get('streaming-room');
       let senders = 0, receivers = 0;
       
@@ -34,45 +185,27 @@ export function registerRoutes(app: Express): Server {
       }
       
       io.to('streaming-room').emit('user-count', { senders, receivers });
-      console.log(`Room status: ${senders} senders, ${receivers} receivers`);
-    };
-
-    // Simple streaming handlers
-    socket.on('join-as-sender', () => {
-      console.log('User joined as sender:', socket.id);
-      socket.data.role = 'sender';
-      socket.join('streaming-room');
-      sendUserCounts();
       socket.to('streaming-room').emit('sender-joined');
     });
 
     socket.on('join-as-receiver', () => {
-      console.log('User joined as receiver:', socket.id);
+      console.log('User joined as receiver (legacy):', socket.id);
       socket.data.role = 'receiver';
       socket.join('streaming-room');
-      sendUserCounts();
+      
+      const room = io.sockets.adapter.rooms.get('streaming-room');
+      let senders = 0, receivers = 0;
+      
+      if (room) {
+        room.forEach(socketId => {
+          const socket = io.sockets.sockets.get(socketId);
+          if (socket?.data?.role === 'sender') senders++;
+          if (socket?.data?.role === 'receiver') receivers++;
+        });
+      }
+      
+      io.to('streaming-room').emit('user-count', { senders, receivers });
       socket.to('streaming-room').emit('receiver-joined');
-    });
-
-    // WebRTC signaling
-    socket.on('offer', (offer) => {
-      console.log('Relaying offer from sender to receiver');
-      socket.to('streaming-room').emit('offer', offer);
-    });
-
-    socket.on('answer', (answer) => {
-      console.log('Relaying answer from receiver to sender');
-      socket.to('streaming-room').emit('answer', answer);
-    });
-
-    socket.on('ice-candidate', (candidate) => {
-      console.log('Relaying ICE candidate');
-      socket.to('streaming-room').emit('ice-candidate', candidate);
-    });
-
-    socket.on('disconnect', () => {
-      console.log('Client disconnected:', socket.id);
-      sendUserCounts();
     });
   });
 
