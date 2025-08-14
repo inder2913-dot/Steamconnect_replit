@@ -109,6 +109,13 @@ export default function AgentPortal() {
     setIsConnected(socketConnected);
   }, [socketConnected]);
 
+  // Make socket available to WebRTC hook
+  useEffect(() => {
+    if (socket) {
+      (window as any).webrtcSocket = socket;
+    }
+  }, [socket]);
+
   // Fetch active sessions
   const { data: activeSessions = [] } = useQuery<any[]>({
     queryKey: ['/api/sessions'],
@@ -441,22 +448,36 @@ export default function AgentPortal() {
                 </CardHeader>
                 <CardContent>
                   <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
-                    <VideoStream
-                      stream={webrtc.remoteStream}
-                      isLocal={false}
-                      showControls={true}
-                      onFreeze={handleFreezeScreen}
-                      className="w-full h-full"
-                    />
-                    
-                    {/* Annotation overlay */}
-                    <AnnotationCanvas
-                      width={640}
-                      height={360}
-                      isAdmin={true}
-                      onAnnotation={handleAnnotation}
-                      className="absolute top-0 left-0"
-                    />
+                    {webrtc.remoteStream ? (
+                      <>
+                        <VideoStream
+                          stream={webrtc.remoteStream}
+                          isLocal={false}
+                          showControls={true}
+                          onFreeze={handleFreezeScreen}
+                          className="w-full h-full"
+                        />
+                        
+                        {/* Annotation overlay */}
+                        <AnnotationCanvas
+                          width={640}
+                          height={360}
+                          isAdmin={true}
+                          onAnnotation={handleAnnotation}
+                          className="absolute top-0 left-0"
+                        />
+                      </>
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-white">
+                        <div className="text-center">
+                          <div className="text-4xl mb-4">📹</div>
+                          <p className="text-lg">Waiting for user camera feed...</p>
+                          <p className="text-sm text-gray-400 mt-2">
+                            {currentSession ? `PIN: ${currentSession.pin}` : 'No active session'}
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

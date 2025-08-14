@@ -51,9 +51,22 @@ export function useWebRTC(): UseWebRTCReturn {
     // Handle remote stream
     peerConnection.ontrack = (event) => {
       console.log('Remote track received:', event);
-      const [stream] = event.streams;
-      console.log('Setting remote stream:', stream);
-      setRemoteStream(stream);
+      console.log('Event streams:', event.streams);
+      console.log('Event track:', event.track);
+      
+      if (event.streams && event.streams.length > 0) {
+        const [stream] = event.streams;
+        console.log('Setting remote stream from event.streams:', stream);
+        console.log('Stream tracks:', stream.getTracks());
+        setRemoteStream(stream);
+      } else {
+        // Create a new stream from the track if no streams are provided
+        console.log('Creating new stream from track');
+        const stream = new MediaStream([event.track]);
+        console.log('Created stream:', stream);
+        console.log('Stream tracks:', stream.getTracks());
+        setRemoteStream(stream);
+      }
     };
 
     // Handle connection state changes
