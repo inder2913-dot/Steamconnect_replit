@@ -1,0 +1,66 @@
+Perfect! I found the complete annotation system. Here are the key files you need for your other AugVue project:
+
+1. Main Annotation Component (components/annotation-canvas.tsx)
+
+Opened client/src/components/annotation-canvas.tsx
+Here's the complete annotation system code that works in this project. Copy these files to your other AugVue project:
+
+2. How to Use It in Admin Interface
+// In your admin component, import and use:
+import { AnnotationCanvas, type AnnotationData } from '@/components/annotation-canvas';
+// Add this handler function:
+const handleAnnotation = (data: AnnotationData) => {
+  // Send annotation data via WebSocket
+  if (webSocketConnection) {
+    webSocketConnection.send(JSON.stringify({
+      type: 'annotation',
+      annotationType: data.type,
+      data: data
+    }));
+  }
+};
+// In your JSX, overlay the annotation canvas on your video:
+<div className="relative">
+  <video ref={videoRef} className="w-full h-full" />
+  
+  {/* Annotation Layer */}
+  <AnnotationCanvas
+    width={1920}
+    height={1080}
+    isAdmin={true}
+    onAnnotation={handleAnnotation}
+    className="absolute top-0 left-0 w-full h-full"
+  />
+</div>
+3. WebSocket Message Handling
+Add this to your WebSocket message handler:
+
+// In your WebSocket onmessage handler:
+case 'annotation':
+  if (window.drawAnnotation) {
+    window.drawAnnotation(message.data);
+  }
+  break;
+case 'clear-annotations':
+  // Clear the annotation canvas
+  if (window.drawAnnotation) {
+    window.drawAnnotation({ type: 'clear', color: '', size: 0 });
+  }
+  break;
+4. Required Dependencies
+Make sure you have these in your package.json:
+
+@/components/ui/button
+@/components/ui/separator
+@/components/ui/slider
+@/lib/utils (for the cn function)
+Key Features This Provides:
+✅ Drawing Tools: Pen, highlighter, arrow, circle
+✅ Color Selection: 5 predefined colors
+✅ Brush Size Control: 1-10px slider
+✅ Touch Support: Works on mobile devices
+✅ Real-time Sync: Sends annotations via WebSocket
+✅ Clear Function: Erase all annotations
+✅ Admin/User Modes: Admin can draw, users see read-only
+
+The annotation system overlays a transparent canvas on top of your video feed, allowing the admin to draw directly on what they see while the annotations are transmitted in real-time to the user's device.
