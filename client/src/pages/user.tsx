@@ -197,14 +197,33 @@ export default function UserPortal() {
     setConnectionStatus('disconnected');
   };
 
+  // Debug logging
+  console.log('UserPortal render - screenState:', screenState);
+  console.log('UserPortal render - currentSession:', currentSession);
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Debug: Current screen state */}
-      <div className="fixed top-0 right-0 bg-red-500 text-white p-1 text-xs z-50 md:hidden">
-        State: {screenState}
+    <div className="min-h-screen bg-red-100">
+      {/* Always visible debug info */}
+      <div className="fixed top-4 left-4 bg-black text-white p-2 text-sm z-50 rounded">
+        <div>State: {screenState}</div>
+        <div>Session: {currentSession?.pin || 'none'}</div>
+        <div>Status: {connectionStatus}</div>
       </div>
 
-      {/* Header - Hidden during active session for full-screen experience */}
+      {/* Simple test content that should always show */}
+      <div className="pt-20 p-4 bg-blue-100 min-h-40">
+        <h1 className="text-2xl font-bold text-black mb-4">AugVue User Portal</h1>
+        <p className="text-black">Current screen state: {screenState}</p>
+        
+        {screenState === 'pin-entry' && (
+          <div className="mt-4 p-4 bg-white rounded shadow">
+            <h2 className="text-lg font-semibold mb-2">PIN Entry Active</h2>
+            <p>This should be visible on mobile.</p>
+          </div>
+        )}
+      </div>
+
+      {/* Original header - for non-active sessions */}
       {screenState !== 'active-session' && (
         <div className="bg-white shadow-sm border-b border-gray-200">
           <div className="w-full max-w-md mx-auto px-4">
@@ -226,7 +245,7 @@ export default function UserPortal() {
 
       {/* Content Container - Hidden during active session */}
       {screenState !== 'active-session' && (
-        <div className="w-full max-w-md mx-auto px-4 py-8">
+        <div className="w-full max-w-md mx-auto px-4 py-8 bg-yellow-100">
           {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
