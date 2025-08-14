@@ -136,7 +136,7 @@ export default function AgentPortal() {
       return;
     }
     
-    const sessionPin = currentSession?.pin || currentPin;
+    const sessionPin = currentSession?.pin;
     if (!sessionPin) {
       console.log('Agent: Cannot send return offer - no session pin');
       return;
