@@ -2,8 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useWebRTC } from "@/hooks/use-webrtc";
-import { useSocket } from "@/hooks/use-socket";
+import { io, Socket } from 'socket.io-client';
 import { Video, VideoOff, Eye, Radio } from "lucide-react";
 
 interface ConnectionCounts {
@@ -15,6 +14,8 @@ interface ConnectionCounts {
 export default function SimpleStream() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const socketRef = useRef<Socket | null>(null);
+  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   
   const [isStreaming, setIsStreaming] = useState(false);
   const [isReceiving, setIsReceiving] = useState(false);
@@ -23,167 +24,216 @@ export default function SimpleStream() {
     receivers: 0,
     total: 0
   });
+  const [isConnected, setIsConnected] = useState(false);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
 
-  const { socket, isConnected } = useSocket();
-  const {
-    localStream,
-    remoteStream,
-    startLocalStream,
-    stopLocalStream,
-    createOffer,
-    createAnswer,
-    setRemoteDescription,
-    addIceCandidate,
-    cleanup
-  } = useWebRTC();
+  useEffect(() => {
+    // Initialize Socket.IO connection
+    const socket = io('/', {
+      path: '/socket.io/',
+      transports: ['websocket', 'polling'],
+    });
+
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      console.log('Connected to server');
+      setIsConnected(true);
+    });
+
+    socket.on('disconnect', () => {
+      console.log('Disconnected from server');
+      setIsConnected(false);
+    });
+
+    socket.on('user-count', (counts: ConnectionCounts) => {
+      console.log('User count updated:', counts);
+      setConnectionCounts(counts);
+    });
+
+    socket.on('offer', async (data: { offer: RTCSessionDescriptionInit }) => {
+      console.log('Offer received:', data);
+      if (!isReceiving) return;
+      
+      try {
+        if (!peerConnectionRef.current) {
+          createPeerConnection();
+        }
+        
+        await peerConnectionRef.current!.setRemoteDescription(data.offer);
+        const answer = await peerConnectionRef.current!.createAnswer();
+        await peerConnectionRef.current!.setLocalDescription(answer);
+        socket.emit('answer', { answer });
+        console.log('Answer sent');
+      } catch (error) {
+        console.error('Error handling offer:', error);
+      }
+    });
+
+    socket.on('answer', async (data: { answer: RTCSessionDescriptionInit }) => {
+      console.log('Answer received:', data);
+      if (!isStreaming) return;
+      
+      try {
+        await peerConnectionRef.current!.setRemoteDescription(data.answer);
+        console.log('Answer processed');
+      } catch (error) {
+        console.error('Error handling answer:', error);
+      }
+    });
+
+    socket.on('ice-candidate', async (data: { candidate: RTCIceCandidateInit }) => {
+      console.log('ICE candidate received:', data);
+      try {
+        if (peerConnectionRef.current && peerConnectionRef.current.remoteDescription) {
+          await peerConnectionRef.current.addIceCandidate(data.candidate);
+          console.log('ICE candidate added');
+        }
+      } catch (error) {
+        console.error('Error adding ICE candidate:', error);
+      }
+    });
+
+    socket.on('receiver-joined', async () => {
+      console.log('Receiver joined');
+      if (isStreaming && localStream && peerConnectionRef.current) {
+        try {
+          const offer = await peerConnectionRef.current.createOffer();
+          await peerConnectionRef.current.setLocalDescription(offer);
+          socket.emit('offer', { offer });
+          console.log('Offer sent');
+        } catch (error) {
+          console.error('Error creating offer:', error);
+        }
+      }
+    });
+
+    return () => {
+      socket.close();
+    };
+  }, [isStreaming, isReceiving, localStream]);
+
+  const createPeerConnection = () => {
+    const configuration: RTCConfiguration = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+      ],
+    };
+
+    const peerConnection = new RTCPeerConnection(configuration);
+    peerConnectionRef.current = peerConnection;
+
+    peerConnection.onicecandidate = (event) => {
+      if (event.candidate && socketRef.current) {
+        console.log('ICE candidate generated');
+        socketRef.current.emit('ice-candidate', { candidate: event.candidate });
+      }
+    };
+
+    peerConnection.ontrack = (event) => {
+      console.log('Remote track received');
+      const [stream] = event.streams;
+      setRemoteStream(stream);
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = stream;
+      }
+    };
+
+    peerConnection.onconnectionstatechange = () => {
+      console.log('Connection state:', peerConnection.connectionState);
+    };
+
+    return peerConnection;
+  };
 
   // Update video elements when streams change
   useEffect(() => {
     if (localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream;
-      console.log('Local video element updated with stream');
     }
   }, [localStream]);
 
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       remoteVideoRef.current.srcObject = remoteStream;
-      console.log('Remote video element updated with stream');
     }
   }, [remoteStream]);
 
-  // Socket event handlers
-  useEffect(() => {
-    if (!socket) return;
-
-    const handleUserCount = (counts: ConnectionCounts) => {
-      console.log('User count updated:', counts);
-      setConnectionCounts(counts);
-    };
-
-    const handleOffer = async (data: { offer: RTCSessionDescriptionInit }) => {
-      console.log('🔵 Offer received:', data, 'isReceiving:', isReceiving);
-      if (!isReceiving) {
-        console.log('Ignoring offer - not receiving');
-        return;
-      }
-      
-      try {
-        console.log('Setting remote description...');
-        await setRemoteDescription(data.offer);
-        console.log('Creating answer...');
-        const answer = await createAnswer();
-        console.log('Answer created:', answer);
-        socket.emit('answer', { answer });
-        console.log('✅ Answer sent');
-      } catch (error) {
-        console.error('❌ Error handling offer:', error);
-      }
-    };
-
-    const handleAnswer = async (data: { answer: RTCSessionDescriptionInit }) => {
-      console.log('🟢 Answer received:', data, 'isStreaming:', isStreaming);
-      if (!isStreaming) {
-        console.log('Ignoring answer - not streaming');
-        return;
-      }
-      
-      try {
-        console.log('Setting remote description from answer...');
-        await setRemoteDescription(data.answer);
-        console.log('✅ Answer processed successfully');
-      } catch (error) {
-        console.error('❌ Error handling answer:', error);
-      }
-    };
-
-    const handleIceCandidate = async (data: { candidate: RTCIceCandidateInit }) => {
-      console.log('🧊 ICE candidate received:', data);
-      try {
-        await addIceCandidate(data.candidate);
-        console.log('✅ ICE candidate added');
-      } catch (error) {
-        console.error('❌ Error adding ICE candidate:', error);
-      }
-    };
-
-    const handleReceiverJoined = async () => {
-      console.log('🔗 Receiver joined event received, isStreaming:', isStreaming, 'localStream:', !!localStream);
-      if (isStreaming && localStream) {
-        try {
-          console.log('Creating offer...');
-          const offer = await createOffer();
-          console.log('Offer created successfully:', offer);
-          socket.emit('offer', { offer });
-          console.log('✅ Offer sent to receiver');
-        } catch (error) {
-          console.error('❌ Error creating offer:', error);
-        }
-      } else {
-        console.log('Not creating offer - isStreaming:', isStreaming, 'localStream:', !!localStream);
-      }
-    };
-
-    socket.on('user-count', handleUserCount);
-    socket.on('offer', handleOffer);
-    socket.on('answer', handleAnswer);
-    socket.on('ice-candidate', handleIceCandidate);
-    socket.on('receiver-joined', handleReceiverJoined);
-
-    return () => {
-      socket.off('user-count', handleUserCount);
-      socket.off('offer', handleOffer);
-      socket.off('answer', handleAnswer);
-      socket.off('ice-candidate', handleIceCandidate);
-      socket.off('receiver-joined', handleReceiverJoined);
-    };
-  }, [socket, isStreaming, isReceiving, setRemoteDescription, createAnswer, addIceCandidate, createOffer, localStream]);
-
   const handleStartStreaming = async () => {
     try {
-      console.log('🎥 Starting local stream...');
-      await startLocalStream();
-      console.log('✅ Local stream started successfully');
+      console.log('Starting stream...');
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { 
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 30 }
+        },
+        audio: true,
+      });
+
+      setLocalStream(stream);
       setIsStreaming(true);
-      socket?.emit('join-as-sender');
-      console.log('✅ Joined as sender');
+
+      // Create peer connection and add tracks
+      const peerConnection = createPeerConnection();
+      stream.getTracks().forEach((track) => {
+        peerConnection.addTrack(track, stream);
+      });
+
+      socketRef.current?.emit('join-as-sender');
+      console.log('Joined as sender');
     } catch (error) {
-      console.error('❌ Error starting stream:', error);
+      console.error('Error starting stream:', error);
     }
   };
 
   const handleStopStreaming = () => {
-    console.log('🛑 Stopping stream...');
-    stopLocalStream();
+    console.log('Stopping stream...');
+    if (localStream) {
+      localStream.getTracks().forEach((track) => track.stop());
+    }
+    setLocalStream(null);
     setIsStreaming(false);
-    socket?.emit('leave-room');
-    console.log('✅ Stream stopped');
+    
+    if (peerConnectionRef.current) {
+      peerConnectionRef.current.close();
+      peerConnectionRef.current = null;
+    }
+    
+    socketRef.current?.emit('leave-room');
   };
 
-  const handleJoinAsReceiver = async () => {
-    console.log('👁️ Joining as receiver...');
+  const handleJoinAsReceiver = () => {
+    console.log('Joining as receiver...');
     setIsReceiving(true);
-    socket?.emit('join-as-receiver');
-    console.log('✅ Joined as receiver');
+    createPeerConnection();
+    socketRef.current?.emit('join-as-receiver');
   };
 
   const handleLeaveStream = () => {
-    console.log('🚪 Leaving stream...');
+    console.log('Leaving stream...');
     setIsReceiving(false);
-    cleanup();
-    socket?.emit('leave-room');
-    console.log('✅ Left stream');
+    setRemoteStream(null);
+    
+    if (peerConnectionRef.current) {
+      peerConnectionRef.current.close();
+      peerConnectionRef.current = null;
+    }
+    
+    socketRef.current?.emit('leave-room');
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-8">
       <div className="max-w-6xl mx-auto">
-        <h1 className="text-3xl font-bold text-center mb-8 text-slate-800">Simple Video Stream Test</h1>
+        <h1 className="text-3xl font-bold text-center mb-8 text-slate-800">Simple Video Stream</h1>
         
         {/* Connection Status */}
         <div className="text-center mb-8">
           <Badge variant={isConnected ? "default" : "destructive"} className="mr-4">
-            {isConnected ? "🟢 Connected" : "🔴 Disconnected"}
+            {isConnected ? "Connected" : "Disconnected"}
           </Badge>
           <Badge variant="outline">
             Users: {connectionCounts.total}
@@ -327,11 +377,11 @@ export default function SimpleStream() {
         {/* Debug Info */}
         <div className="mt-8 p-4 bg-slate-100 rounded-lg text-sm">
           <h3 className="font-semibold mb-2">Debug Info:</h3>
-          <div>Local Stream: {localStream ? '✅ Active' : '❌ Inactive'}</div>
-          <div>Remote Stream: {remoteStream ? '✅ Active' : '❌ Inactive'}</div>
-          <div>Is Streaming: {isStreaming ? '✅ Yes' : '❌ No'}</div>
-          <div>Is Receiving: {isReceiving ? '✅ Yes' : '❌ No'}</div>
-          <div>Socket Connected: {isConnected ? '✅ Yes' : '❌ No'}</div>
+          <div>Local Stream: {localStream ? 'Active' : 'Inactive'}</div>
+          <div>Remote Stream: {remoteStream ? 'Active' : 'Inactive'}</div>
+          <div>Is Streaming: {isStreaming ? 'Yes' : 'No'}</div>
+          <div>Is Receiving: {isReceiving ? 'Yes' : 'No'}</div>
+          <div>Socket Connected: {isConnected ? 'Yes' : 'No'}</div>
         </div>
       </div>
     </div>
