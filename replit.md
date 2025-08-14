@@ -1,6 +1,10 @@
 # Overview
 
-This is a CareAR-like remote assistance application that enables real-time video collaboration between hosts and guests through WebRTC technology. The application features PIN-based session management, live video streaming, and real-time annotation tools for remote support scenarios. Built with React and shadcn/ui components, it provides professional remote assistance capabilities similar to enterprise AR support platforms.
+This is a CareAR-like remote assistance application that enables real-time video collaboration between agents and users through WebRTC technology. The application features PIN-based session management, live video streaming, and real-time annotation tools for remote support scenarios. Built with React and shadcn/ui components, it provides professional remote assistance capabilities similar to enterprise AR support platforms.
+
+## Application Structure
+- **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera
+- **Agent Portal (/agent)**: Agents create sessions, receive user video, and draw real-time annotations
 
 # User Preferences
 
