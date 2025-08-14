@@ -445,30 +445,65 @@ export default function AdminPortal() {
               </CardContent>
             </Card>
 
-            {/* Annotation Tools - Moved below video */}
+            {/* Drawing Tools - Enhanced UI */}
             <Card>
               <CardHeader>
-                <CardTitle>Annotation Tools</CardTitle>
+                <CardTitle>Drawing Tools</CardTitle>
               </CardHeader>
               <CardContent>
                 {isVideoSessionActive && remoteStream ? (
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
-                      <p className="text-sm text-gray-600">
-                        Draw directly on the video above. Your annotations appear in real-time on the user's screen.
-                      </p>
+                  <div className="space-y-4">
+                    {/* Tool Selection */}
+                    <div>
+                      <Button 
+                        variant="default"
+                        className="w-full bg-blue-500 hover:bg-blue-600 text-white"
+                      >
+                        ✏️ Pen
+                      </Button>
                     </div>
+                    
+                    {/* Color Selection */}
+                    <div>
+                      <h4 className="text-sm font-medium mb-2">Colors</h4>
+                      <div className="flex space-x-2">
+                        <div className="w-6 h-6 bg-red-500 rounded-full border-2 border-gray-800 cursor-pointer" title="Red"></div>
+                        <div className="w-6 h-6 bg-blue-500 rounded-full border-2 border-transparent cursor-pointer" title="Blue"></div>
+                        <div className="w-6 h-6 bg-green-500 rounded-full border-2 border-transparent cursor-pointer" title="Green"></div>
+                        <div className="w-6 h-6 bg-yellow-500 rounded-full border-2 border-transparent cursor-pointer" title="Yellow"></div>
+                        <div className="w-6 h-6 bg-black rounded-full border-2 border-transparent cursor-pointer" title="Black"></div>
+                      </div>
+                    </div>
+                    
+                    {/* Brush Size Slider */}
+                    <div>
+                      <h4 className="text-sm font-medium mb-2">Brush Size: 3px</h4>
+                      <div className="relative">
+                        <input 
+                          type="range" 
+                          min="1" 
+                          max="10" 
+                          defaultValue="3"
+                          className="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer slider"
+                        />
+                      </div>
+                    </div>
+                    
+                    {/* Clear Button */}
                     <Button 
                       onClick={handleClearAnnotations}
                       variant="outline"
-                      size="sm"
+                      className="w-full"
                     >
-                      🗑️ Clear Annotations
+                      Clear All
                     </Button>
                   </div>
                 ) : (
-                  <div className="text-center text-gray-500">
-                    <p>Annotation tools will appear when user connects</p>
+                  <div className="flex items-center justify-center h-32 bg-gray-100 rounded-lg">
+                    <div className="text-center text-gray-500">
+                      <div className="text-2xl mb-2">🎨</div>
+                      <p className="text-sm">Drawing tools will appear when user connects</p>
+                    </div>
                   </div>
                 )}
               </CardContent>
