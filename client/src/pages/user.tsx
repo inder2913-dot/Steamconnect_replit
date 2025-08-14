@@ -50,6 +50,8 @@ export default function UserPortal() {
       console.log('User: Received annotation from agent', data);
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation(data);
+      } else {
+        console.warn('User: drawAnnotation function not available yet');
       }
     });
 
@@ -57,6 +59,8 @@ export default function UserPortal() {
       console.log('User: Clearing annotations from agent');
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation({ type: 'clear', color: '', size: 0 });
+      } else {
+        console.warn('User: drawAnnotation function not available for clear');
       }
     });
 
@@ -349,11 +353,20 @@ export default function UserPortal() {
                         style={{ zIndex: 10 }}
                         ref={(canvas) => {
                           if (canvas) {
-                            console.log('User: Setting up annotation canvas');
+                            console.log('User: Setting up annotation canvas, size:', canvas.width, 'x', canvas.height);
+                            
+                            // Set canvas size to match video dimensions
+                            const rect = canvas.getBoundingClientRect();
+                            canvas.width = rect.width;
+                            canvas.height = rect.height;
+                            
                             (window as any).drawAnnotation = (data: any) => {
                               console.log('User: Drawing annotation received:', data);
                               const ctx = canvas.getContext('2d');
-                              if (!ctx) return;
+                              if (!ctx) {
+                                console.error('User: Cannot get canvas context');
+                                return;
+                              }
                               
                               if (data.type === 'clear') {
                                 console.log('User: Clearing canvas');
@@ -367,19 +380,25 @@ export default function UserPortal() {
                               ctx.lineCap = 'round';
                               ctx.lineJoin = 'round';
                               
-                              if (data.type === 'pen' && data.points) {
+                              if (data.type === 'pen' && data.points && data.points.length > 0) {
+                                console.log('User: Drawing pen stroke with', data.points.length, 'points');
                                 ctx.beginPath();
                                 data.points.forEach((point: any, i: number) => {
-                                  // Scale points to canvas size
+                                  // Scale points from annotation canvas (640x360) to actual video canvas size
                                   const x = (point.x / 640) * canvas.width;
                                   const y = (point.y / 360) * canvas.height;
+                                  console.log(`Point ${i}: (${point.x}, ${point.y}) -> (${x}, ${y})`);
                                   if (i === 0) ctx.moveTo(x, y);
                                   else ctx.lineTo(x, y);
                                 });
                                 ctx.stroke();
-                                console.log('User: Drew annotation with', data.points.length, 'points');
+                                console.log('User: Successfully drew annotation stroke');
+                              } else {
+                                console.warn('User: Invalid annotation data:', data);
                               }
                             };
+                            
+                            console.log('User: Annotation canvas setup complete');
                           }
                         }}
                       />
