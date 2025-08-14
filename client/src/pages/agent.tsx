@@ -400,9 +400,9 @@ export default function AdminPortal() {
         
         {/* Active Video Session State */}
         {sessionState === 'active' && (
-          <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Video Stream Display */}
-            <Card>
+            <Card className="lg:col-span-2">
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   User's Camera Feed
@@ -445,30 +445,34 @@ export default function AdminPortal() {
               </CardContent>
             </Card>
 
-            {/* Annotation Tools - Moved below video */}
+            {/* Annotation Tools */}
             <Card>
               <CardHeader>
                 <CardTitle>Annotation Tools</CardTitle>
               </CardHeader>
               <CardContent>
                 {isVideoSessionActive && remoteStream ? (
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
+                  <>
+                    <div className="space-y-4">
                       <p className="text-sm text-gray-600">
-                        Draw directly on the video above. Your annotations appear in real-time on the user's screen.
+                        Draw directly on the video feed below. Your annotations appear in real-time on the user's screen.
                       </p>
+                      
+                      <Button 
+                        onClick={handleClearAnnotations}
+                        variant="outline"
+                        className="w-full"
+                      >
+                        🗑️ Clear All Annotations
+                      </Button>
                     </div>
-                    <Button 
-                      onClick={handleClearAnnotations}
-                      variant="outline"
-                      size="sm"
-                    >
-                      🗑️ Clear Annotations
-                    </Button>
-                  </div>
+                  </>
                 ) : (
-                  <div className="text-center text-gray-500">
-                    <p>Annotation tools will appear when user connects</p>
+                  <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
+                    <div className="text-center text-gray-500">
+                      <div className="text-4xl mb-2">🎨</div>
+                      <p>Annotation tools will appear when user connects</p>
+                    </div>
                   </div>
                 )}
               </CardContent>
