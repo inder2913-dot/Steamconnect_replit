@@ -39,9 +39,9 @@ export default function AgentPortal() {
       setIsConnected(false);
     });
 
-    // Socket handlers for WebRTC signaling
+    // General offer handler (backup - the main one is in sender-joined)
     socketConnection.on('offer', async (offer) => {
-      console.log('Agent received offer from user');
+      console.log('Agent received offer from user (general handler)');
       if (peerConnection) {
         try {
           await peerConnection.setRemoteDescription(offer);
@@ -71,6 +71,20 @@ export default function AgentPortal() {
         const pc = createPeerConnection();
         setPeerConnection(pc);
         socketConnection.emit('join-as-receiver');
+        
+        // Set up offer handling for this peer connection - exactly like simple-stream
+        socketConnection.on('offer', async (offer) => {
+          console.log('Received offer from sender');
+          try {
+            await pc.setRemoteDescription(offer);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            console.log('Answer created and set, sending to sender');
+            socketConnection.emit('answer', answer);
+          } catch (err) {
+            console.error('Error handling offer:', err);
+          }
+        });
       }
     });
 
