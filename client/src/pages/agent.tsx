@@ -190,8 +190,14 @@ export default function AgentPortal() {
       });
     }
     
-    if (!isVideoSessionActive) {
-      setIsVideoSessionActive(true);
+    // Reset video session state to allow reconnection
+    setIsVideoSessionActive(false);
+    setRemoteStream(null);
+    
+    // Create new peer connection for this session
+    if (peerConnection) {
+      peerConnection.close();
+      setPeerConnection(null);
     }
   };
 

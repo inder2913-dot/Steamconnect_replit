@@ -3,7 +3,12 @@ import { createServer, type Server } from "http";
 import { Server as SocketServer } from "socket.io";
 
 // Store active sessions with PINs
-const activeSessions: Map<string, { hostSocketId: string; annotations: any[] }> = new Map();
+const activeSessions: Map<string, { 
+  hostSocketId: string; 
+  annotations: any[];
+  createdAt: Date;
+  lastActivity: Date;
+}> = new Map();
 
 export function registerRoutes(app: Express): Server {
   const httpServer = createServer(app);
@@ -111,10 +116,13 @@ export function registerRoutes(app: Express): Server {
       const roomName = `session-${pin}`;
       socket.join(roomName);
       
-      // Store session
+      // Store session with timestamps
+      const now = new Date();
       activeSessions.set(pin, { 
         hostSocketId: socket.id, 
-        annotations: [] 
+        annotations: [],
+        createdAt: now,
+        lastActivity: now
       });
       
       sendUserCounts(pin);
@@ -240,14 +248,13 @@ export function registerRoutes(app: Express): Server {
       
       const sessionPin = socket.data.sessionPin;
       if (sessionPin) {
-        // If host disconnects, end the session
+        // Don't automatically end session when host disconnects
+        // Allow hosts to reconnect to existing sessions
+        // Sessions will be cleaned up via explicit end-session or timeout
+        sendUserCounts(sessionPin);
+        
         if (socket.data.role === 'host') {
-          io.to(`session-${sessionPin}`).emit('session-ended');
-          activeSessions.delete(sessionPin);
-          console.log(`Session ${sessionPin} ended due to host disconnect`);
-        } else {
-          // Just update user counts for guest disconnect
-          sendUserCounts(sessionPin);
+          console.log(`Host disconnected from session ${sessionPin}, but session remains active`);
         }
       }
     });
