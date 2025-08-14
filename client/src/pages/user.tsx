@@ -35,11 +35,15 @@ export default function UserPortal() {
     socketConnection.on('offer', async (offer) => {
       console.log('User received offer from agent');
       if (peerConnection) {
-        await peerConnection.setRemoteDescription(offer);
-        const answer = await peerConnection.createAnswer();
-        await peerConnection.setLocalDescription(answer);
-        socketConnection.emit('answer', answer);
-        console.log('User sent answer to agent');
+        try {
+          await peerConnection.setRemoteDescription(offer);
+          const answer = await peerConnection.createAnswer();
+          await peerConnection.setLocalDescription(answer);
+          socketConnection.emit('answer', answer);
+          console.log('User sent answer to agent');
+        } catch (error) {
+          console.error('Error handling offer:', error);
+        }
       }
     });
 
@@ -170,6 +174,7 @@ export default function UserPortal() {
             role: 'guest',
             userId: `guest-${Date.now()}`
           });
+          console.log('User: Joined session as guest, PIN:', pin);
         }
         setScreenState('camera-permission');
       } else {

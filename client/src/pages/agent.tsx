@@ -42,14 +42,18 @@ export default function AgentPortal() {
     // Socket handlers for WebRTC signaling
     socketConnection.on('offer', async (offer) => {
       console.log('Agent received offer from user');
-      if (!peerConnection) {
-        const pc = createPeerConnection();
-        setPeerConnection(pc);
-        await pc.setRemoteDescription(offer);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socketConnection.emit('answer', answer);
-        console.log('Agent sent answer to user');
+      if (peerConnection) {
+        try {
+          await peerConnection.setRemoteDescription(offer);
+          const answer = await peerConnection.createAnswer();
+          await peerConnection.setLocalDescription(answer);
+          socketConnection.emit('answer', answer);
+          console.log('Agent sent answer to user');
+        } catch (error) {
+          console.error('Agent error handling offer:', error);
+        }
+      } else {
+        console.log('Agent: No peer connection ready for offer');
       }
     });
 
@@ -67,7 +71,13 @@ export default function AgentPortal() {
           title: 'User Connected',
           description: 'User has joined the session and is sharing their camera.'
         });
-        setIsVideoSessionActive(true);
+        
+        // Create peer connection when user joins
+        if (!peerConnection) {
+          const pc = createPeerConnection();
+          setPeerConnection(pc);
+          console.log('Agent: Created peer connection for incoming user');
+        }
       }
     });
 
@@ -200,8 +210,10 @@ export default function AgentPortal() {
     // Create new peer connection for this session
     if (peerConnection) {
       peerConnection.close();
-      setPeerConnection(null);
     }
+    
+    const pc = createPeerConnection();
+    setPeerConnection(pc);
   };
 
   const handleFreezeScreen = (frozen: boolean) => {
