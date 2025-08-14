@@ -32,12 +32,16 @@ export default function UserPortal() {
 
     // Handle annotation drawing from agent
     socketConnection.on('annotation-draw', (data) => {
-      drawAnnotation(data);
+      if ((window as any).drawAnnotation) {
+        (window as any).drawAnnotation(data);
+      }
     });
 
     // Handle annotation clearing from agent  
     socketConnection.on('annotation-clear', () => {
-      clearAnnotations();
+      if ((window as any).drawAnnotation) {
+        (window as any).drawAnnotation({ type: 'clear', color: '', size: 0 });
+      }
     });
 
     setSocket(socketConnection);
@@ -47,66 +51,7 @@ export default function UserPortal() {
     };
   }, []);
 
-  // Draw annotation on canvas
-  const drawAnnotation = (data: any) => {
-    const canvas = annotationCanvasRef.current;
-    if (!canvas) return;
-    
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    
-    const { type, startX, startY, endX, endY, color, size } = data;
-    
-    ctx.strokeStyle = color || '#ff0000';
-    ctx.lineWidth = size || 3;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    
-    if (type === 'pen' || type === 'highlighter') {
-      if (type === 'highlighter') {
-        ctx.globalAlpha = 0.3;
-      }
-      ctx.beginPath();
-      ctx.moveTo(startX, startY);
-      ctx.lineTo(endX, endY);
-      ctx.stroke();
-    } else if (type === 'arrow') {
-      // Draw arrow
-      const angle = Math.atan2(endY - startY, endX - startX);
-      const headLength = 20;
-      
-      ctx.beginPath();
-      ctx.moveTo(startX, startY);
-      ctx.lineTo(endX, endY);
-      ctx.stroke();
-      
-      // Arrow head
-      ctx.beginPath();
-      ctx.moveTo(endX, endY);
-      ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
-      ctx.moveTo(endX, endY);
-      ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
-      ctx.stroke();
-    } else if (type === 'circle') {
-      const radius = Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2));
-      ctx.beginPath();
-      ctx.arc(startX, startY, radius, 0, 2 * Math.PI);
-      ctx.stroke();
-    }
-    
-    ctx.globalAlpha = 1;
-  };
 
-  // Clear all annotations
-  const clearAnnotations = () => {
-    const canvas = annotationCanvasRef.current;
-    if (!canvas) return;
-    
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-  };
 
   // Create peer connection
   const createPeerConnection = () => {

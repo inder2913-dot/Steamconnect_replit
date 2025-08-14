@@ -155,7 +155,7 @@ export default function AgentPortal() {
     }
   };
 
-  // Handle clear annotations
+  // Handle clear annotations - add to agent page functionality
   const handleClearAnnotations = () => {
     if (socket && currentSession) {
       socket.emit('annotation-clear', {
@@ -302,12 +302,21 @@ export default function AgentPortal() {
             </CardHeader>
             <CardContent>
               {isVideoSessionActive && remoteStream ? (
-                <AnnotationCanvas
-                  width={640}
-                  height={360}
-                  isAdmin={true}
-                  onAnnotation={handleAnnotation}
-                />
+                <>
+                  <AnnotationCanvas
+                    width={640}
+                    height={360}
+                    isAdmin={true}
+                    onAnnotation={handleAnnotation}
+                  />
+                  <Button 
+                    onClick={handleClearAnnotations}
+                    variant="outline"
+                    className="mt-4 w-full"
+                  >
+                    🗑️ Clear All Annotations
+                  </Button>
+                </>
               ) : (
                 <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
                   <div className="text-center text-gray-500">

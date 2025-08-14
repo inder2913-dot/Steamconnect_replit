@@ -278,7 +278,6 @@ export function AnnotationCanvas({
         height={height}
         className={cn('absolute top-0 left-0 pointer-events-none', className)}
         style={{ zIndex: 10 }}
-        data-testid="annotation-canvas-readonly"
       />
     );
   }
@@ -297,7 +296,6 @@ export function AnnotationCanvas({
         onTouchStart={startDrawing}
         onTouchMove={draw}
         onTouchEnd={stopDrawing}
-        data-testid="annotation-canvas"
       />
       
       {/* Annotation Tools Panel */}
@@ -313,7 +311,6 @@ export function AnnotationCanvas({
               size="sm"
               onClick={() => setCurrentTool('pen')}
               className="flex items-center justify-center"
-              data-testid="tool-pen"
             >
               ✏️ Pen
             </Button>
@@ -322,7 +319,6 @@ export function AnnotationCanvas({
               size="sm"
               onClick={() => setCurrentTool('highlighter')}
               className="flex items-center justify-center"
-              data-testid="tool-highlighter"
             >
               🖍️ Highlight
             </Button>
@@ -331,7 +327,6 @@ export function AnnotationCanvas({
               size="sm"
               onClick={() => setCurrentTool('arrow')}
               className="flex items-center justify-center"
-              data-testid="tool-arrow"
             >
               ➡️ Arrow
             </Button>
@@ -340,7 +335,6 @@ export function AnnotationCanvas({
               size="sm"
               onClick={() => setCurrentTool('circle')}
               className="flex items-center justify-center"
-              data-testid="tool-circle"
             >
               ⭕ Circle
             </Button>
@@ -361,7 +355,6 @@ export function AnnotationCanvas({
                 )}
                 style={{ backgroundColor: color.value }}
                 title={color.name}
-                data-testid={`color-${color.name.toLowerCase()}`}
               />
             ))}
           </div>
@@ -379,24 +372,19 @@ export function AnnotationCanvas({
             max={10}
             step={1}
             className="w-full"
-            data-testid="brush-size-slider"
           />
         </div>
 
+        {/* Clear Button */}
         <Separator />
-
-        {/* Actions */}
-        <div className="space-y-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={clearCanvas}
-            className="w-full"
-            data-testid="clear-annotations"
-          >
-            🗑️ Clear All
-          </Button>
-        </div>
+        <Button 
+          onClick={clearCanvas}
+          variant="outline"
+          size="sm"
+          className="w-full"
+        >
+          🗑️ Clear All
+        </Button>
       </div>
     </div>
   );
