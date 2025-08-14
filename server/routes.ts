@@ -72,7 +72,26 @@ export function registerRoutes(app: Express): Server {
     res.json(session);
   });
 
-  // API endpoint to get active sessions
+  // API endpoint to create sessions (POST /api/sessions)
+  app.post('/api/sessions', (req, res) => {
+    const { sessionType, estimatedDuration } = req.body;
+    
+    // Generate a 6-character alphanumeric PIN
+    const pin = Math.random().toString(36).substring(2, 8).toUpperCase();
+    
+    const session = {
+      pin,
+      status: 'active',
+      sessionType: sessionType || 'General Support',
+      estimatedDuration: estimatedDuration || '30 minutes',
+      createdAt: new Date().toISOString(),
+      connectedAt: null
+    };
+
+    res.json(session);
+  });
+
+  // API endpoint to get active sessions (GET /api/sessions)
   app.get('/api/sessions', (req, res) => {
     const sessions = Array.from(activeSessions.entries()).map(([pin, data]) => ({
       pin,

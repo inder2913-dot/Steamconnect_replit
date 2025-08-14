@@ -47,12 +47,22 @@ export default function AdminPortal() {
   const { data: activeSessions = [] } = useQuery({
     queryKey: ['/api/sessions'],
     refetchInterval: 5000
-  });
+  }) as { data: any[] };
 
   // Create session mutation
   const createSessionMutation = useMutation({
     mutationFn: async (data: any) => {
+      console.log('Creating session with data:', data);
       const response = await apiRequest('POST', '/api/sessions', data);
+      console.log('Response status:', response.status, response.headers.get('content-type'));
+      
+      // Check if response is actually JSON
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        console.error('API returned non-JSON response:', contentType);
+        throw new Error('Server returned HTML instead of JSON - API endpoint issue');
+      }
+      
       return response.json();
     },
     onSuccess: (session: any) => {
@@ -290,7 +300,7 @@ export default function AdminPortal() {
                   <p className="text-gray-500 text-center py-8">No active sessions</p>
                 ) : (
                   <div className="space-y-3">
-                    {activeSessions.map((session) => (
+                    {activeSessions.map((session: any) => (
                       <div key={session.pin} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border">
                         <div>
                           <span className="font-mono font-semibold text-lg">{session.pin}</span>
