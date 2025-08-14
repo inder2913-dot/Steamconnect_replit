@@ -80,24 +80,69 @@ export default function UserPortal() {
   // Start local video stream
   const startLocalVideo = async () => {
     try {
-      // Mobile-optimized video constraints
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { 
-          width: { ideal: 1280, max: 1920 },
-          height: { ideal: 720, max: 1080 },
-          frameRate: { ideal: 30, max: 60 },
-          facingMode: 'user' // Front-facing camera for mobile
-        },
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        }
-      });
+      // Try basic constraints first for mobile compatibility
+      let stream;
+      try {
+        // Try with full constraints first
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { 
+            width: { ideal: 1280, max: 1920 },
+            height: { ideal: 720, max: 1080 },
+            frameRate: { ideal: 30, max: 60 },
+            facingMode: 'user'
+          },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+      } catch (err) {
+        console.log('Full constraints failed, trying basic constraints:', err);
+        // Fallback to basic constraints
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user' },
+          audio: true
+        });
+      }
 
       setLocalStream(stream);
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
+        
+        // Debug stream info
+        console.log('Stream set to video element:', stream);
+        console.log('Stream tracks:', stream.getTracks());
+        console.log('Video tracks:', stream.getVideoTracks());
+        console.log('Audio tracks:', stream.getAudioTracks());
+        
+        // Force video to play on mobile with multiple attempts
+        const playVideo = async () => {
+          try {
+            await localVideoRef.current?.play();
+            console.log('Local video playing successfully');
+          } catch (error) {
+            console.error('Error playing local video:', error);
+            // Try again after ensuring video is ready
+            setTimeout(async () => {
+              if (localVideoRef.current && localVideoRef.current.readyState >= 2) {
+                try {
+                  await localVideoRef.current.play();
+                  console.log('Video playing on retry');
+                } catch (retryError) {
+                  console.error('Retry failed:', retryError);
+                }
+              }
+            }, 200);
+          }
+        };
+        
+        // Wait for video to be ready
+        if (localVideoRef.current.readyState >= 2) {
+          playVideo();
+        } else {
+          localVideoRef.current.addEventListener('loadeddata', playVideo, { once: true });
+        }
       }
 
       // Create peer connection and add stream
@@ -292,8 +337,24 @@ export default function UserPortal() {
               autoPlay
               playsInline
               muted
-              className="w-full h-full object-cover rounded-lg"
+              controls={false}
+              style={{ 
+                width: '100%', 
+                height: '100%', 
+                objectFit: 'cover',
+                backgroundColor: '#000'
+              }}
+              className="rounded-lg"
               data-testid="local-video"
+              onLoadedMetadata={() => {
+                console.log('Video metadata loaded, dimensions:', localVideoRef.current?.videoWidth, 'x', localVideoRef.current?.videoHeight);
+              }}
+              onCanPlay={() => {
+                console.log('Video can play');
+              }}
+              onError={(e) => {
+                console.error('Video error:', e);
+              }}
             />
             
             {/* Session info overlay */}
