@@ -6,6 +6,7 @@ import { io, Socket } from 'socket.io-client';
 
 export default function UserPortal() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
+  const annotationCanvasRef = useRef<HTMLCanvasElement>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [peerConnection, setPeerConnection] = useState<RTCPeerConnection | null>(null);
@@ -28,12 +29,106 @@ export default function UserPortal() {
       setStatus('Disconnected');
     });
 
+    // Handle annotation drawing from agents
+    socketConnection.on('annotation-draw', (data) => {
+      drawAnnotation(data);
+    });
+
+    socketConnection.on('annotation-clear', () => {
+      clearAnnotations();
+    });
+
     setSocket(socketConnection);
 
     return () => {
       socketConnection.disconnect();
     };
   }, []);
+
+  // Draw annotation on canvas overlay
+  const drawAnnotation = (data: any) => {
+    const canvas = annotationCanvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.strokeStyle = data.color || '#ff0000';
+    ctx.lineWidth = data.size || 3;
+    ctx.lineCap = 'round';
+
+    if (data.type === 'pen' || data.type === 'highlighter') {
+      ctx.globalCompositeOperation = data.type === 'highlighter' ? 'multiply' : 'source-over';
+      ctx.globalAlpha = data.type === 'highlighter' ? 0.4 : 1;
+      
+      if (data.points && data.points.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(data.points[0].x * canvas.width, data.points[0].y * canvas.height);
+        for (let i = 1; i < data.points.length; i++) {
+          ctx.lineTo(data.points[i].x * canvas.width, data.points[i].y * canvas.height);
+        }
+        ctx.stroke();
+      }
+    } else if (data.type === 'arrow') {
+      const startX = data.startPoint.x * canvas.width;
+      const startY = data.startPoint.y * canvas.height;
+      const endX = data.endPoint.x * canvas.width;
+      const endY = data.endPoint.y * canvas.height;
+      
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      
+      // Draw arrow line
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+      
+      // Draw arrow head
+      const angle = Math.atan2(endY - startY, endX - startX);
+      const headLength = 20;
+      ctx.beginPath();
+      ctx.moveTo(endX, endY);
+      ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
+      ctx.moveTo(endX, endY);
+      ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
+      ctx.stroke();
+    } else if (data.type === 'circle') {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      
+      const centerX = data.center.x * canvas.width;
+      const centerY = data.center.y * canvas.height;
+      const radius = data.radius * Math.min(canvas.width, canvas.height);
+      
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+    
+    ctx.globalAlpha = 1;
+  };
+
+  // Clear all annotations
+  const clearAnnotations = () => {
+    const canvas = annotationCanvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  // Resize canvas to match video dimensions
+  const resizeCanvas = () => {
+    const video = localVideoRef.current;
+    const canvas = annotationCanvasRef.current;
+    if (!video || !canvas) return;
+
+    canvas.width = video.offsetWidth;
+    canvas.height = video.offsetHeight;
+  };
 
   // Create peer connection - exactly like simple-stream
   const createPeerConnection = () => {
@@ -283,7 +378,19 @@ export default function UserPortal() {
                       console.log('Video autoplay prevented:', err);
                     });
                   }
+                  // Resize canvas when video loads
+                  setTimeout(resizeCanvas, 100);
                 }}
+                onResize={resizeCanvas}
+              />
+              {/* Annotation Canvas Overlay */}
+              <canvas
+                ref={annotationCanvasRef}
+                width={640}
+                height={360}
+                className="absolute top-0 left-0 w-full h-full pointer-events-none"
+                style={{ zIndex: 10 }}
+                data-testid="annotation-canvas"
               />
               {!localStream && (
                 <div className="absolute inset-0 flex items-center justify-center text-white">

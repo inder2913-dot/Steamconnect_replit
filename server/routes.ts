@@ -207,6 +207,22 @@ export function registerRoutes(app: Express): Server {
     });
 
     // Annotation handling
+    socket.on('annotation-draw', (data) => {
+      const { sessionId, ...annotationData } = data;
+      console.log(`Relaying annotation-draw to session ${sessionId}:`, annotationData);
+      
+      // Broadcast to all users in the session (especially guests)
+      socket.to(`session-${sessionId}`).emit('annotation-draw', annotationData);
+    });
+
+    socket.on('annotation-clear', (data) => {
+      const { sessionId } = data;
+      console.log(`Clearing annotations for session ${sessionId}`);
+      
+      // Broadcast to all users in the session
+      socket.to(`session-${sessionId}`).emit('annotation-clear');
+    });
+
     socket.on('annotation-add', (annotation) => {
       const sessionPin = socket.data.sessionPin;
       if (sessionPin && activeSessions.has(sessionPin)) {

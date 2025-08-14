@@ -22,6 +22,8 @@ export default function AgentPortal() {
   const [isConnected, setIsConnected] = useState(false);
   const [sessionType, setSessionType] = useState('hardware');
   const [estimatedDuration, setEstimatedDuration] = useState('30');
+  const [annotationTool, setAnnotationTool] = useState<'draw' | 'arrow' | 'erase'>('draw');
+  const [annotationColor, setAnnotationColor] = useState('#ff0000');
   
   const { toast } = useToast();
 
@@ -273,19 +275,20 @@ export default function AgentPortal() {
     }
   };
 
-  const handleAnnotation = (data: AnnotationData) => {
+  // Send annotation to user via socket
+  const handleAnnotation = (annotationData: AnnotationData) => {
     if (currentSession && socket) {
-      socket.emit('annotation', {
+      socket.emit('annotation-draw', {
         sessionId: currentSession.pin,
-        annotationType: data.type,
-        data: data
+        ...annotationData
       });
     }
   };
 
+  // Clear all annotations
   const handleClearAnnotations = () => {
     if (currentSession && socket) {
-      socket.emit('clear-annotations', {
+      socket.emit('annotation-clear', {
         sessionId: currentSession.pin
       });
     }
@@ -564,6 +567,65 @@ export default function AgentPortal() {
 
             {/* Controls */}
             <div className="space-y-6">
+              {/* Annotation Tools */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Annotation Tools</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button 
+                      onClick={() => setAnnotationTool('draw')}
+                      variant={annotationTool === 'draw' ? 'default' : 'outline'}
+                      className="flex-1"
+                      data-testid="draw-tool-button"
+                    >
+                      ✏️ Draw
+                    </Button>
+                    <Button 
+                      onClick={() => setAnnotationTool('arrow')}
+                      variant={annotationTool === 'arrow' ? 'default' : 'outline'}
+                      className="flex-1"
+                      data-testid="arrow-tool-button"
+                    >
+                      ↗️ Arrow
+                    </Button>
+                    <Button 
+                      onClick={() => setAnnotationTool('erase')}
+                      variant={annotationTool === 'erase' ? 'default' : 'outline'}
+                      className="flex-1"
+                      data-testid="erase-tool-button"
+                    >
+                      🧽 Erase
+                    </Button>
+                  </div>
+                  
+                  <div className="flex gap-2 items-center">
+                    <span className="text-sm">Color:</span>
+                    <div className="flex gap-1">
+                      {['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ffffff'].map((color) => (
+                        <button
+                          key={color}
+                          onClick={() => setAnnotationColor(color)}
+                          className={`w-8 h-8 rounded border-2 ${annotationColor === color ? 'border-gray-800' : 'border-gray-300'}`}
+                          style={{ backgroundColor: color }}
+                          data-testid={`color-${color}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  
+                  <Button 
+                    onClick={handleClearAnnotations} 
+                    variant="outline" 
+                    className="w-full"
+                    data-testid="clear-annotations-button"
+                  >
+                    🗑️ Clear All Annotations
+                  </Button>
+                </CardContent>
+              </Card>
+
               {/* Session Controls */}
               <Card>
                 <CardHeader>
@@ -577,14 +639,6 @@ export default function AgentPortal() {
                     data-testid="join-as-receiver-button"
                   >
                     📺 Join as Receiver
-                  </Button>
-                  <Button 
-                    onClick={handleClearAnnotations} 
-                    variant="outline" 
-                    className="w-full"
-                    data-testid="clear-annotations-button"
-                  >
-                    🗑️ Clear Annotations
                   </Button>
                   
                   <Button 
