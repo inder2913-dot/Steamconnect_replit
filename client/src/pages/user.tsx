@@ -197,44 +197,8 @@ export default function UserPortal() {
     setConnectionStatus('disconnected');
   };
 
-  // Debug logging
-  console.log('UserPortal render - screenState:', screenState);
-  console.log('UserPortal render - currentSession:', currentSession);
-
-  // Simple fallback if nothing works
-  if (!screenState) {
-    return (
-      <div className="min-h-screen bg-yellow-300 flex items-center justify-center">
-        <div className="text-2xl font-bold text-black">Loading User Portal...</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-red-100">
-      {/* Always visible debug info */}
-      <div className="fixed top-4 left-4 bg-black text-white p-2 text-sm z-50 rounded">
-        <div>State: {screenState}</div>
-        <div>Session: {currentSession?.pin || 'none'}</div>
-        <div>Status: {connectionStatus}</div>
-        <div>Component: UserPortal LOADED</div>
-      </div>
-
-      {/* Simple test content that should always show */}
-      <div className="pt-20 p-4 bg-blue-100 min-h-40">
-        <h1 className="text-2xl font-bold text-black mb-4">AugVue User Portal</h1>
-        <p className="text-black">Current screen state: {screenState}</p>
-        
-        {screenState === 'pin-entry' && (
-          <div className="mt-4 p-4 bg-white rounded shadow">
-            <h2 className="text-lg font-semibold mb-2">PIN Entry Active</h2>
-            <p>This should be visible on mobile.</p>
-            <div className="mt-2">
-              <PinInput onComplete={() => {}} disabled={false} />
-            </div>
-          </div>
-        )}
-      </div>
+    <div className="min-h-screen bg-gray-50">
 
       {/* Original header - for non-active sessions */}
       {screenState !== 'active-session' && (
@@ -340,11 +304,32 @@ export default function UserPortal() {
           </div>
         )}
 
-        {screenState === 'active-session' && (
-          <>
-            {localStream ? (
-              /* Full-Screen Camera View - Native Camera App Experience */
-              <div className="fixed inset-0 bg-black z-50">
+        {screenState === 'session-complete' && (
+          <div className="space-y-6">
+            <Card>
+              <CardContent className="p-6 text-center">
+                <div className="w-16 h-16 bg-green-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                  <i className="fas fa-check text-green-500 text-2xl"></i>
+                </div>
+                <CardTitle className="mb-2">Session Complete</CardTitle>
+                <p className="text-gray-600 mb-6">
+                  Your support session has ended. Thank you for using AugVue!
+                </p>
+                
+                <Button onClick={handleStartNewSession} className="w-full">
+                  Start New Session
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+        
+        </div>
+      )}
+
+      {/* Active Session - Full-Screen Camera Experience */}
+      {screenState === 'active-session' && localStream && (
+        <div className="fixed inset-0 bg-black z-50">
                 {/* Video Stream - Full Viewport */}
                 <div className="relative w-full h-full">
                   <video 
@@ -447,46 +432,23 @@ export default function UserPortal() {
                   
 
                 </div>
-              </div>
-            ) : (
-              /* Loading State */
-              <div className="space-y-6">
-                <Card>
-                  <CardContent className="p-6 text-center">
-                    <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                      <i className="fas fa-camera text-blue-500 text-2xl animate-pulse"></i>
-                    </div>
-                    <CardTitle className="mb-2">Starting Camera...</CardTitle>
-                    <p className="text-gray-600">
-                      Preparing your camera feed for the support session
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-          </>
-        )}
+        </div>
+      )}
 
-        {screenState === 'session-complete' && (
-          <div className="space-y-6">
-            <Card>
-              <CardContent className="p-6 text-center">
-                <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-check text-blue-500 text-2xl"></i>
-                </div>
-                <CardTitle className="mb-2">Session Complete</CardTitle>
-                <p className="text-gray-600 mb-6">
-                  Thank you for using AugVue. Your support session has ended.
-                </p>
-                
-                <Button onClick={handleStartNewSession} className="w-full">
-                  <i className="fas fa-plus mr-2"></i>
-                  Start New Session
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+      {/* Loading State for Active Session */}
+      {screenState === 'active-session' && !localStream && (
+        <div className="space-y-6">
+          <Card>
+            <CardContent className="p-6 text-center">
+              <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <i className="fas fa-camera text-blue-500 text-2xl animate-pulse"></i>
+              </div>
+              <CardTitle className="mb-2">Starting Camera...</CardTitle>
+              <p className="text-gray-600">
+                Preparing your camera feed for the support session
+              </p>
+            </CardContent>
+          </Card>
         </div>
       )}
     </div>
