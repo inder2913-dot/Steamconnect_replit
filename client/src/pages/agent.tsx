@@ -21,7 +21,7 @@ export default function AdminPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
-  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate } = useWebRTC();
+  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription } = useWebRTC();
 
   // Initialize socket connection
   useEffect(() => {
@@ -56,25 +56,6 @@ export default function AdminPortal() {
         console.error('Failed to handle offer:', error);
       }
     });
-
-    // Handle ICE candidates from user
-    socketConnection.on('ice-candidate', async (data) => {
-      console.log('Agent: Received ICE candidate from user');
-      try {
-        await addIceCandidate(data.candidate);
-      } catch (error) {
-        console.error('Failed to add ICE candidate:', error);
-      }
-    });
-
-    // Set up ICE candidate sending for agent
-    const sendIceCandidates = (candidate: RTCIceCandidate) => {
-      socketConnection.emit('ice-candidate', { candidate });
-      console.log('Agent: Sent ICE candidate to user');
-    };
-    
-    // Store function globally for WebRTC hook to use
-    (window as any).sendIceCandidate = sendIceCandidates;
 
     setSocket(socketConnection);
 
@@ -173,18 +154,13 @@ export default function AdminPortal() {
 
   const handleAnnotation = (data: AnnotationData) => {
     if (currentSession && socket) {
-      const annotationData = {
-        ...data,
-        sessionId: currentSession.pin
-      };
-      console.log('Agent: Sending annotation to session', currentSession.pin, annotationData);
-      socket.emit('annotation-draw', annotationData);
+      socket.emit('annotation-draw', data);
     }
   };
 
   const handleClearAnnotations = () => {
     if (currentSession && socket) {
-      socket.emit('annotation-clear', { sessionId: currentSession.pin });
+      socket.emit('annotation-clear');
     }
   };
 
@@ -424,7 +400,7 @@ export default function AdminPortal() {
                       autoPlay
                       className="w-full h-full object-cover"
                     />
-                    {/* Annotation canvas overlay for agent to draw on */}
+                    {/* Annotation overlay */}
                     <div className="absolute inset-0">
                       <AnnotationCanvas
                         width={640}
@@ -455,7 +431,7 @@ export default function AdminPortal() {
                   <>
                     <div className="space-y-4">
                       <p className="text-sm text-gray-600">
-                        Draw directly on the video feed below. Your annotations appear in real-time on the user's screen.
+                        Draw on the video to guide the user. Your annotations appear in real-time on their screen.
                       </p>
                       
                       <Button 
