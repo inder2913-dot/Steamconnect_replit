@@ -78,6 +78,7 @@ export default function AgentPortal() {
           setPeerConnection(pc);
           console.log('Agent: Created peer connection for incoming user');
         }
+        setIsVideoSessionActive(true);
       }
     });
 
@@ -86,7 +87,7 @@ export default function AgentPortal() {
     return () => {
       socketConnection.disconnect();
     };
-  }, [currentSession, peerConnection]);
+  }, []); // Remove dependencies to prevent reconnections
 
   // Create peer connection for receiving user stream
   const createPeerConnection = () => {
@@ -353,7 +354,7 @@ export default function AgentPortal() {
           </Card>
         </div>
 
-        {!isVideoSessionActive ? (
+        {!currentSession ? (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* PIN Generation Card */}
             <Card>
