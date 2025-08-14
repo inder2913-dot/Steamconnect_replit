@@ -251,7 +251,18 @@ export function registerRoutes(app: Express): Server {
 
     // Annotation handling
     socket.on('annotation-draw', (data) => {
-      const { sessionId, ...annotationData } = data;
+      if (!data || typeof data !== 'object') {
+        console.warn('Invalid annotation data received:', data);
+        return;
+      }
+      
+      const sessionId = data.sessionId || socket.data.sessionPin;
+      if (!sessionId) {
+        console.warn('No sessionId found for annotation, using socket sessionPin:', socket.data.sessionPin);
+        return;
+      }
+      
+      const { sessionId: _, ...annotationData } = data;
       console.log(`Relaying annotation-draw to session ${sessionId}:`, annotationData);
       
       // Broadcast to all users in the session (especially guests)
@@ -259,7 +270,12 @@ export function registerRoutes(app: Express): Server {
     });
 
     socket.on('annotation-clear', (data) => {
-      const { sessionId } = data;
+      const sessionId = data?.sessionId || socket.data.sessionPin;
+      if (!sessionId) {
+        console.warn('No sessionId found for annotation clear');
+        return;
+      }
+      
       console.log(`Clearing annotations for session ${sessionId}`);
       
       // Broadcast to all users in the session

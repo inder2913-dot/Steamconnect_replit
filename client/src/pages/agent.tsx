@@ -154,13 +154,18 @@ export default function AdminPortal() {
 
   const handleAnnotation = (data: AnnotationData) => {
     if (currentSession && socket) {
-      socket.emit('annotation-draw', data);
+      socket.emit('annotation-draw', {
+        ...data,
+        sessionId: currentSession.pin
+      });
     }
   };
 
   const handleClearAnnotations = () => {
     if (currentSession && socket) {
-      socket.emit('annotation-clear');
+      socket.emit('annotation-clear', {
+        sessionId: currentSession.pin
+      });
     }
   };
 
