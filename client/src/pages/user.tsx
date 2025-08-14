@@ -7,9 +7,7 @@ import { io, Socket } from 'socket.io-client';
 
 export default function UserPortal() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [peerConnection, setPeerConnection] = useState<RTCPeerConnection | null>(null);
   const [screenState, setScreenState] = useState<'pin-entry' | 'camera-permission' | 'active-session' | 'session-complete'>('pin-entry');
@@ -72,14 +70,7 @@ export default function UserPortal() {
       }
     };
 
-    pc.ontrack = (event) => {
-      console.log('User received remote stream (agent view)');
-      const stream = event.streams[0];
-      setRemoteStream(stream);
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = stream;
-      }
-    };
+    // User doesn't need to receive remote stream - they just send their camera
 
     pc.onconnectionstatechange = () => {
       console.log('User connection state:', pc.connectionState);
@@ -121,39 +112,8 @@ export default function UserPortal() {
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
         
-        // Debug stream info
-        console.log('Stream set to video element:', stream);
-        console.log('Stream tracks:', stream.getTracks());
-        console.log('Video tracks:', stream.getVideoTracks());
-        console.log('Audio tracks:', stream.getAudioTracks());
-        
-        // Force video to play on mobile with multiple attempts
-        const playVideo = async () => {
-          try {
-            await localVideoRef.current?.play();
-            console.log('Local video playing successfully');
-          } catch (error) {
-            console.error('Error playing local video:', error);
-            // Try again after ensuring video is ready
-            setTimeout(async () => {
-              if (localVideoRef.current && localVideoRef.current.readyState >= 2) {
-                try {
-                  await localVideoRef.current.play();
-                  console.log('Video playing on retry');
-                } catch (retryError) {
-                  console.error('Retry failed:', retryError);
-                }
-              }
-            }, 200);
-          }
-        };
-        
-        // Wait for video to be ready
-        if (localVideoRef.current.readyState >= 2) {
-          playVideo();
-        } else {
-          localVideoRef.current.addEventListener('loadeddata', playVideo, { once: true });
-        }
+        // Simple video play like the working version
+        localVideoRef.current.play().catch(console.error);
       }
 
       // Create peer connection and add stream
@@ -340,45 +300,39 @@ export default function UserPortal() {
           </div>
         </div>
 
-        {/* Video Feed - Show agent's view of user's camera */}
+        {/* Video Feed - Show user's own camera like sender in simple-stream */}
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="relative w-full max-w-4xl aspect-video">
-            {remoteStream ? (
-              <video
-                ref={remoteVideoRef}
-                autoPlay
-                playsInline
-                muted={false}
-                className="w-full h-full object-cover rounded-lg"
-                data-testid="remote-video"
-              />
-            ) : (
-              <div className="w-full h-full bg-black rounded-lg flex items-center justify-center text-white">
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover rounded-lg"
+              data-testid="local-video"
+            />
+            {!localStream && (
+              <div className="absolute inset-0 flex items-center justify-center text-white">
                 <div className="text-center">
                   <div className="text-4xl mb-4">📹</div>
-                  <p className="text-lg">Connecting to agent...</p>
-                  <p className="text-sm text-gray-400 mt-2">You will see what the agent sees</p>
+                  <p className="text-lg">Your Camera</p>
+                  <p className="text-sm text-gray-400 mt-2">Share your view with the agent</p>
                 </div>
+              </div>
+            )}
+            {localStream && (
+              <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
+                ● LIVE
               </div>
             )}
             
             {/* Session info overlay */}
             <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg p-2">
               <div className="flex items-center space-x-2 text-white text-sm">
-                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-                <span>Live • Agent View</span>
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                <span>Session: {sessionPin}</span>
               </div>
             </div>
-            
-            {/* Hidden local video for stream capture */}
-            <video
-              ref={localVideoRef}
-              autoPlay
-              playsInline
-              muted
-              style={{ display: 'none' }}
-              data-testid="local-video-hidden"
-            />
           </div>
         </div>
 

@@ -100,13 +100,7 @@ export default function AgentPortal() {
       }
       setIsVideoSessionActive(true);
       
-      // Echo the stream back to user so they can see what agent sees
-      // Add the received stream as a track to send back
-      stream.getTracks().forEach(track => {
-        // Clone the track to send back to user
-        pc.addTrack(track, stream);
-        console.log('Agent echoing track back to user:', track.kind);
-      });
+      // Agent just receives - no need to echo back
       
       toast({
         title: 'Video Stream Connected',
