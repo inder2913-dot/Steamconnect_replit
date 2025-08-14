@@ -9,9 +9,28 @@ export default function AgentTestPage() {
   const [isDrawing, setIsDrawing] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [compositeStream, setCompositeStream] = useState<MediaStream | null>(null);
+  const [hasVideoSource, setHasVideoSource] = useState(false);
 
-  // Get camera stream
-  const startCamera = async () => {
+  // Capture agent's video stream from main agent page
+  const captureAgentStream = () => {
+    // Find the agent's video element from the main agent page
+    const agentVideo = document.querySelector('[data-testid="remote-video"]') as HTMLVideoElement;
+    
+    if (agentVideo && agentVideo.srcObject) {
+      console.log('Found agent video stream, using it for test');
+      if (videoRef.current) {
+        videoRef.current.srcObject = agentVideo.srcObject;
+        setHasVideoSource(true);
+      }
+    } else {
+      console.log('No agent video stream found, waiting for agent stream');
+      // Don't use camera fallback in test mode - we want to test with actual agent stream
+      setHasVideoSource(false);
+    }
+  };
+
+  // Manual camera fallback if needed for testing
+  const startCameraFallback = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 360 },
@@ -20,6 +39,7 @@ export default function AgentTestPage() {
       
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        setHasVideoSource(true);
       }
     } catch (error) {
       console.error('Error accessing camera:', error);
@@ -126,8 +146,18 @@ export default function AgentTestPage() {
   };
 
   useEffect(() => {
-    startCamera();
-  }, []);
+    // Try to capture agent stream first, with fallback to camera
+    captureAgentStream();
+    
+    // Set up interval to check for agent stream periodically
+    const interval = setInterval(() => {
+      if (!hasVideoSource) {
+        captureAgentStream();
+      }
+    }, 2000);
+    
+    return () => clearInterval(interval);
+  }, [hasVideoSource]);
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -141,7 +171,10 @@ export default function AgentTestPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Original Video + Annotations */}
               <div>
-                <h3 className="text-lg font-semibold mb-3">Agent View (Video + Annotations)</h3>
+                <h3 className="text-lg font-semibold mb-3">
+                  Agent View (Video + Annotations)
+                  {hasVideoSource ? '' : ' - No Video Source'}
+                </h3>
                 <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
                   <video
                     ref={videoRef}
@@ -163,14 +196,36 @@ export default function AgentTestPage() {
                     onMouseLeave={stopDrawing}
                     data-testid="annotation-canvas"
                   />
+                  {!hasVideoSource && (
+                    <div className="absolute inset-0 flex items-center justify-center text-white">
+                      <div className="text-center">
+                        <div className="text-4xl mb-2">📹</div>
+                        <p>Waiting for video source...</p>
+                        <p className="text-sm mt-2">Open /agent in another tab with an active session</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="mt-4 flex gap-2">
+                  <Button 
+                    onClick={captureAgentStream}
+                    variant="outline"
+                  >
+                    Refresh Video Source
+                  </Button>
+                  <Button 
+                    onClick={startCameraFallback}
+                    variant="outline"
+                    size="sm"
+                  >
+                    Use Camera (Test)
+                  </Button>
                   <Button onClick={clearAnnotations} variant="outline">
                     Clear Annotations
                   </Button>
                   <Button 
                     onClick={startCompositeStream}
-                    disabled={isStreaming}
+                    disabled={isStreaming || !hasVideoSource}
                     className="bg-green-600 hover:bg-green-700"
                   >
                     Start Capture
@@ -237,11 +292,12 @@ export default function AgentTestPage() {
             <div className="bg-blue-50 p-4 rounded-lg">
               <h4 className="font-semibold text-blue-900 mb-2">Test Instructions:</h4>
               <ol className="list-decimal list-inside text-blue-800 space-y-1">
-                <li>Allow camera access when prompted</li>
+                <li>Open /agent in another tab and create a session with a user connected</li>
+                <li>This page will automatically detect and use the agent's video stream</li>
                 <li>Draw annotations on the left video by clicking and dragging</li>
                 <li>Click "Start Capture" to begin streaming the composite view</li>
                 <li>The right side shows what the user would see (video + annotations combined)</li>
-                <li>This composite stream can be sent via WebRTC to the user</li>
+                <li>This composite stream demonstrates the return stream functionality</li>
               </ol>
             </div>
 
