@@ -2,6 +2,12 @@
 
 This is a CareAR-like remote assistance application that enables real-time video collaboration between agents and users through WebRTC technology. The application features PIN-based session management, live video streaming, and real-time annotation tools for remote support scenarios. Built with React and shadcn/ui components, it provides professional remote assistance capabilities similar to enterprise AR support platforms.
 
+**Recent Updates (August 2025):**
+- Implemented reference-based annotation system with video overlay positioning
+- Fixed annotation delivery from agent to user using proper Socket.IO room broadcasting
+- Enhanced UI to match professional CareAR-style interface with clean video feeds
+- Resolved WebRTC connectivity issues for stable peer-to-peer video streaming
+
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera
 - **Agent Portal (/agent)**: Agents create sessions, receive user video, and draw real-time annotations
@@ -29,11 +35,12 @@ Preferred communication style: Simple, everyday language.
 - **Development**: Hot module replacement with Vite middleware integration
 
 ## Core Features
-- **PIN-Based Sessions**: 4-character alphanumeric session codes for secure host-guest pairing
+- **PIN-Based Sessions**: 6-digit numeric session codes for secure host-guest pairing
 - **Video Streaming**: WebRTC-based peer-to-peer video streaming with STUN server configuration
 - **Real-time Signaling**: Socket.IO handles offer/answer exchange and ICE candidate signaling
-- **Role Management**: Host/guest role separation with session-specific permissions
-- **Annotation Tools**: Real-time collaborative annotation with arrows, highlights, drawing, and text
+- **Role Management**: Agent/user role separation with session-specific permissions
+- **Annotation System**: Real-time drawing overlay on agent's video feed with live transmission to user's screen
+- **Professional UI**: CareAR-like interface with clean video display and annotation tools
 - **Media Controls**: Video toggle, session end/leave functionality
 - **Session Management**: Active session tracking, auto-cleanup on host disconnect
 
