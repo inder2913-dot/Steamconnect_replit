@@ -141,6 +141,36 @@ export function registerRoutes(app: Express): Server {
       socket.to(roomName).emit('guest-joined');
     });
 
+    // New join-session handler for AugVueAssist interface
+    socket.on('join-session', (data) => {
+      console.log('Socket join-session event:', data);
+      const { sessionId, role, userId } = data;
+      
+      socket.data.role = role;
+      socket.data.sessionPin = sessionId;
+      socket.data.userId = userId;
+      
+      const roomName = `session-${sessionId}`;
+      socket.join(roomName);
+      
+      if (role === 'host') {
+        // Store or update session
+        activeSessions.set(sessionId, { 
+          hostSocketId: socket.id, 
+          annotations: [] 
+        });
+      } else if (role === 'guest') {
+        // Notify host that guest has joined
+        socket.to(roomName).emit('join-session', {
+          sessionId,
+          role: 'guest',
+          userId
+        });
+      }
+      
+      sendUserCounts(sessionId);
+    });
+
     // WebRTC signaling - scoped to session
     socket.on('offer', (offer) => {
       console.log('Relaying offer from host to guest');

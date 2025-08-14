@@ -31,6 +31,8 @@ export default function AgentPortal() {
     if (!socket) return;
 
     const handleMessage = (message: any) => {
+      console.log('Agent received message:', message);
+      
       if (message.type === 'user-joined' && message.role === 'guest') {
         console.log('Agent received user-joined message');
         if (currentSession) {
@@ -49,6 +51,17 @@ export default function AgentPortal() {
           title: 'Session Ended',
           description: 'The session has been terminated.'
         });
+      }
+    };
+
+    const handleJoinSession = (data: any) => {
+      console.log('Agent: User joined session', data);
+      if (data.sessionId === currentSession?.pin) {
+        toast({
+          title: 'User Connected',
+          description: 'User has joined the session and is sharing their camera.'
+        });
+        setIsVideoSessionActive(true);
       }
     };
 
@@ -79,11 +92,13 @@ export default function AgentPortal() {
     socket.on('message', handleMessage);
     socket.on('offer', handleOffer);
     socket.on('ice-candidate', handleIceCandidate);
+    socket.on('join-session', handleJoinSession);
     
     return () => {
       socket.off('message', handleMessage);
       socket.off('offer', handleOffer);
       socket.off('ice-candidate', handleIceCandidate);
+      socket.off('join-session', handleJoinSession);
     };
   }, [socket, currentSession]);
 
@@ -161,8 +176,8 @@ export default function AgentPortal() {
     });
   };
 
-  const handleJoinSession = (session: any) => {
-    console.log('Agent joining session:', session.pin);
+  const handleJoinExistingSession = (session: any) => {
+    console.log('Agent joining existing session:', session.pin);
     setCurrentSession(session);
     if (socket) {
       socket.emit('join-session', {
@@ -400,7 +415,7 @@ export default function AgentPortal() {
                         <div className="flex space-x-2">
                           <Button 
                             size="sm" 
-                            onClick={() => handleJoinSession(session)}
+                            onClick={() => handleJoinExistingSession(session)}
                             data-testid={`join-session-${session.pin}`}
                           >
                             🔗 Join
