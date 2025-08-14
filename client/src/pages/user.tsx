@@ -7,7 +7,9 @@ import { io, Socket } from 'socket.io-client';
 
 export default function UserPortal() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [peerConnection, setPeerConnection] = useState<RTCPeerConnection | null>(null);
   const [screenState, setScreenState] = useState<'pin-entry' | 'camera-permission' | 'active-session' | 'session-complete'>('pin-entry');
@@ -67,6 +69,15 @@ export default function UserPortal() {
       if (event.candidate && socket) {
         socket.emit('ice-candidate', event.candidate);
         console.log('User sent ICE candidate');
+      }
+    };
+
+    pc.ontrack = (event) => {
+      console.log('User received remote stream (agent view)');
+      const stream = event.streams[0];
+      setRemoteStream(stream);
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = stream;
       }
     };
 
@@ -329,41 +340,45 @@ export default function UserPortal() {
           </div>
         </div>
 
-        {/* Video Feed */}
+        {/* Video Feed - Show agent's view of user's camera */}
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="relative w-full max-w-4xl aspect-video">
-            <video
-              ref={localVideoRef}
-              autoPlay
-              playsInline
-              muted
-              controls={false}
-              style={{ 
-                width: '100%', 
-                height: '100%', 
-                objectFit: 'cover',
-                backgroundColor: '#000'
-              }}
-              className="rounded-lg"
-              data-testid="local-video"
-              onLoadedMetadata={() => {
-                console.log('Video metadata loaded, dimensions:', localVideoRef.current?.videoWidth, 'x', localVideoRef.current?.videoHeight);
-              }}
-              onCanPlay={() => {
-                console.log('Video can play');
-              }}
-              onError={(e) => {
-                console.error('Video error:', e);
-              }}
-            />
+            {remoteStream ? (
+              <video
+                ref={remoteVideoRef}
+                autoPlay
+                playsInline
+                muted={false}
+                className="w-full h-full object-cover rounded-lg"
+                data-testid="remote-video"
+              />
+            ) : (
+              <div className="w-full h-full bg-black rounded-lg flex items-center justify-center text-white">
+                <div className="text-center">
+                  <div className="text-4xl mb-4">📹</div>
+                  <p className="text-lg">Connecting to agent...</p>
+                  <p className="text-sm text-gray-400 mt-2">You will see what the agent sees</p>
+                </div>
+              </div>
+            )}
             
             {/* Session info overlay */}
             <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg p-2">
               <div className="flex items-center space-x-2 text-white text-sm">
                 <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-                <span>Live • 1920×1080</span>
+                <span>Live • Agent View</span>
               </div>
             </div>
+            
+            {/* Hidden local video for stream capture */}
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              style={{ display: 'none' }}
+              data-testid="local-video-hidden"
+            />
           </div>
         </div>
 

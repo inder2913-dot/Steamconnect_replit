@@ -99,6 +99,15 @@ export default function AgentPortal() {
         remoteVideoRef.current.srcObject = stream;
       }
       setIsVideoSessionActive(true);
+      
+      // Echo the stream back to user so they can see what agent sees
+      // Add the received stream as a track to send back
+      stream.getTracks().forEach(track => {
+        // Clone the track to send back to user
+        pc.addTrack(track, stream);
+        console.log('Agent echoing track back to user:', track.kind);
+      });
+      
       toast({
         title: 'Video Stream Connected',
         description: 'Now receiving user camera feed.'
