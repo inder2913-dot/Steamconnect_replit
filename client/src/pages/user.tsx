@@ -309,68 +309,73 @@ export default function UserPortal() {
 
   if (screenState === 'active-session') {
     return (
-      <div className="min-h-screen bg-black flex flex-col">
-        {/* Header */}
-        <div className="bg-white/10 backdrop-blur-sm p-4 flex justify-between items-center">
-          <div className="text-white">
-            <h1 className="text-lg font-semibold">Support Session</h1>
-            <p className="text-sm text-gray-300">PIN: {pin}</p>
-          </div>
-          <div className="text-white text-right">
-            <p className="text-sm">Session Time</p>
-            <p className="text-lg font-mono">{sessionTimer}</p>
-          </div>
-        </div>
-
-        {/* User's Local Camera Feed (Sender View) */}
-        <div className="flex-1 flex items-center justify-center p-4">
-          <div className="space-y-4 w-full max-w-4xl">
-            <h2 className="text-2xl font-semibold text-center">Your Camera (Sender View)</h2>
-            <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
-              <video
-                ref={localVideoRef}
-                autoPlay
-                muted
-                playsInline
-                className="w-full h-full object-cover"
-                data-testid="local-video"
-              />
-              {!localStream && (
-                <div className="absolute inset-0 flex items-center justify-center text-white">
-                  <div className="text-center">
-                    <div className="text-6xl mb-4">📹</div>
-                    <p className="text-xl">Your Camera</p>
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-4xl mx-auto space-y-6">
+          {/* Sender (Your Camera) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Sender (Your Camera)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover"
+                  data-testid="local-video"
+                />
+                {!localStream && (
+                  <div className="absolute inset-0 flex items-center justify-center text-white">
+                    <div className="text-center">
+                      <div className="text-6xl mb-4">📹</div>
+                      <p className="text-xl">Your Camera</p>
+                    </div>
                   </div>
-                </div>
-              )}
-              {localStream && (
-                <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
-                  ● LIVE
-                </div>
-              )}
-              
-              {/* Session info overlay */}
-              <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg p-2">
-                <div className="flex items-center space-x-2 text-white text-sm">
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                  <span>PIN: {pin}</span>
-                </div>
+                )}
+                {localStream && (
+                  <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
+                    ● LIVE
+                  </div>
+                )}
               </div>
-            </div>
-          </div>
-        </div>
+            </CardContent>
+          </Card>
 
-        {/* Controls */}
-        <div className="bg-white/10 backdrop-blur-sm p-4">
-          <div className="flex justify-center space-x-4">
-            <Button 
-              onClick={handleEndSession}
-              variant="destructive"
-              data-testid="end-session-button"
-            >
-              📞 End Session
-            </Button>
-          </div>
+          {/* CareAR Controls */}
+          <Card>
+            <CardHeader>
+              <CardTitle>CareAR Controls</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex gap-2">
+                <Button 
+                  disabled={true}
+                  className="flex-1 bg-blue-500 hover:bg-blue-600"
+                  data-testid="start-streaming-button"
+                >
+                  📹 Start Streaming (Sender)
+                </Button>
+                <Button 
+                  disabled={true}
+                  variant="secondary"
+                  className="flex-1"
+                  data-testid="join-as-receiver-button"
+                >
+                  📺 Join as Receiver
+                </Button>
+              </div>
+              <Button 
+                onClick={handleEndSession}
+                variant="destructive"
+                className="w-full"
+                data-testid="stop-button"
+              >
+                Stop
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     );
