@@ -48,7 +48,13 @@ export default function UserPortal() {
       
       // Create return peer connection to receive agent's annotated stream
       const pc = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun.stunprotocol.org:3478' }
+        ],
+        iceCandidatePoolSize: 10
       });
       
       pc.ontrack = (event) => {
@@ -198,10 +204,16 @@ export default function UserPortal() {
     canvas.height = video.offsetHeight;
   };
 
-  // Create peer connection - exactly like simple-stream
+  // Create peer connection with multiple STUN servers for better connectivity
   const createPeerConnection = () => {
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun.stunprotocol.org:3478' }
+      ],
+      iceCandidatePoolSize: 10
     });
 
     pc.onicecandidate = (event) => {
@@ -213,6 +225,23 @@ export default function UserPortal() {
     pc.onconnectionstatechange = () => {
       console.log('Connection state:', pc.connectionState);
       setStatus(`Connection: ${pc.connectionState}`);
+      
+      // Handle failed connections by restarting
+      if (pc.connectionState === 'failed') {
+        console.log('Connection failed, attempting restart...');
+        setTimeout(() => {
+          if (pc.connectionState === 'failed') {
+            console.log('Restarting connection...');
+            stopStreaming();
+            // Auto-restart after a delay
+            setTimeout(() => {
+              if (pin) {
+                handlePinSubmit();
+              }
+            }, 2000);
+          }
+        }, 3000);
+      }
     };
 
     return pc;
@@ -501,19 +530,24 @@ export default function UserPortal() {
           <CardContent className="space-y-4">
             <div className="flex gap-2">
               <Button 
-                disabled={true}
+                onClick={handlePinSubmit}
+                disabled={!pin || pin.length !== 6}
                 className="flex-1 bg-blue-500 hover:bg-blue-600"
-                data-testid="start-streaming-button"
+                data-testid="restart-connection-button"
               >
-                📹 Start Streaming (Sender)
+                🔄 Restart Connection
               </Button>
               <Button 
-                disabled={true}
+                onClick={() => {
+                  setShowPinEntry(true);
+                  setPin('');
+                  stopStreaming();
+                }}
                 variant="secondary"
                 className="flex-1"
-                data-testid="join-as-receiver-button"
+                data-testid="change-pin-button"
               >
-                📺 Join as Receiver
+                🔢 Change PIN
               </Button>
             </div>
             <Button 

@@ -298,10 +298,16 @@ export default function AgentPortal() {
     }
   };
 
-  // Create peer connection for receiving user stream
+  // Create peer connection with multiple STUN servers for better connectivity
   const createPeerConnection = () => {
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun.stunprotocol.org:3478' }
+      ],
+      iceCandidatePoolSize: 10
     });
 
     pc.onicecandidate = (event) => {
@@ -325,6 +331,22 @@ export default function AgentPortal() {
 
     pc.onconnectionstatechange = () => {
       console.log('Agent connection state:', pc.connectionState);
+      
+      // Handle failed connections
+      if (pc.connectionState === 'failed') {
+        console.log('Agent connection failed, cleaning up...');
+        setRemoteStream(null);
+        setIsVideoSessionActive(false);
+        setPeerConnection(null);
+        
+        toast({
+          title: 'Connection Lost',
+          description: 'Video connection failed. Please have the user rejoin.',
+          variant: 'destructive'
+        });
+      } else if (pc.connectionState === 'connected') {
+        console.log('Agent successfully connected to user');
+      }
     };
 
     return pc;
