@@ -40,7 +40,7 @@ export default function UserPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook  
-  const { localStream, remoteStream, startStreaming } = useWebRTC();
+  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription } = useWebRTC();
 
   // Handle socket messages
   useEffect(() => {
@@ -93,14 +93,9 @@ export default function UserPortal() {
     try {
       console.log('User: Starting camera and WebRTC connection...');
       
-      // Get user media for streaming
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { width: 640, height: 480 },
-        audio: true 
-      });
-      
-      // This will be handled by our WebRTC hook
-      console.log('User: Camera stream obtained', stream);
+      // Start local stream via WebRTC hook
+      await startLocalStream();
+      console.log('User: WebRTC stream started');
       
       // Join session via Socket
       if (socket && currentSession) {
@@ -108,6 +103,30 @@ export default function UserPortal() {
           sessionId: currentSession.pin,
           role: 'guest',
           userId: 'user-' + Date.now()
+        });
+        
+        // Start WebRTC connection as sender
+        socket.emit('join-as-sender');
+        
+        // Listen for receiver joined to start offer
+        socket.on('receiver-joined', async () => {
+          console.log('User: Agent joined as receiver, creating WebRTC offer...');
+          try {
+            const offer = await createOffer();
+            socket.emit('offer', offer);
+          } catch (error) {
+            console.error('Failed to create offer:', error);
+          }
+        });
+
+        // Handle WebRTC answer from agent
+        socket.on('answer', async (answer) => {
+          console.log('User: Received WebRTC answer from agent');
+          try {
+            await setRemoteDescription(answer);
+          } catch (error) {
+            console.error('Failed to set remote description:', error);
+          }
         });
       }
       

@@ -102,9 +102,12 @@ export function registerRoutes(app: Express): Server {
     res.json(sessions);
   });
 
-  // Socket.IO for CareAR streaming
+  // Socket.IO for WebRTC signaling and streaming
   io.on('connection', (socket) => {
     console.log('Client connected:', socket.id);
+
+    // Store socket reference globally for WebRTC signaling
+    (global as any).webrtcSocket = socket;
 
     // Send current user counts for a session
     const sendUserCounts = (sessionPin?: string) => {

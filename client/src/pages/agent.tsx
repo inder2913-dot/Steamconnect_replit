@@ -20,7 +20,7 @@ export default function AdminPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
-  const { localStream, remoteStream } = useWebRTC();
+  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription } = useWebRTC();
 
   // Initialize socket connection
   useEffect(() => {
@@ -34,6 +34,24 @@ export default function AdminPortal() {
     socketConnection.on('disconnect', () => {
       console.log('Agent disconnected from server');
       setIsConnected(false);
+    });
+
+    // WebRTC signaling events
+    socketConnection.on('sender-joined', () => {
+      console.log('Agent: User joined as sender, joining as receiver...');
+      socketConnection.emit('join-as-receiver');
+    });
+
+    socketConnection.on('offer', async (offer) => {
+      console.log('Agent: Received WebRTC offer from user');
+      try {
+        await setRemoteDescription(offer);
+        const answer = await createAnswer();
+        socketConnection.emit('answer', answer);
+        console.log('Agent: Sent WebRTC answer back to user');
+      } catch (error) {
+        console.error('Failed to handle offer:', error);
+      }
     });
 
     setSocket(socketConnection);
