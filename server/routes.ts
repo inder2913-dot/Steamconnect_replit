@@ -36,8 +36,8 @@ export function registerRoutes(app: Express): Server {
       return res.status(400).json({ error: 'Invalid role' });
     }
 
-    // Generate a 6-character alphanumeric PIN
-    const pin = Math.random().toString(36).substring(2, 8).toUpperCase();
+    // Generate a 6-digit numeric PIN to match user portal expectations
+    const pin = Math.floor(100000 + Math.random() * 900000).toString();
     
     // Create session
     const session = {
@@ -58,9 +58,9 @@ export function registerRoutes(app: Express): Server {
       return res.status(400).json({ error: 'Invalid PIN or role' });
     }
 
-    // For now, accept any 6-character PIN (in real app, would validate against active sessions)
-    if (pin.length !== 6) {
-      return res.status(400).json({ error: 'Invalid PIN format' });
+    // Accept any 6-digit PIN (validate it's numeric)
+    if (pin.length !== 6 || !/^\d{6}$/.test(pin)) {
+      return res.status(400).json({ error: 'Invalid PIN format. PIN must be 6 digits.' });
     }
 
     const session = {
@@ -76,8 +76,8 @@ export function registerRoutes(app: Express): Server {
   app.post('/api/sessions', (req, res) => {
     const { sessionType, estimatedDuration } = req.body;
     
-    // Generate a 6-character alphanumeric PIN
-    const pin = Math.random().toString(36).substring(2, 8).toUpperCase();
+    // Generate a 6-digit numeric PIN to match user portal expectations
+    const pin = Math.floor(100000 + Math.random() * 900000).toString();
     
     const session = {
       pin,
