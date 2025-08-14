@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,7 +13,14 @@ export default function CareARStream() {
   const [userType, setUserType] = useState<'receiver' | null>(null);
   const [status, setStatus] = useState('Ready');
   const [sessionNotes, setSessionNotes] = useState('');
-  const [pinCode] = useState('8NQUNW'); // Use current active PIN
+  
+  // Fetch active sessions to get current PIN
+  const { data: activeSessions = [] } = useQuery<any[]>({
+    queryKey: ['/api/sessions'],
+    refetchInterval: 5000,
+  });
+  
+  const currentSession = activeSessions[0]; // Get the most recent active session
 
   // Initialize socket connection
   useEffect(() => {
@@ -138,7 +146,7 @@ export default function CareARStream() {
                 <CardTitle className="flex items-center justify-between">
                   Receiver (User Camera Stream)
                   <div className="text-sm font-mono bg-gray-100 px-2 py-1 rounded">
-                    PIN: {pinCode}
+                    PIN: {currentSession?.pin || 'No Active Session'}
                   </div>
                 </CardTitle>
               </CardHeader>
@@ -156,7 +164,13 @@ export default function CareARStream() {
                       <div className="text-center">
                         <div className="text-6xl mb-4">📺</div>
                         <p className="text-xl">Received Stream</p>
-                        <p className="text-sm mt-2 text-yellow-300">Waiting for user...</p>
+                        {currentSession && userType === 'receiver' ? (
+                          <p className="text-sm mt-2 text-yellow-300">Waiting for user...</p>
+                        ) : currentSession && !userType ? (
+                          <p className="text-sm mt-2 text-blue-300">Click "Join as Receiver" to start</p>
+                        ) : (
+                          <p className="text-sm mt-2 text-gray-400">No active session</p>
+                        )}
                       </div>
                     </div>
                   )}
@@ -185,12 +199,17 @@ export default function CareARStream() {
               <CardContent className="space-y-4">
                 <Button 
                   onClick={joinAsReceiver}
-                  disabled={userType !== null}
+                  disabled={userType !== null || !currentSession}
                   className="w-full"
                   data-testid="join-as-receiver-button"
                 >
                   📺 Join as Receiver
                 </Button>
+                {!currentSession && (
+                  <p className="text-sm text-gray-500 text-center">
+                    No active session found. Agent must generate a PIN first.
+                  </p>
+                )}
                 
                 <Button 
                   onClick={handleEndSession}
