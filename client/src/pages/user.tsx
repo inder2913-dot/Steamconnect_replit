@@ -149,6 +149,16 @@ export default function UserPortal() {
         
         // Store function globally for WebRTC hook to use
         (window as any).sendIceCandidate = sendIceCandidates;
+        
+        // Join the session room so we receive annotations
+        if (currentSession) {
+          console.log('User: Joining session room for annotations:', currentSession.pin);
+          socket.emit('join-session', {
+            sessionId: currentSession.pin,
+            role: 'guest',
+            userId: 'user-' + Date.now()
+          });
+        }
       }
       
       setScreenState('active-session');
@@ -336,28 +346,38 @@ export default function UserPortal() {
                         width={640}
                         height={360}
                         className="w-full h-full"
+                        style={{ zIndex: 10 }}
                         ref={(canvas) => {
                           if (canvas) {
+                            console.log('User: Setting up annotation canvas');
                             (window as any).drawAnnotation = (data: any) => {
+                              console.log('User: Drawing annotation received:', data);
                               const ctx = canvas.getContext('2d');
                               if (!ctx) return;
                               
                               if (data.type === 'clear') {
+                                console.log('User: Clearing canvas');
                                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                                 return;
                               }
                               
                               // Draw annotations from agent
                               ctx.strokeStyle = data.color || '#ff0000';
-                              ctx.lineWidth = data.size || 2;
+                              ctx.lineWidth = data.size || 3;
+                              ctx.lineCap = 'round';
+                              ctx.lineJoin = 'round';
                               
                               if (data.type === 'pen' && data.points) {
                                 ctx.beginPath();
                                 data.points.forEach((point: any, i: number) => {
-                                  if (i === 0) ctx.moveTo(point.x, point.y);
-                                  else ctx.lineTo(point.x, point.y);
+                                  // Scale points to canvas size
+                                  const x = (point.x / 640) * canvas.width;
+                                  const y = (point.y / 360) * canvas.height;
+                                  if (i === 0) ctx.moveTo(x, y);
+                                  else ctx.lineTo(x, y);
                                 });
                                 ctx.stroke();
+                                console.log('User: Drew annotation with', data.points.length, 'points');
                               }
                             };
                           }

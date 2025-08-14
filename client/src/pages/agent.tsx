@@ -424,15 +424,7 @@ export default function AdminPortal() {
                       autoPlay
                       className="w-full h-full object-cover"
                     />
-                    {/* Annotation overlay */}
-                    <div className="absolute inset-0">
-                      <AnnotationCanvas
-                        width={640}
-                        height={360}
-                        isAdmin={true}
-                        onAnnotation={handleAnnotation}
-                      />
-                    </div>
+                    {/* Clean video feed - no annotation overlay for agent */}
                   </div>
                 ) : (
                   <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
@@ -453,9 +445,22 @@ export default function AdminPortal() {
               <CardContent>
                 {isVideoSessionActive && remoteStream ? (
                   <>
+                    {/* Annotation Canvas for Drawing */}
+                    <div className="mb-4 bg-black rounded-lg overflow-hidden aspect-video relative">
+                      <div className="absolute inset-0 bg-gray-900/20 flex items-center justify-center">
+                        <p className="text-white text-sm">Draw annotations here - they appear on user's screen</p>
+                      </div>
+                      <AnnotationCanvas
+                        width={640}
+                        height={360}
+                        isAdmin={true}
+                        onAnnotation={handleAnnotation}
+                      />
+                    </div>
+                    
                     <div className="space-y-4">
                       <p className="text-sm text-gray-600">
-                        Draw on the video to guide the user. Your annotations appear in real-time on their screen.
+                        Draw above to guide the user. Your annotations appear in real-time on their screen.
                       </p>
                       
                       <Button 

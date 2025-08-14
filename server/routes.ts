@@ -254,16 +254,18 @@ export function registerRoutes(app: Express): Server {
       const { sessionId, ...annotationData } = data;
       console.log(`Relaying annotation-draw to session ${sessionId}:`, annotationData);
       
-      // Broadcast to all users in the session (especially guests)
-      socket.to(`session-${sessionId}`).emit('annotation-draw', annotationData);
+      // Broadcast to all users in the session room (especially guests)
+      io.to(`session-${sessionId}`).emit('annotation-draw', annotationData);
+      console.log(`Annotation sent to room: session-${sessionId}`);
     });
 
     socket.on('annotation-clear', (data) => {
       const { sessionId } = data;
       console.log(`Clearing annotations for session ${sessionId}`);
       
-      // Broadcast to all users in the session
-      socket.to(`session-${sessionId}`).emit('annotation-clear');
+      // Broadcast to all users in the session room
+      io.to(`session-${sessionId}`).emit('annotation-clear');
+      console.log(`Clear annotation sent to room: session-${sessionId}`);
     });
 
     socket.on('annotation-add', (annotation) => {
