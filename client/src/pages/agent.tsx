@@ -21,7 +21,7 @@ export default function AdminPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
-  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription } = useWebRTC();
+  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate } = useWebRTC();
 
   // Initialize socket connection
   useEffect(() => {
@@ -56,6 +56,25 @@ export default function AdminPortal() {
         console.error('Failed to handle offer:', error);
       }
     });
+
+    // Handle ICE candidates from user
+    socketConnection.on('ice-candidate', async (data) => {
+      console.log('Agent: Received ICE candidate from user');
+      try {
+        await addIceCandidate(data.candidate);
+      } catch (error) {
+        console.error('Failed to add ICE candidate:', error);
+      }
+    });
+
+    // Set up ICE candidate sending for agent
+    const sendIceCandidates = (candidate: RTCIceCandidate) => {
+      socketConnection.emit('ice-candidate', { candidate });
+      console.log('Agent: Sent ICE candidate to user');
+    };
+    
+    // Store function globally for WebRTC hook to use
+    (window as any).sendIceCandidate = sendIceCandidates;
 
     setSocket(socketConnection);
 
@@ -154,13 +173,18 @@ export default function AdminPortal() {
 
   const handleAnnotation = (data: AnnotationData) => {
     if (currentSession && socket) {
-      socket.emit('annotation-draw', data);
+      const annotationData = {
+        ...data,
+        sessionId: currentSession.pin
+      };
+      console.log('Agent: Sending annotation to session', currentSession.pin, annotationData);
+      socket.emit('annotation-draw', annotationData);
     }
   };
 
   const handleClearAnnotations = () => {
     if (currentSession && socket) {
-      socket.emit('annotation-clear');
+      socket.emit('annotation-clear', { sessionId: currentSession.pin });
     }
   };
 

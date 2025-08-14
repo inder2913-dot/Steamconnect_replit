@@ -40,19 +40,21 @@ export default function UserPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook  
-  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription } = useWebRTC();
+  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription, addIceCandidate } = useWebRTC();
 
   // Handle socket messages
   useEffect(() => {
     if (!socket) return;
 
     socket.on('annotation-draw', (data) => {
+      console.log('User: Received annotation from agent', data);
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation(data);
       }
     });
 
     socket.on('annotation-clear', () => {
+      console.log('User: Clearing annotations from agent');
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation({ type: 'clear', color: '', size: 0 });
       }
@@ -128,6 +130,25 @@ export default function UserPortal() {
             console.error('Failed to set remote description:', error);
           }
         });
+
+        // Handle ICE candidates from agent
+        socket.on('ice-candidate', async (data) => {
+          console.log('User: Received ICE candidate from agent');
+          try {
+            await addIceCandidate(data.candidate);
+          } catch (error) {
+            console.error('Failed to add ICE candidate:', error);
+          }
+        });
+
+        // Set up ICE candidate sending for user
+        const sendIceCandidates = (candidate: RTCIceCandidate) => {
+          socket.emit('ice-candidate', { candidate });
+          console.log('User: Sent ICE candidate to agent');
+        };
+        
+        // Store function globally for WebRTC hook to use
+        (window as any).sendIceCandidate = sendIceCandidates;
       }
       
       setScreenState('active-session');
