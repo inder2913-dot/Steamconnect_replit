@@ -218,8 +218,8 @@ export default function ConnectionTestPage() {
               <h4 className="font-semibold text-gray-800 mb-2">Browser Information</h4>
               <div className="text-gray-700 text-sm space-y-1">
                 <p>User Agent: {navigator.userAgent}</p>
-                <p>WebRTC Support: {window.RTCPeerConnection ? '✓ Yes' : '✗ No'}</p>
-                <p>getUserMedia Support: {navigator.mediaDevices?.getUserMedia ? '✓ Yes' : '✗ No'}</p>
+                <p>WebRTC Support: {typeof RTCPeerConnection !== 'undefined' ? '✓ Yes' : '✗ No'}</p>
+                <p>getUserMedia Support: {navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? '✓ Yes' : '✗ No'}</p>
                 <p>Is HTTPS: {window.location.protocol === 'https:' ? '✓ Yes' : '✗ No'}</p>
               </div>
             </div>

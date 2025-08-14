@@ -165,7 +165,9 @@ export function registerRoutes(app: Express): Server {
         // Store or update session
         activeSessions.set(sessionId, { 
           hostSocketId: socket.id, 
-          annotations: [] 
+          annotations: [],
+          createdAt: new Date(),
+          lastActivity: new Date()
         });
       } else if (role === 'guest') {
         // Notify host that guest has joined

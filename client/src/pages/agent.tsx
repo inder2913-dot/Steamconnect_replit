@@ -173,21 +173,26 @@ export default function AgentPortal() {
       setIsConnected(false);
     });
 
-    // General offer handler (backup - the main one is in sender-joined)
+    // Main offer handler - handles all offers from users
     socketConnection.on('offer', async (offer) => {
-      console.log('Agent received offer from user (general handler)');
-      if (peerConnection) {
-        try {
-          await peerConnection.setRemoteDescription(offer);
-          const answer = await peerConnection.createAnswer();
-          await peerConnection.setLocalDescription(answer);
-          socketConnection.emit('answer', answer);
-          console.log('Agent sent answer to user');
-        } catch (error) {
-          console.error('Agent error handling offer:', error);
-        }
-      } else {
-        console.log('Agent: No peer connection ready for offer');
+      console.log('Agent received offer from user');
+      
+      // Create peer connection if we don't have one
+      let pc = peerConnection;
+      if (!pc) {
+        console.log('Creating new peer connection for offer');
+        pc = createPeerConnection();
+        setPeerConnection(pc);
+      }
+      
+      try {
+        await pc.setRemoteDescription(offer);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socketConnection.emit('answer', answer);
+        console.log('Agent sent answer to user');
+      } catch (error) {
+        console.error('Agent error handling offer:', error);
       }
     });
 
@@ -205,20 +210,7 @@ export default function AgentPortal() {
         const pc = createPeerConnection();
         setPeerConnection(pc);
         socketConnection.emit('join-as-receiver');
-        
-        // Set up offer handling for this peer connection - exactly like simple-stream
-        socketConnection.on('offer', async (offer) => {
-          console.log('Received offer from sender');
-          try {
-            await pc.setRemoteDescription(offer);
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            console.log('Answer created and set, sending to sender');
-            socketConnection.emit('answer', answer);
-          } catch (err) {
-            console.error('Error handling offer:', err);
-          }
-        });
+        console.log('Agent automatically joined as receiver');
       }
     });
 
@@ -274,23 +266,23 @@ export default function AgentPortal() {
   // Join as receiver - exactly like simple-stream
   const joinAsReceiver = async () => {
     try {
-      console.log('Agent joining as receiver...');
+      console.log('Agent manually joining as receiver...');
       
-      // Only create peer connection if we don't have one
-      if (!peerConnection) {
-        const pc = createPeerConnection();
-        setPeerConnection(pc);
+      // Reset connection state first
+      if (peerConnection) {
+        peerConnection.close();
+        setPeerConnection(null);
+      }
+      setRemoteStream(null);
+      setIsVideoSessionActive(false);
 
-        if (socket) {
-          socket.emit('join-as-receiver');
-          console.log('Agent emitted join-as-receiver');
-        }
-      } else {
-        console.log('Agent already has peer connection');
-        if (socket) {
-          socket.emit('join-as-receiver');
-          console.log('Agent re-emitted join-as-receiver');
-        }
+      // Create fresh peer connection
+      const pc = createPeerConnection();
+      setPeerConnection(pc);
+
+      if (socket) {
+        socket.emit('join-as-receiver');
+        console.log('Agent emitted join-as-receiver');
       }
 
     } catch (error) {
