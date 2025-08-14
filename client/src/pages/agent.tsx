@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,13 +6,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { useSocket } from '@/hooks/use-socket';
-import { useWebRTC } from '@/hooks/use-webrtc';
-import { VideoStream } from '@/components/video-stream';
 import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas';
 import { queryClient } from '@/lib/queryClient';
+import { io, Socket } from 'socket.io-client';
 
 export default function AgentPortal() {
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [peerConnection, setPeerConnection] = useState<RTCPeerConnection | null>(null);
   const [currentSession, setCurrentSession] = useState<any>(null);
   const [sessionNotes, setSessionNotes] = useState('');
   const [isVideoSessionActive, setIsVideoSessionActive] = useState(false);
@@ -23,98 +25,92 @@ export default function AgentPortal() {
   
   const { toast } = useToast();
 
-  // Socket connection for session management
-  const { socket, isConnected: socketConnected } = useSocket();
-
-  // Set up socket message handlers
+  // Initialize socket connection
   useEffect(() => {
-    if (!socket) return;
+    const socketConnection = io();
+    
+    socketConnection.on('connect', () => {
+      console.log('Agent connected to server');
+      setIsConnected(true);
+    });
 
-    const handleMessage = (message: any) => {
-      console.log('Agent received message:', message);
-      
-      if (message.type === 'user-joined' && message.role === 'guest') {
-        console.log('Agent received user-joined message');
-        if (currentSession) {
-          console.log('User joined session - activating video session');
-          toast({
-            title: 'User Connected',
-            description: 'User has joined the session successfully.'
-          });
-          setIsVideoSessionActive(true);
-        }
-      } else if (message.type === 'session-ended') {
-        setCurrentSession(null);
-        setIsVideoSessionActive(false);
-        webrtc.cleanup();
-        toast({
-          title: 'Session Ended',
-          description: 'The session has been terminated.'
-        });
+    socketConnection.on('disconnect', () => {
+      console.log('Agent disconnected from server');
+      setIsConnected(false);
+    });
+
+    // Socket handlers for WebRTC signaling
+    socketConnection.on('offer', async (offer) => {
+      console.log('Agent received offer from user');
+      if (!peerConnection) {
+        const pc = createPeerConnection();
+        setPeerConnection(pc);
+        await pc.setRemoteDescription(offer);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socketConnection.emit('answer', answer);
+        console.log('Agent sent answer to user');
       }
-    };
+    });
 
-    const handleJoinSession = (data: any) => {
+    socketConnection.on('ice-candidate', async (candidate) => {
+      if (peerConnection) {
+        await peerConnection.addIceCandidate(candidate);
+        console.log('Agent added ICE candidate');
+      }
+    });
+
+    socketConnection.on('join-session', (data) => {
       console.log('Agent: User joined session', data);
-      if (data.sessionId === currentSession?.pin) {
+      if (data.sessionId === currentSession?.pin && data.role === 'guest') {
         toast({
           title: 'User Connected',
           description: 'User has joined the session and is sharing their camera.'
         });
         setIsVideoSessionActive(true);
       }
-    };
+    });
 
-    const handleOffer = async (data: any) => {
-      console.log('Agent received offer from user');
-      try {
-        await webrtc.setRemoteDescription(data.offer);
-        const answer = await webrtc.createAnswer();
-        socket.emit('answer', { 
-          sessionId: data.sessionId, 
-          answer, 
-          role: 'host' 
-        });
-        console.log('Agent sent answer to user');
-      } catch (error) {
-        console.error('Failed to handle offer:', error);
-      }
-    };
+    setSocket(socketConnection);
 
-    const handleIceCandidate = async (data: any) => {
-      try {
-        await webrtc.addIceCandidate(data.candidate);
-      } catch (error) {
-        console.error('Failed to add ICE candidate:', error);
-      }
-    };
-
-    socket.on('message', handleMessage);
-    socket.on('offer', handleOffer);
-    socket.on('ice-candidate', handleIceCandidate);
-    socket.on('join-session', handleJoinSession);
-    
     return () => {
-      socket.off('message', handleMessage);
-      socket.off('offer', handleOffer);
-      socket.off('ice-candidate', handleIceCandidate);
-      socket.off('join-session', handleJoinSession);
+      socketConnection.disconnect();
     };
-  }, [socket, currentSession]);
+  }, [currentSession, peerConnection]);
 
-  // WebRTC connection for receiving user video
-  const webrtc = useWebRTC();
+  // Create peer connection for receiving user stream
+  const createPeerConnection = () => {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    });
 
-  useEffect(() => {
-    setIsConnected(socketConnected);
-  }, [socketConnected]);
+    pc.onicecandidate = (event) => {
+      if (event.candidate && socket) {
+        socket.emit('ice-candidate', event.candidate);
+        console.log('Agent sent ICE candidate');
+      }
+    };
 
-  // Make socket available to WebRTC hook
-  useEffect(() => {
-    if (socket) {
-      (window as any).webrtcSocket = socket;
-    }
-  }, [socket]);
+    pc.ontrack = (event) => {
+      console.log('Agent received remote stream from user');
+      const stream = event.streams[0];
+      setRemoteStream(stream);
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = stream;
+      }
+      setIsVideoSessionActive(true);
+      toast({
+        title: 'Video Stream Connected',
+        description: 'Now receiving user camera feed.'
+      });
+    };
+
+    pc.onconnectionstatechange = () => {
+      console.log('Agent connection state:', pc.connectionState);
+    };
+
+    return pc;
+  };
 
   // Fetch active sessions
   const { data: activeSessions = [] } = useQuery<any[]>({
@@ -165,7 +161,7 @@ export default function AgentPortal() {
   useEffect(() => {
     if (!currentSession || !isVideoSessionActive) return;
 
-    const startTime = currentSession.connectedAt ? new Date(currentSession.connectedAt) : new Date();
+    const startTime = new Date();
     const interval = setInterval(() => {
       const elapsed = Date.now() - startTime.getTime();
       const minutes = Math.floor(elapsed / 60000);
@@ -234,7 +230,11 @@ export default function AgentPortal() {
       
       setCurrentSession(null);
       setIsVideoSessionActive(false);
-      webrtc.cleanup();
+      setRemoteStream(null);
+      if (peerConnection) {
+        peerConnection.close();
+        setPeerConnection(null);
+      }
     }
   };
 
@@ -448,14 +448,14 @@ export default function AgentPortal() {
                 </CardHeader>
                 <CardContent>
                   <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
-                    {webrtc.remoteStream ? (
+                    {remoteStream ? (
                       <>
-                        <VideoStream
-                          stream={webrtc.remoteStream}
-                          isLocal={false}
-                          showControls={true}
-                          onFreeze={handleFreezeScreen}
-                          className="w-full h-full"
+                        <video
+                          ref={remoteVideoRef}
+                          autoPlay
+                          playsInline
+                          className="w-full h-full object-cover"
+                          data-testid="remote-video"
                         />
                         
                         {/* Annotation overlay */}
@@ -466,6 +466,14 @@ export default function AgentPortal() {
                           onAnnotation={handleAnnotation}
                           className="absolute top-0 left-0"
                         />
+
+                        {/* Connection quality indicator */}
+                        <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-lg p-2">
+                          <div className="flex items-center space-x-2 text-white text-sm">
+                            <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                            <span>Live • 1920×1080</span>
+                          </div>
+                        </div>
                       </>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-white">
