@@ -206,6 +206,25 @@ export function registerRoutes(app: Express): Server {
       socket.broadcast.emit('ice-candidate', candidate);
     });
 
+    // Return stream signaling (agent sends annotated video back to user)
+    socket.on('return-offer', (data) => {
+      const { sessionId, offer } = data;
+      console.log(`Relaying return offer for session ${sessionId}`);
+      socket.to(`session-${sessionId}`).emit('return-offer', offer);
+    });
+
+    socket.on('return-answer', (data) => {
+      const { sessionId, answer } = data;
+      console.log(`Relaying return answer for session ${sessionId}`);
+      socket.to(`session-${sessionId}`).emit('return-answer', answer);
+    });
+
+    socket.on('return-ice-candidate', (data) => {
+      const { sessionId, candidate } = data;
+      console.log(`Relaying return ICE candidate for session ${sessionId}`);
+      socket.to(`session-${sessionId}`).emit('return-ice-candidate', data);
+    });
+
     // Annotation handling
     socket.on('annotation-draw', (data) => {
       const { sessionId, ...annotationData } = data;

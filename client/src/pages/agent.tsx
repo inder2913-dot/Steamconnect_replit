@@ -12,9 +12,12 @@ import { io, Socket } from 'socket.io-client';
 
 export default function AgentPortal() {
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const compositeCanvasRef = useRef<HTMLCanvasElement>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [compositeStream, setCompositeStream] = useState<MediaStream | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [peerConnection, setPeerConnection] = useState<RTCPeerConnection | null>(null);
+  const [returnPeerConnection, setReturnPeerConnection] = useState<RTCPeerConnection | null>(null);
   const [currentSession, setCurrentSession] = useState<any>(null);
   const [sessionNotes, setSessionNotes] = useState('');
   const [isVideoSessionActive, setIsVideoSessionActive] = useState(false);
@@ -32,8 +35,106 @@ export default function AgentPortal() {
     if (remoteStream && remoteVideoRef.current) {
       console.log('Agent: Setting remote video srcObject');
       remoteVideoRef.current.srcObject = remoteStream;
+      
+      // Start composite stream when we have the user's video
+      startCompositeStream();
     }
   }, [remoteStream]);
+
+  // Create composite stream that combines video + annotations
+  const startCompositeStream = async () => {
+    const canvas = compositeCanvasRef.current;
+    const video = remoteVideoRef.current;
+    
+    if (!canvas || !video || !remoteStream) return;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    console.log('Agent: Starting composite stream with annotations');
+    
+    const renderFrame = () => {
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Draw video frame
+      if (video.videoWidth > 0 && video.videoHeight > 0) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      }
+      
+      // Copy annotations from the annotation canvas
+      const annotationCanvas = document.querySelector('[data-testid="annotation-canvas-readonly"], [data-testid="annotation-canvas"]') as HTMLCanvasElement;
+      if (annotationCanvas) {
+        ctx.drawImage(annotationCanvas, 0, 0);
+      }
+      
+      requestAnimationFrame(renderFrame);
+    };
+    
+    // Wait for video to load before starting
+    if (video.readyState >= 2) {
+      renderFrame();
+    } else {
+      video.addEventListener('loadeddata', renderFrame, { once: true });
+    }
+    
+    // Create stream from canvas
+    const stream = canvas.captureStream(30); // 30 FPS
+    setCompositeStream(stream);
+    
+    // Set up return peer connection to send this stream back to user
+    setupReturnConnection(stream);
+  };
+
+  // Set up peer connection to send annotated stream back to user
+  const setupReturnConnection = (stream: MediaStream) => {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    });
+    
+    // Add the composite stream to peer connection
+    stream.getTracks().forEach(track => {
+      pc.addTrack(track, stream);
+    });
+    
+    pc.onicecandidate = (event) => {
+      if (event.candidate && socket) {
+        socket.emit('return-ice-candidate', { 
+          sessionId: currentSession?.pin,
+          candidate: event.candidate 
+        });
+      }
+    };
+    
+    setReturnPeerConnection(pc);
+    
+    // Listen for answer from user
+    if (socket) {
+      socket.on('return-answer', async (answer) => {
+        console.log('Agent: Received return answer from user');
+        await pc.setRemoteDescription(answer);
+      });
+    }
+  };
+
+  // Send return offer to user
+  const sendReturnOffer = async () => {
+    if (!returnPeerConnection || !socket || !currentSession) return;
+    
+    console.log('Agent: Sending return offer to user');
+    
+    try {
+      const offer = await returnPeerConnection.createOffer();
+      await returnPeerConnection.setLocalDescription(offer);
+      
+      socket.emit('return-offer', {
+        sessionId: currentSession.pin,
+        offer: offer
+      });
+    } catch (error) {
+      console.error('Agent: Error creating return offer:', error);
+    }
+  };
 
   // Initialize socket connection
   useEffect(() => {
@@ -106,6 +207,21 @@ export default function AgentPortal() {
           description: 'User has joined the session and is sharing their camera.'
         });
         setIsVideoSessionActive(true);
+        
+        // Send return offer to user when they join
+        setTimeout(() => {
+          if (compositeStream) {
+            sendReturnOffer();
+          }
+        }, 3000); // Wait for video and composite stream to be established
+      }
+    });
+    
+    // Handle return stream signaling
+    socketConnection.on('return-ice-candidate', async (data) => {
+      if (returnPeerConnection && data.candidate) {
+        await returnPeerConnection.addIceCandidate(data.candidate);
+        console.log('Agent: Added return ICE candidate');
       }
     });
 
@@ -561,6 +677,15 @@ export default function AgentPortal() {
                       className="absolute top-0 left-0"
                     />
                   </div>
+                  
+                  {/* Hidden composite canvas for return stream */}
+                  <canvas
+                    ref={compositeCanvasRef}
+                    width={640}
+                    height={360}
+                    className="hidden"
+                    data-testid="composite-canvas"
+                  />
                 </CardContent>
               </Card>
             </div>

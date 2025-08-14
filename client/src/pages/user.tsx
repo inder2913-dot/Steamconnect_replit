@@ -6,14 +6,18 @@ import { io, Socket } from 'socket.io-client';
 
 export default function UserPortal() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
+  const returnVideoRef = useRef<HTMLVideoElement>(null);
   const annotationCanvasRef = useRef<HTMLCanvasElement>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [returnStream, setReturnStream] = useState<MediaStream | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [peerConnection, setPeerConnection] = useState<RTCPeerConnection | null>(null);
+  const [returnPeerConnection, setReturnPeerConnection] = useState<RTCPeerConnection | null>(null);
   const [userType, setUserType] = useState<'sender' | null>(null);
   const [status, setStatus] = useState('Disconnected');
   const [pin, setPin] = useState('');
   const [showPinEntry, setShowPinEntry] = useState(true);
+  const [showLocalVideo, setShowLocalVideo] = useState(true);
 
   // Initialize socket connection - exactly like simple-stream
   useEffect(() => {
@@ -36,6 +40,55 @@ export default function UserPortal() {
 
     socketConnection.on('annotation-clear', () => {
       clearAnnotations();
+    });
+
+    // Handle return stream from agent
+    socketConnection.on('return-offer', async (offer) => {
+      console.log('User: Received return offer from agent');
+      
+      // Create return peer connection to receive agent's annotated stream
+      const pc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      });
+      
+      pc.ontrack = (event) => {
+        console.log('User: Received return stream from agent');
+        const [stream] = event.streams;
+        setReturnStream(stream);
+        
+        if (returnVideoRef.current) {
+          returnVideoRef.current.srcObject = stream;
+        }
+        
+        // Hide local video when we get the return stream
+        setShowLocalVideo(false);
+      };
+      
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          socketConnection.emit('return-ice-candidate', {
+            sessionId: pin,
+            candidate: event.candidate
+          });
+        }
+      };
+      
+      await pc.setRemoteDescription(offer);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      
+      socketConnection.emit('return-answer', {
+        sessionId: pin,
+        answer: answer
+      });
+      
+      setReturnPeerConnection(pc);
+    });
+
+    socketConnection.on('return-ice-candidate', async (data) => {
+      if (returnPeerConnection && data.candidate) {
+        await returnPeerConnection.addIceCandidate(data.candidate);
+      }
     });
 
     setSocket(socketConnection);
@@ -362,36 +415,52 @@ export default function UserPortal() {
           </CardHeader>
           <CardContent>
             <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
-              <video
-                ref={localVideoRef}
-                autoPlay
-                muted
-                playsInline
-                controls={false}
-                webkit-playsinline="true"
-                className="w-full h-full object-cover"
-                data-testid="local-video"
-                onLoadedMetadata={() => {
-                  // Ensure video plays on mobile
-                  if (localVideoRef.current) {
-                    localVideoRef.current.play().catch(err => {
-                      console.log('Video autoplay prevented:', err);
-                    });
-                  }
-                  // Resize canvas when video loads
-                  setTimeout(resizeCanvas, 100);
-                }}
-                onResize={resizeCanvas}
-              />
-              {/* Annotation Canvas Overlay */}
-              <canvas
-                ref={annotationCanvasRef}
-                width={640}
-                height={360}
-                className="absolute top-0 left-0 w-full h-full pointer-events-none"
-                style={{ zIndex: 10 }}
-                data-testid="annotation-canvas"
-              />
+              {/* Local video - hidden when return stream is active */}
+              {showLocalVideo && (
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  controls={false}
+                  webkit-playsinline="true"
+                  className="w-full h-full object-cover"
+                  data-testid="local-video"
+                  onLoadedMetadata={() => {
+                    // Ensure video plays on mobile
+                    if (localVideoRef.current) {
+                      localVideoRef.current.play().catch(err => {
+                        console.log('Video autoplay prevented:', err);
+                      });
+                    }
+                    // Resize canvas when video loads
+                    setTimeout(resizeCanvas, 100);
+                  }}
+                  onResize={resizeCanvas}
+                />
+              )}
+              
+              {/* Return video from agent - shows agent's annotated view */}
+              {!showLocalVideo && returnStream && (
+                <video
+                  ref={returnVideoRef}
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-cover"
+                  data-testid="return-video"
+                />
+              )}
+              {/* Only show annotation canvas on local video - return stream already has annotations baked in */}
+              {showLocalVideo && (
+                <canvas
+                  ref={annotationCanvasRef}
+                  width={640}
+                  height={360}
+                  className="absolute top-0 left-0 w-full h-full pointer-events-none"
+                  style={{ zIndex: 10 }}
+                  data-testid="annotation-canvas"
+                />
+              )}
               {!localStream && (
                 <div className="absolute inset-0 flex items-center justify-center text-white">
                   <div className="text-center">
@@ -402,7 +471,7 @@ export default function UserPortal() {
               )}
               {localStream && (
                 <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
-                  ● LIVE
+                  ● {showLocalVideo ? 'LIVE' : 'VIEWING AGENT SCREEN'}
                 </div>
               )}
             </div>
