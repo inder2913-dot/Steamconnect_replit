@@ -67,10 +67,10 @@ export default function UserPortal() {
   // Validate PIN mutation
   const validatePinMutation = useMutation({
     mutationFn: async (pin: string) => {
-      const response = await apiRequest('POST', '/api/join-session', { pin });
+      const response = await apiRequest('POST', '/api/join-session', { pin, role: 'guest' });
       return response.json();
     },
-    onSuccess: (session: Session) => {
+    onSuccess: (session: any) => {
       console.log('User: PIN validated, joining session...', session.pin);
       setCurrentSession(session);
       setScreenState('camera-permission');
@@ -93,8 +93,14 @@ export default function UserPortal() {
     try {
       console.log('User: Starting camera and WebRTC connection...');
       
-      // Use our working streaming logic
-      await startStreaming();
+      // Get user media for streaming
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { width: 640, height: 480 },
+        audio: true 
+      });
+      
+      // This will be handled by our WebRTC hook
+      console.log('User: Camera stream obtained', stream);
       
       // Join session via Socket
       if (socket && currentSession) {
