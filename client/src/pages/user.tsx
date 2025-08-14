@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+
 import { PinInput } from '@/components/pin-input';
 import { io, Socket } from 'socket.io-client';
 
@@ -80,9 +80,19 @@ export default function UserPortal() {
   // Start local video stream
   const startLocalVideo = async () => {
     try {
+      // Mobile-optimized video constraints
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 1280, height: 720 },
-        audio: true
+        video: { 
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          frameRate: { ideal: 30, max: 60 },
+          facingMode: 'user' // Front-facing camera for mobile
+        },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
       });
 
       setLocalStream(stream);
@@ -109,7 +119,17 @@ export default function UserPortal() {
       setScreenState('active-session');
     } catch (error) {
       console.error('Error starting video:', error);
-      alert('Camera access denied. Please allow camera access and try again.');
+      
+      // More specific error handling for mobile
+      if (error.name === 'NotAllowedError') {
+        alert('Camera access denied. Please allow camera access in your browser settings and try again.');
+      } else if (error.name === 'NotFoundError') {
+        alert('No camera found. Please ensure your device has a camera and try again.');
+      } else if (error.name === 'NotReadableError') {
+        alert('Camera is already in use by another application. Please close other apps and try again.');
+      } else {
+        alert('Error accessing camera. Please refresh the page and try again.');
+      }
     }
   };
 
@@ -187,8 +207,7 @@ export default function UserPortal() {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Session PIN</label>
               <PinInput
-                value={pin}
-                onChange={setPin}
+                onComplete={setPin}
                 length={6}
                 data-testid="pin-input"
               />
