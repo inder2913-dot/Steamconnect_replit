@@ -16,6 +16,7 @@ export default function AdminPortal() {
   const [sessionTimer, setSessionTimer] = useState('00:00');
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [sessionState, setSessionState] = useState<'lobby' | 'waiting' | 'active'>('lobby');
   
   const { toast } = useToast();
 
@@ -39,6 +40,8 @@ export default function AdminPortal() {
     // WebRTC signaling events
     socketConnection.on('sender-joined', () => {
       console.log('Agent: User joined as sender, joining as receiver...');
+      setSessionState('active');
+      setIsVideoSessionActive(true);
       socketConnection.emit('join-as-receiver');
     });
 
@@ -86,6 +89,7 @@ export default function AdminPortal() {
     onSuccess: (session: any) => {
       console.log('Agent: Session created:', session.pin);
       setCurrentSession(session);
+      setSessionState('waiting');
       queryClient.invalidateQueries({ queryKey: ['/api/sessions'] });
       toast({
         title: 'Session Created',
@@ -239,7 +243,8 @@ export default function AdminPortal() {
           </Card>
         </div>
 
-        {!isVideoSessionActive ? (
+        {/* Session State Management */}
+        {sessionState === 'lobby' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* PIN Generation Card */}
             <Card>
@@ -292,19 +297,7 @@ export default function AdminPortal() {
                   {createSessionMutation.isPending ? 'Generating...' : 'Generate PIN'}
                 </Button>
                 
-                {currentSession && (
-                  <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
-                    <div className="text-center">
-                      <p className="text-sm text-green-700 mb-2">Session PIN</p>
-                      <p className="text-3xl font-bold text-green-900 font-mono tracking-wider">
-                        {currentSession.pin}
-                      </p>
-                      <p className="text-sm text-green-600 mt-2">
-                        Share this PIN with the user
-                      </p>
-                    </div>
-                  </div>
-                )}
+
               </CardContent>
             </Card>
 
@@ -343,8 +336,46 @@ export default function AdminPortal() {
               </CardContent>
             </Card>
           </div>
-        ) : (
-          /* Active Session Interface */
+        )}
+        
+        {/* Waiting for User State */}
+        {sessionState === 'waiting' && currentSession && (
+          <div className="flex flex-col items-center justify-center py-16 space-y-6">
+            <Card className="w-full max-w-md">
+              <CardContent className="p-8 text-center">
+                <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                  <i className="fas fa-clock text-blue-500 text-2xl animate-pulse"></i>
+                </div>
+                
+                <CardTitle className="mb-4">Waiting for User</CardTitle>
+                <p className="text-gray-600 mb-6">
+                  Session PIN has been created. Share this PIN with the user to start the video session.
+                </p>
+                
+                <div className="p-6 bg-green-50 border border-green-200 rounded-lg mb-6">
+                  <p className="text-sm text-green-700 mb-2">Session PIN</p>
+                  <p className="text-4xl font-bold text-green-900 font-mono tracking-wider">
+                    {currentSession.pin}
+                  </p>
+                  <p className="text-sm text-green-600 mt-2">
+                    User can enter this PIN to join the session
+                  </p>
+                </div>
+                
+                <Button 
+                  onClick={() => { setCurrentSession(null); setSessionState('lobby'); }}
+                  variant="outline"
+                  className="w-full"
+                >
+                  Cancel Session
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+        
+        {/* Active Video Session State */}
+        {sessionState === 'active' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Video Stream Display */}
             <Card className="lg:col-span-2">
