@@ -201,6 +201,15 @@ export default function UserPortal() {
   console.log('UserPortal render - screenState:', screenState);
   console.log('UserPortal render - currentSession:', currentSession);
 
+  // Simple fallback if nothing works
+  if (!screenState) {
+    return (
+      <div className="min-h-screen bg-yellow-300 flex items-center justify-center">
+        <div className="text-2xl font-bold text-black">Loading User Portal...</div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-red-100">
       {/* Always visible debug info */}
@@ -208,6 +217,7 @@ export default function UserPortal() {
         <div>State: {screenState}</div>
         <div>Session: {currentSession?.pin || 'none'}</div>
         <div>Status: {connectionStatus}</div>
+        <div>Component: UserPortal LOADED</div>
       </div>
 
       {/* Simple test content that should always show */}
@@ -219,6 +229,9 @@ export default function UserPortal() {
           <div className="mt-4 p-4 bg-white rounded shadow">
             <h2 className="text-lg font-semibold mb-2">PIN Entry Active</h2>
             <p>This should be visible on mobile.</p>
+            <div className="mt-2">
+              <PinInput onComplete={() => {}} disabled={false} />
+            </div>
           </div>
         )}
       </div>

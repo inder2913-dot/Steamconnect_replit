@@ -12,7 +12,7 @@ import UserPortal from "@/pages/user";
 import NotFound from "@/pages/not-found";
 
 function App() {
-  const [currentView, setCurrentView] = useState<'admin' | 'user'>('admin');
+  const [currentView, setCurrentView] = useState<'admin' | 'user'>('user');
   const [cameraTestOpen, setCameraTestOpen] = useState(false);
   const [cameraTestResult, setCameraTestResult] = useState<string>('');
   const [cameraTestStatus, setCameraTestStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
