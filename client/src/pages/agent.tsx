@@ -464,50 +464,44 @@ export default function AgentPortal() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
-                    User Camera Feed
+                    Receiver (User Camera Stream)
                     <Badge variant="outline">PIN: {currentSession?.pin}</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
-                    {remoteStream ? (
-                      <>
-                        <video
-                          ref={remoteVideoRef}
-                          autoPlay
-                          playsInline
-                          className="w-full h-full object-cover"
-                          data-testid="remote-video"
-                        />
-                        
-                        {/* Annotation overlay */}
-                        <AnnotationCanvas
-                          width={640}
-                          height={360}
-                          isAdmin={true}
-                          onAnnotation={handleAnnotation}
-                          className="absolute top-0 left-0"
-                        />
-
-                        {/* Connection quality indicator */}
-                        <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-lg p-2">
-                          <div className="flex items-center space-x-2 text-white text-sm">
-                            <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                            <span>Live • 1920×1080</span>
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-white">
+                    <video
+                      ref={remoteVideoRef}
+                      autoPlay
+                      playsInline
+                      className="w-full h-full object-cover"
+                      data-testid="remote-video"
+                    />
+                    {!remoteStream && (
+                      <div className="absolute inset-0 flex items-center justify-center text-white">
                         <div className="text-center">
-                          <div className="text-4xl mb-4">📹</div>
-                          <p className="text-lg">Waiting for user camera feed...</p>
-                          <p className="text-sm text-gray-400 mt-2">
-                            {currentSession ? `PIN: ${currentSession.pin}` : 'No active session'}
-                          </p>
+                          <div className="text-6xl mb-4">📺</div>
+                          <p className="text-xl">Received Stream</p>
+                          {currentSession && (
+                            <p className="text-sm mt-2 text-yellow-300">Waiting for user...</p>
+                          )}
                         </div>
                       </div>
                     )}
+                    {remoteStream && (
+                      <div className="absolute top-4 left-4 bg-green-500 text-white px-3 py-2 rounded-full text-sm font-medium">
+                        ● RECEIVING
+                      </div>
+                    )}
+                    
+                    {/* Annotation overlay */}
+                    <AnnotationCanvas
+                      width={640}
+                      height={360}
+                      isAdmin={true}
+                      onAnnotation={handleAnnotation}
+                      className="absolute top-0 left-0"
+                    />
                   </div>
                 </CardContent>
               </Card>

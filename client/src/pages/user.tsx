@@ -305,37 +305,39 @@ export default function UserPortal() {
           </div>
         </div>
 
-        {/* Video Feed - Show user's own camera like sender in simple-stream */}
+        {/* User's Local Camera Feed (Sender View) */}
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="relative w-full max-w-4xl aspect-video">
-            <video
-              ref={localVideoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-cover rounded-lg"
-              data-testid="local-video"
-            />
-            {!localStream && (
-              <div className="absolute inset-0 flex items-center justify-center text-white">
-                <div className="text-center">
-                  <div className="text-4xl mb-4">📹</div>
-                  <p className="text-lg">Your Camera</p>
-                  <p className="text-sm text-gray-400 mt-2">Share your view with the agent</p>
+          <div className="space-y-4 w-full max-w-4xl">
+            <h2 className="text-2xl font-semibold text-center">Your Camera (Sender View)</h2>
+            <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
+              <video
+                ref={localVideoRef}
+                autoPlay
+                muted
+                playsInline
+                className="w-full h-full object-cover"
+                data-testid="local-video"
+              />
+              {!localStream && (
+                <div className="absolute inset-0 flex items-center justify-center text-white">
+                  <div className="text-center">
+                    <div className="text-6xl mb-4">📹</div>
+                    <p className="text-xl">Your Camera</p>
+                  </div>
                 </div>
-              </div>
-            )}
-            {localStream && (
-              <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
-                ● LIVE
-              </div>
-            )}
-            
-            {/* Session info overlay */}
-            <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg p-2">
-              <div className="flex items-center space-x-2 text-white text-sm">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>Session: {pin}</span>
+              )}
+              {localStream && (
+                <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
+                  ● LIVE
+                </div>
+              )}
+              
+              {/* Session info overlay */}
+              <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg p-2">
+                <div className="flex items-center space-x-2 text-white text-sm">
+                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                  <span>PIN: {pin}</span>
+                </div>
               </div>
             </div>
           </div>
