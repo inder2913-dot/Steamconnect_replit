@@ -37,13 +37,12 @@ export function useWebRTC(): UseWebRTCReturn {
     peerConnection.onicecandidate = (event) => {
       if (event.candidate) {
         console.log('ICE candidate generated:', event.candidate);
-        // Emit ICE candidate through socket
-        const socket = (window as any).webrtcSocket;
-        if (socket && socket.connected) {
-          socket.emit('ice-candidate', { candidate: event.candidate });
-          console.log('ICE candidate sent via socket');
+        // Send ICE candidate via global function set by components
+        const sendFunction = (window as any).sendIceCandidate;
+        if (sendFunction) {
+          sendFunction(event.candidate);
         } else {
-          console.warn('Socket not available for ICE candidate');
+          console.warn('No ICE candidate sender available');
         }
       }
     };

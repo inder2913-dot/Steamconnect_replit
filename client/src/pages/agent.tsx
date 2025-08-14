@@ -21,7 +21,7 @@ export default function AdminPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
-  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription } = useWebRTC();
+  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate } = useWebRTC();
 
   // Initialize socket connection
   useEffect(() => {
@@ -56,6 +56,25 @@ export default function AdminPortal() {
         console.error('Failed to handle offer:', error);
       }
     });
+
+    // Handle ICE candidates from user
+    socketConnection.on('ice-candidate', async (data) => {
+      console.log('Agent: Received ICE candidate from user');
+      try {
+        await addIceCandidate(data.candidate);
+      } catch (error) {
+        console.error('Failed to add ICE candidate:', error);
+      }
+    });
+
+    // Set up ICE candidate sending for agent
+    const sendIceCandidates = (candidate: RTCIceCandidate) => {
+      socketConnection.emit('ice-candidate', { candidate });
+      console.log('Agent: Sent ICE candidate to user');
+    };
+    
+    // Store function globally for WebRTC hook to use
+    (window as any).sendIceCandidate = sendIceCandidates;
 
     setSocket(socketConnection);
 
@@ -154,18 +173,18 @@ export default function AdminPortal() {
 
   const handleAnnotation = (data: AnnotationData) => {
     if (currentSession && socket) {
-      socket.emit('annotation-draw', {
+      const annotationData = {
         ...data,
         sessionId: currentSession.pin
-      });
+      };
+      console.log('Agent: Sending annotation to session', currentSession.pin, annotationData);
+      socket.emit('annotation-draw', annotationData);
     }
   };
 
   const handleClearAnnotations = () => {
     if (currentSession && socket) {
-      socket.emit('annotation-clear', {
-        sessionId: currentSession.pin
-      });
+      socket.emit('annotation-clear', { sessionId: currentSession.pin });
     }
   };
 
@@ -381,9 +400,9 @@ export default function AdminPortal() {
         
         {/* Active Video Session State */}
         {sessionState === 'active' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="space-y-6">
             {/* Video Stream Display */}
-            <Card className="lg:col-span-2">
+            <Card>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   User's Camera Feed
@@ -405,7 +424,7 @@ export default function AdminPortal() {
                       autoPlay
                       className="w-full h-full object-cover"
                     />
-                    {/* Annotation overlay */}
+                    {/* Annotation canvas overlay for agent to draw on */}
                     <div className="absolute inset-0">
                       <AnnotationCanvas
                         width={640}
@@ -426,34 +445,30 @@ export default function AdminPortal() {
               </CardContent>
             </Card>
 
-            {/* Annotation Tools */}
+            {/* Annotation Tools - Moved below video */}
             <Card>
               <CardHeader>
                 <CardTitle>Annotation Tools</CardTitle>
               </CardHeader>
               <CardContent>
                 {isVideoSessionActive && remoteStream ? (
-                  <>
-                    <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-4">
                       <p className="text-sm text-gray-600">
-                        Draw on the video to guide the user. Your annotations appear in real-time on their screen.
+                        Draw directly on the video above. Your annotations appear in real-time on the user's screen.
                       </p>
-                      
-                      <Button 
-                        onClick={handleClearAnnotations}
-                        variant="outline"
-                        className="w-full"
-                      >
-                        🗑️ Clear All Annotations
-                      </Button>
                     </div>
-                  </>
+                    <Button 
+                      onClick={handleClearAnnotations}
+                      variant="outline"
+                      size="sm"
+                    >
+                      🗑️ Clear Annotations
+                    </Button>
+                  </div>
                 ) : (
-                  <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
-                    <div className="text-center text-gray-500">
-                      <div className="text-4xl mb-2">🎨</div>
-                      <p>Annotation tools will appear when user connects</p>
-                    </div>
+                  <div className="text-center text-gray-500">
+                    <p>Annotation tools will appear when user connects</p>
                   </div>
                 )}
               </CardContent>

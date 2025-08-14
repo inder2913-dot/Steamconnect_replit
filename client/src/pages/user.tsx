@@ -40,19 +40,21 @@ export default function UserPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook  
-  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription } = useWebRTC();
+  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription, addIceCandidate } = useWebRTC();
 
   // Handle socket messages
   useEffect(() => {
     if (!socket) return;
 
     socket.on('annotation-draw', (data) => {
+      console.log('User: Received annotation from agent', data);
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation(data);
       }
     });
 
     socket.on('annotation-clear', () => {
+      console.log('User: Clearing annotations from agent');
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation({ type: 'clear', color: '', size: 0 });
       }
@@ -128,6 +130,35 @@ export default function UserPortal() {
             console.error('Failed to set remote description:', error);
           }
         });
+
+        // Handle ICE candidates from agent
+        socket.on('ice-candidate', async (data) => {
+          console.log('User: Received ICE candidate from agent');
+          try {
+            await addIceCandidate(data.candidate);
+          } catch (error) {
+            console.error('Failed to add ICE candidate:', error);
+          }
+        });
+
+        // Set up ICE candidate sending for user
+        const sendIceCandidates = (candidate: RTCIceCandidate) => {
+          socket.emit('ice-candidate', { candidate });
+          console.log('User: Sent ICE candidate to agent');
+        };
+        
+        // Store function globally for WebRTC hook to use
+        (window as any).sendIceCandidate = sendIceCandidates;
+        
+        // Join the session room so we receive annotations
+        if (currentSession) {
+          console.log('User: Joining session room for annotations:', currentSession.pin);
+          socket.emit('join-session', {
+            sessionId: currentSession.pin,
+            role: 'guest',
+            userId: 'user-' + Date.now()
+          });
+        }
       }
       
       setScreenState('active-session');
@@ -315,28 +346,38 @@ export default function UserPortal() {
                         width={640}
                         height={360}
                         className="w-full h-full"
+                        style={{ zIndex: 10 }}
                         ref={(canvas) => {
                           if (canvas) {
+                            console.log('User: Setting up annotation canvas');
                             (window as any).drawAnnotation = (data: any) => {
+                              console.log('User: Drawing annotation received:', data);
                               const ctx = canvas.getContext('2d');
                               if (!ctx) return;
                               
                               if (data.type === 'clear') {
+                                console.log('User: Clearing canvas');
                                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                                 return;
                               }
                               
                               // Draw annotations from agent
                               ctx.strokeStyle = data.color || '#ff0000';
-                              ctx.lineWidth = data.size || 2;
+                              ctx.lineWidth = data.size || 3;
+                              ctx.lineCap = 'round';
+                              ctx.lineJoin = 'round';
                               
                               if (data.type === 'pen' && data.points) {
                                 ctx.beginPath();
                                 data.points.forEach((point: any, i: number) => {
-                                  if (i === 0) ctx.moveTo(point.x, point.y);
-                                  else ctx.lineTo(point.x, point.y);
+                                  // Scale points to canvas size
+                                  const x = (point.x / 640) * canvas.width;
+                                  const y = (point.y / 360) * canvas.height;
+                                  if (i === 0) ctx.moveTo(x, y);
+                                  else ctx.lineTo(x, y);
                                 });
                                 ctx.stroke();
+                                console.log('User: Drew annotation with', data.points.length, 'points');
                               }
                             };
                           }
