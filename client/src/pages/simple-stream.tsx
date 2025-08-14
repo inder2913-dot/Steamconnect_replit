@@ -1,387 +1,317 @@
-import { useState, useRef, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { useRef, useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
 import { io, Socket } from 'socket.io-client';
-import { Video, VideoOff, Eye, Radio } from "lucide-react";
-
-interface ConnectionCounts {
-  senders: number;
-  receivers: number;
-  total: number;
-}
 
 export default function SimpleStream() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const socketRef = useRef<Socket | null>(null);
-  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
-  
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [isReceiving, setIsReceiving] = useState(false);
-  const [connectionCounts, setConnectionCounts] = useState<ConnectionCounts>({
-    senders: 0,
-    receivers: 0,
-    total: 0
-  });
-  const [isConnected, setIsConnected] = useState(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [peerConnection, setPeerConnection] = useState<RTCPeerConnection | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [status, setStatus] = useState('Disconnected');
+  const [userType, setUserType] = useState<'sender' | 'receiver' | null>(null);
+  const [connectedUsers, setConnectedUsers] = useState<{ senders: number; receivers: number }>({ senders: 0, receivers: 0 });
 
+  // Initialize socket connection
   useEffect(() => {
-    // Initialize Socket.IO connection
-    const socket = io('/', {
-      path: '/socket.io/',
-      transports: ['websocket', 'polling'],
-    });
-
-    socketRef.current = socket;
-
-    socket.on('connect', () => {
+    const socketConnection = io();
+    
+    socketConnection.on('connect', () => {
       console.log('Connected to server');
-      setIsConnected(true);
+      setStatus('Connected to server');
     });
 
-    socket.on('disconnect', () => {
+    socketConnection.on('disconnect', () => {
       console.log('Disconnected from server');
-      setIsConnected(false);
+      setStatus('Disconnected');
     });
 
-    socket.on('user-count', (counts: ConnectionCounts) => {
-      console.log('User count updated:', counts);
-      setConnectionCounts(counts);
+    socketConnection.on('user-count', (counts) => {
+      setConnectedUsers(counts);
+      console.log('Connected users:', counts);
     });
 
-    socket.on('offer', async (data: { offer: RTCSessionDescriptionInit }) => {
-      console.log('Offer received:', data);
-      if (!isReceiving) return;
-      
-      try {
-        if (!peerConnectionRef.current) {
-          createPeerConnection();
-        }
-        
-        await peerConnectionRef.current!.setRemoteDescription(data.offer);
-        const answer = await peerConnectionRef.current!.createAnswer();
-        await peerConnectionRef.current!.setLocalDescription(answer);
-        socket.emit('answer', { answer });
-        console.log('Answer sent');
-      } catch (error) {
-        console.error('Error handling offer:', error);
-      }
-    });
-
-    socket.on('answer', async (data: { answer: RTCSessionDescriptionInit }) => {
-      console.log('Answer received:', data);
-      if (!isStreaming) return;
-      
-      try {
-        await peerConnectionRef.current!.setRemoteDescription(data.answer);
-        console.log('Answer processed');
-      } catch (error) {
-        console.error('Error handling answer:', error);
-      }
-    });
-
-    socket.on('ice-candidate', async (data: { candidate: RTCIceCandidateInit }) => {
-      console.log('ICE candidate received:', data);
-      try {
-        if (peerConnectionRef.current && peerConnectionRef.current.remoteDescription) {
-          await peerConnectionRef.current.addIceCandidate(data.candidate);
-          console.log('ICE candidate added');
-        }
-      } catch (error) {
-        console.error('Error adding ICE candidate:', error);
-      }
-    });
-
-    socket.on('receiver-joined', async () => {
-      console.log('Receiver joined');
-      if (isStreaming && localStream && peerConnectionRef.current) {
-        try {
-          const offer = await peerConnectionRef.current.createOffer();
-          await peerConnectionRef.current.setLocalDescription(offer);
-          socket.emit('offer', { offer });
-          console.log('Offer sent');
-        } catch (error) {
-          console.error('Error creating offer:', error);
-        }
-      }
-    });
+    setSocket(socketConnection);
 
     return () => {
-      socket.close();
+      socketConnection.disconnect();
     };
-  }, [isStreaming, isReceiving, localStream]);
+  }, []);
 
+  // Create peer connection
   const createPeerConnection = () => {
-    const configuration: RTCConfiguration = {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-      ],
-    };
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    });
 
-    const peerConnection = new RTCPeerConnection(configuration);
-    peerConnectionRef.current = peerConnection;
-
-    peerConnection.onicecandidate = (event) => {
-      if (event.candidate && socketRef.current) {
-        console.log('ICE candidate generated');
-        socketRef.current.emit('ice-candidate', { candidate: event.candidate });
+    pc.onicecandidate = (event) => {
+      if (event.candidate && socket) {
+        socket.emit('ice-candidate', event.candidate);
       }
     };
 
-    peerConnection.ontrack = (event) => {
-      console.log('Remote track received');
-      const [stream] = event.streams;
+    pc.ontrack = (event) => {
+      console.log('Received remote stream');
+      const stream = event.streams[0];
       setRemoteStream(stream);
       if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = stream;
       }
     };
 
-    peerConnection.onconnectionstatechange = () => {
-      console.log('Connection state:', peerConnection.connectionState);
+    pc.onconnectionstatechange = () => {
+      console.log('Connection state:', pc.connectionState);
+      setStatus(`Connection: ${pc.connectionState}`);
     };
 
-    return peerConnection;
+    return pc;
   };
 
-  // Update video elements when streams change
-  useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
-    }
-  }, [localStream]);
-
-  useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) {
-      remoteVideoRef.current.srcObject = remoteStream;
-    }
-  }, [remoteStream]);
-
-  const handleStartStreaming = async () => {
+  // Start streaming as sender
+  const startStreaming = async () => {
     try {
-      console.log('Starting stream...');
+      setUserType('sender');
+      setStatus('Starting camera...');
+
+      // Get user camera
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { 
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 30 }
-        },
-        audio: true,
+        video: { width: 640, height: 480 },
+        audio: false
       });
 
       setLocalStream(stream);
-      setIsStreaming(true);
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream;
+      }
 
-      // Create peer connection and add tracks
-      const peerConnection = createPeerConnection();
-      stream.getTracks().forEach((track) => {
-        peerConnection.addTrack(track, stream);
+      // Create peer connection
+      const pc = createPeerConnection();
+      setPeerConnection(pc);
+
+      // Add stream to peer connection
+      stream.getTracks().forEach(track => {
+        pc.addTrack(track, stream);
       });
 
-      socketRef.current?.emit('join-as-sender');
-      console.log('Joined as sender');
+      setIsStreaming(true);
+      setStatus('Ready to stream - waiting for receiver');
+
+      if (socket) {
+        socket.emit('join-as-sender');
+        
+        // Handle receiver joining
+        socket.on('receiver-joined', async () => {
+          console.log('Receiver joined, creating offer');
+          try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            console.log('Offer created and set, sending to receiver');
+            socket.emit('offer', offer);
+          } catch (err) {
+            console.error('Error creating offer:', err);
+            setStatus('Error creating offer: ' + err);
+          }
+        });
+
+        socket.on('answer', async (answer) => {
+          await pc.setRemoteDescription(answer);
+          setStatus('Connected - streaming video');
+        });
+
+        socket.on('ice-candidate', async (candidate) => {
+          await pc.addIceCandidate(candidate);
+        });
+      }
+
     } catch (error) {
       console.error('Error starting stream:', error);
+      setStatus('Error: ' + (error instanceof Error ? error.message : 'Unknown error'));
     }
   };
 
-  const handleStopStreaming = () => {
-    console.log('Stopping stream...');
+  // Join as receiver
+  const joinAsReceiver = async () => {
+    try {
+      setUserType('receiver');
+      setStatus('Joining as receiver...');
+
+      // Create peer connection
+      const pc = createPeerConnection();
+      setPeerConnection(pc);
+
+      if (socket) {
+        socket.emit('join-as-receiver');
+        
+        socket.on('offer', async (offer) => {
+          console.log('Received offer from sender');
+          try {
+            await pc.setRemoteDescription(offer);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            console.log('Answer created and set, sending to sender');
+            socket.emit('answer', answer);
+            setStatus('Connected - receiving video');
+          } catch (err) {
+            console.error('Error handling offer:', err);
+            setStatus('Error handling offer: ' + err);
+          }
+        });
+
+        socket.on('ice-candidate', async (candidate) => {
+          await pc.addIceCandidate(candidate);
+        });
+      }
+
+    } catch (error) {
+      console.error('Error joining as receiver:', error);
+      setStatus('Error: ' + (error instanceof Error ? error.message : 'Unknown error'));
+    }
+  };
+
+  // Stop streaming
+  const stopStreaming = () => {
     if (localStream) {
-      localStream.getTracks().forEach((track) => track.stop());
+      localStream.getTracks().forEach(track => track.stop());
+      setLocalStream(null);
     }
-    setLocalStream(null);
-    setIsStreaming(false);
-    
-    if (peerConnectionRef.current) {
-      peerConnectionRef.current.close();
-      peerConnectionRef.current = null;
+    if (peerConnection) {
+      peerConnection.close();
+      setPeerConnection(null);
     }
-    
-    socketRef.current?.emit('leave-room');
-  };
-
-  const handleJoinAsReceiver = () => {
-    console.log('Joining as receiver...');
-    setIsReceiving(true);
-    createPeerConnection();
-    socketRef.current?.emit('join-as-receiver');
-  };
-
-  const handleLeaveStream = () => {
-    console.log('Leaving stream...');
-    setIsReceiving(false);
     setRemoteStream(null);
-    
-    if (peerConnectionRef.current) {
-      peerConnectionRef.current.close();
-      peerConnectionRef.current = null;
-    }
-    
-    socketRef.current?.emit('leave-room');
+    setIsStreaming(false);
+    setUserType(null);
+    setStatus('Stopped');
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-8">
-      <div className="max-w-6xl mx-auto">
-        <h1 className="text-3xl font-bold text-center mb-8 text-slate-800">Simple Video Stream</h1>
-        
-        {/* Connection Status */}
-        <div className="text-center mb-8">
-          <Badge variant={isConnected ? "default" : "destructive"} className="mr-4">
-            {isConnected ? "Connected" : "Disconnected"}
-          </Badge>
-          <Badge variant="outline">
-            Users: {connectionCounts.total}
-          </Badge>
+    <div className="max-w-6xl mx-auto p-6">
+      <h1 className="text-4xl font-bold text-center mb-8">Simple Video Streaming</h1>
+      
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+        {/* Sender Video */}
+        <div className="space-y-4">
+          <h2 className="text-2xl font-semibold text-center">Sender (Your Camera)</h2>
+          <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
+            <video
+              ref={localVideoRef}
+              autoPlay
+              muted
+              playsInline
+              className="w-full h-full object-cover"
+              data-testid="local-video"
+            />
+            {!localStream && (
+              <div className="absolute inset-0 flex items-center justify-center text-white">
+                <div className="text-center">
+                  <div className="text-6xl mb-4">📹</div>
+                  <p className="text-xl">Your Camera</p>
+                </div>
+              </div>
+            )}
+            {isStreaming && (
+              <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full text-sm font-medium animate-pulse">
+                ● LIVE
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          
-          {/* Sender Panel */}
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-semibold flex items-center">
-                  <Radio className="mr-2 h-5 w-5 text-blue-600" />
-                  Sender
-                </h2>
-                {isStreaming && (
-                  <Badge className="bg-red-500 text-white">
-                    <div className="w-2 h-2 bg-white rounded-full animate-pulse mr-1"></div>
-                    LIVE
-                  </Badge>
-                )}
+        {/* Receiver Video */}
+        <div className="space-y-4">
+          <h2 className="text-2xl font-semibold text-center">Receiver (Server View)</h2>
+          <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
+            <video
+              ref={remoteVideoRef}
+              autoPlay
+              playsInline
+              className="w-full h-full object-cover"
+              data-testid="remote-video"
+            />
+            {!remoteStream && (
+              <div className="absolute inset-0 flex items-center justify-center text-white">
+                <div className="text-center">
+                  <div className="text-6xl mb-4">📺</div>
+                  <p className="text-xl">Received Stream</p>
+                  {connectedUsers.senders > 0 && connectedUsers.receivers > 0 && (
+                    <p className="text-sm mt-2 text-yellow-300">Connecting...</p>
+                  )}
+                </div>
               </div>
+            )}
+            {remoteStream && (
+              <div className="absolute top-4 left-4 bg-green-500 text-white px-3 py-2 rounded-full text-sm font-medium">
+                ● RECEIVING
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
-              {/* Video Container */}
-              <div className="relative bg-slate-900 rounded-lg overflow-hidden mb-4 aspect-video">
-                {!localStream ? (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center">
-                      <VideoOff className="text-slate-400 h-12 w-12 mb-3 mx-auto" />
-                      <p className="text-slate-300 text-sm">Camera not active</p>
-                    </div>
-                  </div>
-                ) : (
-                  <video 
-                    ref={localVideoRef}
-                    className="w-full h-full object-cover" 
-                    autoPlay 
-                    muted 
-                    playsInline
-                    data-testid="local-video"
-                  />
-                )}
-              </div>
-
-              {/* Controls */}
-              <div className="space-y-2">
-                {!isStreaming ? (
-                  <Button 
-                    onClick={handleStartStreaming}
-                    className="w-full bg-blue-600 hover:bg-blue-700"
-                    data-testid="button-start-streaming"
-                  >
-                    <Video className="mr-2 h-4 w-4" />
-                    Start Streaming
-                  </Button>
-                ) : (
-                  <Button 
-                    onClick={handleStopStreaming}
-                    variant="destructive"
-                    className="w-full"
-                    data-testid="button-stop-streaming"
-                  >
-                    Stop Streaming
-                  </Button>
-                )}
-              </div>
-
-              <div className="mt-4 text-sm text-slate-600">
-                Viewers: {connectionCounts.receivers}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Receiver Panel */}
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-semibold flex items-center">
-                  <Eye className="mr-2 h-5 w-5 text-green-600" />
-                  Receiver
-                </h2>
-                {isReceiving && remoteStream && (
-                  <Badge className="bg-green-500 text-white">
-                    <div className="w-2 h-2 bg-white rounded-full animate-bounce mr-1"></div>
-                    RECEIVING
-                  </Badge>
-                )}
-              </div>
-
-              {/* Video Container */}
-              <div className="relative bg-slate-900 rounded-lg overflow-hidden mb-4 aspect-video">
-                {!remoteStream ? (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center">
-                      <Eye className="text-slate-400 h-12 w-12 mb-3 mx-auto" />
-                      <p className="text-slate-300 text-sm">Waiting for stream...</p>
-                    </div>
-                  </div>
-                ) : (
-                  <video 
-                    ref={remoteVideoRef}
-                    className="w-full h-full object-cover" 
-                    autoPlay 
-                    playsInline
-                    data-testid="remote-video"
-                  />
-                )}
-              </div>
-
-              {/* Controls */}
-              <div className="space-y-2">
-                {!isReceiving ? (
-                  <Button 
-                    onClick={handleJoinAsReceiver}
-                    className="w-full bg-green-600 hover:bg-green-700"
-                    data-testid="button-join-receiver"
-                  >
-                    <Eye className="mr-2 h-4 w-4" />
-                    Join as Receiver
-                  </Button>
-                ) : (
-                  <Button 
-                    onClick={handleLeaveStream}
-                    variant="secondary"
-                    className="w-full"
-                    data-testid="button-leave-stream"
-                  >
-                    Leave Stream
-                  </Button>
-                )}
-              </div>
-
-              <div className="mt-4 text-sm text-slate-600">
-                Streamers: {connectionCounts.senders}
-              </div>
-            </CardContent>
-          </Card>
+      {/* Controls */}
+      <div className="space-y-6">
+        <div className="flex justify-center gap-4">
+          <Button 
+            onClick={startStreaming}
+            disabled={userType !== null}
+            size="lg"
+            className="px-8 py-3"
+            data-testid="button-start-streaming"
+          >
+            Start Streaming (Sender)
+          </Button>
+          <Button 
+            onClick={joinAsReceiver}
+            disabled={userType !== null}
+            variant="secondary"
+            size="lg"
+            className="px-8 py-3"
+            data-testid="button-join-receiver"
+          >
+            Join as Receiver
+          </Button>
+          <Button 
+            onClick={stopStreaming}
+            disabled={userType === null}
+            variant="destructive"
+            size="lg"
+            className="px-8 py-3"
+            data-testid="button-stop"
+          >
+            Stop
+          </Button>
         </div>
 
-        {/* Debug Info */}
-        <div className="mt-8 p-4 bg-slate-100 rounded-lg text-sm">
-          <h3 className="font-semibold mb-2">Debug Info:</h3>
-          <div>Local Stream: {localStream ? 'Active' : 'Inactive'}</div>
-          <div>Remote Stream: {remoteStream ? 'Active' : 'Inactive'}</div>
-          <div>Is Streaming: {isStreaming ? 'Yes' : 'No'}</div>
-          <div>Is Receiving: {isReceiving ? 'Yes' : 'No'}</div>
-          <div>Socket Connected: {isConnected ? 'Yes' : 'No'}</div>
+        <div className="text-center">
+          <p className="text-xl font-medium">Status: {status}</p>
+          <p className="text-lg text-gray-600">Role: {userType || 'None'}</p>
+          <p className="text-sm text-gray-500">
+            Connected: {connectedUsers.senders} senders, {connectedUsers.receivers} receivers
+          </p>
+        </div>
+
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
+          <h3 className="text-xl font-semibold text-blue-800 mb-4">Instructions:</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-blue-700">
+            <div>
+              <h4 className="font-medium mb-2">On Phone (Sender):</h4>
+              <ol className="list-decimal list-inside space-y-1">
+                <li>Click "Start Streaming"</li>
+                <li>Allow camera permission</li>
+                <li>See your video on left</li>
+              </ol>
+            </div>
+            <div>
+              <h4 className="font-medium mb-2">On Computer (Receiver):</h4>
+              <ol className="list-decimal list-inside space-y-1">
+                <li>Click "Join as Receiver"</li>
+                <li>See phone video on right</li>
+                <li>Status shows "Connected"</li>
+              </ol>
+            </div>
+          </div>
         </div>
       </div>
     </div>
