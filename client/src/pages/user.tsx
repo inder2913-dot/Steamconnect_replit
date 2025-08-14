@@ -15,7 +15,16 @@ export default function UserPortal() {
   const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
   const [sessionTimer, setSessionTimer] = useState('00:00');
 
-  console.log('UserPortal: Force resetting to pin-entry state');
+  // Console log for debugging
+  console.log('UserPortal: Current state:', screenState, 'Local stream:', !!localStream);
+
+  // Effect to set video source when stream changes
+  useEffect(() => {
+    if (localStream && localVideoRef.current) {
+      console.log('Setting video srcObject to localStream');
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream]);
 
   // Initialize socket connection
   useEffect(() => {
@@ -102,9 +111,7 @@ export default function UserPortal() {
       setLocalStream(stream);
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
-        
-        // Simple video play like the working version
-        localVideoRef.current.play().catch(console.error);
+        console.log('User: Set local video stream, attempting to play');
       }
 
       // Create peer connection and add stream
@@ -145,14 +152,18 @@ export default function UserPortal() {
       console.error('Error starting video:', error);
       
       // More specific error handling for mobile
-      if (error.name === 'NotAllowedError') {
-        alert('Camera access denied. Please allow camera access in your browser settings and try again.');
-      } else if (error.name === 'NotFoundError') {
-        alert('No camera found. Please ensure your device has a camera and try again.');
-      } else if (error.name === 'NotReadableError') {
-        alert('Camera is already in use by another application. Please close other apps and try again.');
+      if (error instanceof Error) {
+        if (error.name === 'NotAllowedError') {
+          alert('Camera access denied. Please allow camera access in your browser settings and try again.');
+        } else if (error.name === 'NotFoundError') {
+          alert('No camera found. Please ensure your device has a camera and try again.');
+        } else if (error.name === 'NotReadableError') {
+          alert('Camera is already in use by another application. Please close other apps and try again.');
+        } else {
+          alert('Camera error: ' + error.message);
+        }
       } else {
-        alert('Camera error: ' + error.message);
+        alert('Camera access failed. Please try again.');
       }
       
       setScreenState('pin-entry');
