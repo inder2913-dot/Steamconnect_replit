@@ -328,7 +328,30 @@ export default function UserPortal() {
                   <video 
                     ref={(video) => {
                       if (video && localStream) {
+                        console.log('🎥 Setting video srcObject:', localStream);
+                        console.log('🎥 Stream active:', localStream.active);
+                        console.log('🎥 Video tracks:', localStream.getVideoTracks().map(t => ({
+                          enabled: t.enabled,
+                          muted: t.muted,
+                          readyState: t.readyState
+                        })));
+                        
                         video.srcObject = localStream;
+                        
+                        // Add event listeners to debug video loading
+                        video.onloadedmetadata = () => {
+                          console.log('🎥 Video metadata loaded');
+                          console.log('🎥 Video dimensions:', video.videoWidth, 'x', video.videoHeight);
+                        };
+                        
+                        video.oncanplay = () => {
+                          console.log('🎥 Video can play');
+                          video.play().catch(e => console.error('Video play failed:', e));
+                        };
+                        
+                        video.onerror = (e) => {
+                          console.error('🎥 Video error:', e);
+                        };
                       }
                     }}
                     autoPlay

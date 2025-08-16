@@ -83,23 +83,43 @@ export function useWebRTC(): UseWebRTCReturn {
 
   const startLocalStream = useCallback(async () => {
     try {
+      console.log('📹 Requesting camera access...');
+      
+      // Request camera with specific constraints that work reliably
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { 
-          facingMode: 'user'
-          // Let camera use its default resolution and field of view
+          width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 },
+          facingMode: 'user',
+          frameRate: { ideal: 30, min: 15 }
         },
         audio: true,
       });
+
+      console.log('📹 Camera stream obtained:', stream);
+      console.log('📹 Video tracks:', stream.getVideoTracks());
+      console.log('📹 Video track enabled:', stream.getVideoTracks()[0]?.enabled);
+      console.log('📹 Video track settings:', stream.getVideoTracks()[0]?.getSettings());
+
+      // Ensure video track is enabled
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.enabled = true;
+        console.log('📹 Video track forcibly enabled');
+      }
 
       setLocalStream(stream);
 
       // Add tracks to peer connection
       const peerConnection = createPeerConnection();
       stream.getTracks().forEach((track) => {
+        console.log('📹 Adding track to peer connection:', track.kind, track.enabled);
         peerConnection.addTrack(track, stream);
       });
+      
+      console.log('✅ Local stream setup complete');
     } catch (error) {
-      console.error('Error accessing media devices:', error);
+      console.error('❌ Error accessing media devices:', error);
       throw error;
     }
   }, [createPeerConnection]);
