@@ -214,7 +214,7 @@ export default function UserPortal() {
 
       {/* Content Container - Full screen utilization */}
       {screenState !== 'active-session' && (
-        <div className="flex-1 flex items-center justify-center px-4" style={{ paddingBottom: '20%' }}>
+        <div className="flex-1 flex items-center justify-center px-4" style={{ paddingBottom: '30%' }}>
           <div className="w-full max-w-sm mx-auto">
           {screenState === 'pin-entry' && (
           <>
