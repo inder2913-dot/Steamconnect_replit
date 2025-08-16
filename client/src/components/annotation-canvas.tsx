@@ -5,7 +5,7 @@ import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 
 export interface AnnotationData {
-  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear';
+  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear' | 'move';
   points?: { x: number; y: number }[];
   color: string;
   size: number;
@@ -17,6 +17,7 @@ export interface AnnotationData {
   height?: number;
   text?: string;
   fontSize?: number;
+  id?: string; // Add unique ID for moving annotations
 }
 
 interface AnnotationCanvasProps {
@@ -27,8 +28,8 @@ interface AnnotationCanvasProps {
   className?: string;
   toolsOnly?: boolean;
   // Props for shared state between tools panel and drawing canvas
-  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text';
-  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text') => void;
+  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move';
+  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move') => void;
   currentColor?: string;
   onColorChange?: (color: string) => void;
   brushSize?: number;
@@ -56,7 +57,7 @@ export function AnnotationCanvas({
   const [isDrawing, setIsDrawing] = useState(false);
   
   // Use props for shared state if provided, otherwise local state
-  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text'>('pen');
+  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
   const [localCurrentColor, setLocalCurrentColor] = useState('#EF4444');
   const [localBrushSize, setLocalBrushSize] = useState(3);
   
@@ -67,10 +68,94 @@ export function AnnotationCanvas({
   const [currentPath, setCurrentPath] = useState<{ x: number; y: number }[]>([]);
   const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [storedAnnotations, setStoredAnnotations] = useState<AnnotationData[]>([]);
+  const [selectedAnnotation, setSelectedAnnotation] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const setCurrentTool = onToolChange || setLocalCurrentTool;
   const setCurrentColor = onColorChange || setLocalCurrentColor;
   const setBrushSize = onBrushSizeChange || setLocalBrushSize;
+
+  // Generate unique ID for annotations
+  const generateId = () => `annotation-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+  // Check if point is inside an annotation (for move tool)
+  const isPointInAnnotation = useCallback((x: number, y: number, annotation: AnnotationData): boolean => {
+    if (annotation.type === 'circle' && annotation.center && annotation.radius) {
+      const distance = Math.sqrt(Math.pow(x - annotation.center.x, 2) + Math.pow(y - annotation.center.y, 2));
+      return distance <= annotation.radius;
+    } else if (annotation.type === 'square' && annotation.startPoint && annotation.width && annotation.height) {
+      return x >= annotation.startPoint.x && 
+             x <= annotation.startPoint.x + annotation.width &&
+             y >= annotation.startPoint.y && 
+             y <= annotation.startPoint.y + annotation.height;
+    } else if (annotation.type === 'text' && annotation.startPoint) {
+      // Simple bounding box for text (approximate)
+      const textWidth = (annotation.text?.length || 0) * (annotation.fontSize || 16) * 0.6;
+      const textHeight = annotation.fontSize || 16;
+      return x >= annotation.startPoint.x && 
+             x <= annotation.startPoint.x + textWidth &&
+             y >= annotation.startPoint.y - textHeight && 
+             y <= annotation.startPoint.y;
+    } else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
+      // Check if point is near the arrow line (simplified)
+      const lineLength = Math.sqrt(
+        Math.pow(annotation.endPoint.x - annotation.startPoint.x, 2) + 
+        Math.pow(annotation.endPoint.y - annotation.startPoint.y, 2)
+      );
+      const distanceToLine = Math.abs(
+        (annotation.endPoint.y - annotation.startPoint.y) * x - 
+        (annotation.endPoint.x - annotation.startPoint.x) * y + 
+        annotation.endPoint.x * annotation.startPoint.y - 
+        annotation.endPoint.y * annotation.startPoint.x
+      ) / lineLength;
+      return distanceToLine <= 10; // 10px tolerance
+    } else if ((annotation.type === 'pen' || annotation.type === 'highlighter') && annotation.points) {
+      // Check if point is near any part of the path
+      return annotation.points.some(point => {
+        const distance = Math.sqrt(Math.pow(x - point.x, 2) + Math.pow(y - point.y, 2));
+        return distance <= 15; // 15px tolerance
+      });
+    }
+    return false;
+  }, []);
+
+  // Find annotation at point (for move tool)
+  const findAnnotationAtPoint = useCallback((x: number, y: number): string | null => {
+    // Check from top to bottom (last drawn first)
+    for (let i = storedAnnotations.length - 1; i >= 0; i--) {
+      const annotation = storedAnnotations[i];
+      if (annotation.id && isPointInAnnotation(x, y, annotation)) {
+        return annotation.id;
+      }
+    }
+    return null;
+  }, [storedAnnotations, isPointInAnnotation]);
+
+  // Move annotation by offset
+  const moveAnnotation = useCallback((annotationId: string, offsetX: number, offsetY: number) => {
+    setStoredAnnotations(prev => prev.map(annotation => {
+      if (annotation.id === annotationId) {
+        const moved = { ...annotation };
+        
+        if (moved.center) {
+          moved.center = { x: moved.center.x + offsetX, y: moved.center.y + offsetY };
+        }
+        if (moved.startPoint) {
+          moved.startPoint = { x: moved.startPoint.x + offsetX, y: moved.startPoint.y + offsetY };
+        }
+        if (moved.endPoint) {
+          moved.endPoint = { x: moved.endPoint.x + offsetX, y: moved.endPoint.y + offsetY };
+        }
+        if (moved.points) {
+          moved.points = moved.points.map(point => ({ x: point.x + offsetX, y: point.y + offsetY }));
+        }
+        
+        return moved;
+      }
+      return annotation;
+    }));
+  }, []);
 
   const colors = [
     { name: 'Red', value: '#EF4444' },
@@ -190,10 +275,23 @@ export function AnnotationCanvas({
     if (!isAdmin) return;
     
     e.preventDefault();
-    setIsDrawing(true);
     
     const coordsResult = getCanvasCoordinates(e);
     const coords = { x: coordsResult.x, y: coordsResult.y };
+    
+    if (currentTool === 'move') {
+      // Handle move tool
+      const annotationId = findAnnotationAtPoint(coords.x, coords.y);
+      if (annotationId) {
+        setSelectedAnnotation(annotationId);
+        setIsDragging(true);
+        setDragOffset({ x: coords.x, y: coords.y });
+        setIsDrawing(true);
+      }
+      return;
+    }
+    
+    setIsDrawing(true);
     
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       setCurrentPath([coords]);
@@ -209,14 +307,15 @@ export function AnnotationCanvas({
           text,
           color: currentColor,
           size: brushSize,
-          fontSize: brushSize * 4
+          fontSize: brushSize * 4,
+          id: generateId()
         };
         onAnnotation?.(annotationData);
         setStoredAnnotations(prev => [...prev, annotationData]);
       }
       setIsDrawing(false);
     }
-  }, [isAdmin, currentTool, currentColor, brushSize, onAnnotation, getCanvasCoordinates]);
+  }, [isAdmin, currentTool, currentColor, brushSize, onAnnotation, getCanvasCoordinates, findAnnotationAtPoint]);
 
   // Continue drawing
   const draw = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -229,6 +328,74 @@ export function AnnotationCanvas({
     const ctx = canvas?.getContext('2d');
     
     if (!ctx || !canvas) return;
+
+    if (currentTool === 'move' && isDragging && selectedAnnotation) {
+      // Handle moving annotation
+      const offsetX = coords.x - dragOffset.x;
+      const offsetY = coords.y - dragOffset.y;
+      
+      // Clear canvas and redraw with moved annotation
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Create temporary annotations with the selected one moved
+      const tempAnnotations = storedAnnotations.map(annotation => {
+        if (annotation.id === selectedAnnotation) {
+          const moved = { ...annotation };
+          
+          if (moved.center) {
+            moved.center = { x: moved.center.x + offsetX, y: moved.center.y + offsetY };
+          }
+          if (moved.startPoint) {
+            moved.startPoint = { x: moved.startPoint.x + offsetX, y: moved.startPoint.y + offsetY };
+          }
+          if (moved.endPoint) {
+            moved.endPoint = { x: moved.endPoint.x + offsetX, y: moved.endPoint.y + offsetY };
+          }
+          if (moved.points) {
+            moved.points = moved.points.map(point => ({ x: point.x + offsetX, y: point.y + offsetY }));
+          }
+          
+          return moved;
+        }
+        return annotation;
+      });
+      
+      // Redraw with temporary positions
+      tempAnnotations.forEach(annotation => {
+        ctx.strokeStyle = annotation.color;
+        ctx.fillStyle = annotation.color;
+        ctx.lineWidth = annotation.size;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (annotation.type === 'pen' || annotation.type === 'highlighter') {
+          if (annotation.points && annotation.points.length > 1) {
+            ctx.strokeStyle = annotation.type === 'highlighter' ? annotation.color + '80' : annotation.color;
+            ctx.beginPath();
+            ctx.moveTo(annotation.points[0].x, annotation.points[0].y);
+            for (let i = 1; i < annotation.points.length; i++) {
+              ctx.lineTo(annotation.points[i].x, annotation.points[i].y);
+            }
+            ctx.stroke();
+          }
+        } else if (annotation.type === 'circle' && annotation.center && annotation.radius) {
+          ctx.beginPath();
+          ctx.arc(annotation.center.x, annotation.center.y, annotation.radius, 0, 2 * Math.PI);
+          ctx.stroke();
+        } else if (annotation.type === 'square' && annotation.startPoint && annotation.width && annotation.height) {
+          ctx.beginPath();
+          ctx.rect(annotation.startPoint.x, annotation.startPoint.y, annotation.width, annotation.height);
+          ctx.stroke();
+        } else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
+          drawArrowPreview(ctx, annotation.startPoint, annotation.endPoint);
+        } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
+          ctx.font = `${annotation.fontSize}px Arial`;
+          ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
+        }
+      });
+      
+      return;
+    }
 
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       setCurrentPath(prev => [...prev, coords]);
@@ -278,7 +445,7 @@ export function AnnotationCanvas({
         drawArrowPreview(ctx, startPoint, coords);
       }
     }
-  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates, redrawStoredAnnotations, drawArrowPreview]);
+  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates, redrawStoredAnnotations, drawArrowPreview, isDragging, selectedAnnotation, dragOffset, storedAnnotations, moveAnnotation]);
 
   // Stop drawing
   const stopDrawing = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -291,12 +458,47 @@ export function AnnotationCanvas({
     const coords = { x: coordsResult.x, y: coordsResult.y };
     let annotationData: AnnotationData;
 
+    if (currentTool === 'move' && isDragging && selectedAnnotation) {
+      // Finalize the move
+      const offsetX = coords.x - dragOffset.x;
+      const offsetY = coords.y - dragOffset.y;
+      
+      moveAnnotation(selectedAnnotation, offsetX, offsetY);
+      
+      // Send the moved annotation data
+      const movedAnnotation = storedAnnotations.find(a => a.id === selectedAnnotation);
+      if (movedAnnotation) {
+        const updatedAnnotation = { ...movedAnnotation };
+        
+        if (updatedAnnotation.center) {
+          updatedAnnotation.center = { x: updatedAnnotation.center.x + offsetX, y: updatedAnnotation.center.y + offsetY };
+        }
+        if (updatedAnnotation.startPoint) {
+          updatedAnnotation.startPoint = { x: updatedAnnotation.startPoint.x + offsetX, y: updatedAnnotation.startPoint.y + offsetY };
+        }
+        if (updatedAnnotation.endPoint) {
+          updatedAnnotation.endPoint = { x: updatedAnnotation.endPoint.x + offsetX, y: updatedAnnotation.endPoint.y + offsetY };
+        }
+        if (updatedAnnotation.points) {
+          updatedAnnotation.points = updatedAnnotation.points.map(point => ({ x: point.x + offsetX, y: point.y + offsetY }));
+        }
+        
+        onAnnotation?.(updatedAnnotation);
+      }
+      
+      setIsDragging(false);
+      setSelectedAnnotation(null);
+      setDragOffset({ x: 0, y: 0 });
+      return;
+    }
+
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       annotationData = {
         type: currentTool,
         points: [...currentPath, coords],
         color: currentColor,
-        size: brushSize
+        size: brushSize,
+        id: generateId()
       };
     } else if (currentTool === 'arrow' && startPoint) {
       annotationData = {
@@ -304,7 +506,8 @@ export function AnnotationCanvas({
         startPoint,
         endPoint: coords,
         color: currentColor,
-        size: brushSize
+        size: brushSize,
+        id: generateId()
       };
     } else if (currentTool === 'circle' && startPoint) {
       const radius = Math.sqrt(
@@ -316,7 +519,8 @@ export function AnnotationCanvas({
         center: startPoint,
         radius,
         color: currentColor,
-        size: brushSize
+        size: brushSize,
+        id: generateId()
       };
     } else if (currentTool === 'square' && startPoint) {
       const width = Math.abs(coords.x - startPoint.x);
@@ -328,7 +532,8 @@ export function AnnotationCanvas({
         width,
         height,
         color: currentColor,
-        size: brushSize
+        size: brushSize,
+        id: generateId()
       };
     } else {
       return;
@@ -341,7 +546,7 @@ export function AnnotationCanvas({
     
     setCurrentPath([]);
     setStartPoint(null);
-  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, onAnnotation, getCanvasCoordinates]);
+  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, onAnnotation, getCanvasCoordinates, isDragging, selectedAnnotation, dragOffset, moveAnnotation, storedAnnotations, generateId]);
 
   // Tools Panel Component
   const ToolsPanel = () => (
@@ -405,6 +610,16 @@ export function AnnotationCanvas({
             title="Text"
           >
             📝
+          </Button>
+          <Button
+            variant={currentTool === 'move' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setCurrentTool('move')}
+            className="flex items-center justify-center"
+            title="Move Tool"
+            style={{ cursor: currentTool === 'move' ? 'move' : 'pointer' }}
+          >
+            ↔️
           </Button>
         </div>
       </div>
@@ -484,8 +699,14 @@ export function AnnotationCanvas({
       ref={canvasRef}
       width={width}
       height={height}
-      className={cn('absolute top-0 left-0 cursor-crosshair', className)}
-      style={{ zIndex: 10 }}
+      className={cn(
+        'absolute top-0 left-0 w-full h-full',
+        className
+      )}
+      style={{
+        cursor: currentTool === 'move' ? 'move' : 'crosshair',
+        zIndex: 10
+      }}
       onMouseDown={startDrawing}
       onMouseMove={draw}
       onMouseUp={stopDrawing}
