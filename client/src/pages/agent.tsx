@@ -418,11 +418,24 @@ export default function AdminPortal() {
                     <video 
                       ref={(video) => {
                         if (video && remoteStream) {
+                          console.log('🎥 Agent: Setting remote stream:', remoteStream);
+                          console.log('🎥 Agent: Stream tracks:', remoteStream.getTracks().map(t => ({
+                            kind: t.kind,
+                            enabled: t.enabled,
+                            readyState: t.readyState
+                          })));
                           video.srcObject = remoteStream;
                         }
                       }}
                       autoPlay
-                      className="w-full h-full object-cover"
+                      playsInline
+                      className="w-full h-full bg-black"
+                      style={{
+                        objectFit: 'cover', // Show full stream like user feed
+                        objectPosition: 'center',
+                        width: '100%',
+                        height: '100%'
+                      }}
                     />
                     {/* Annotation Canvas Overlay - positioned exactly like reference */}
                     <AnnotationCanvas

@@ -19,6 +19,7 @@ export default function UserPortal() {
   const [sessionTimer, setSessionTimer] = useState('00:00');
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   const [socket, setSocket] = useState<Socket | null>(null);
+  const [isAudioMuted, setIsAudioMuted] = useState(true); // Start muted by default
   
   // Force reset to pin-entry on mount
   useEffect(() => {
@@ -195,6 +196,17 @@ export default function UserPortal() {
     setScreenState('pin-entry');
     setCurrentSession(null);
     setConnectionStatus('disconnected');
+  };
+
+  const toggleAudioMute = () => {
+    if (localStream) {
+      const audioTrack = localStream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = !audioTrack.enabled;
+        setIsAudioMuted(!audioTrack.enabled);
+        console.log('🎙️ Audio', audioTrack.enabled ? 'unmuted' : 'muted');
+      }
+    }
   };
 
   return (
@@ -426,9 +438,19 @@ export default function UserPortal() {
                         </div>
                       </div>
                       
-                      {/* Connection Status */}
-                      <div className="text-white/80 text-sm">
-                        {connectionStatus}
+                      {/* Audio Control & Connection Status */}
+                      <div className="flex items-center space-x-2">
+                        {/* Audio Mute/Unmute Button */}
+                        <Button 
+                          onClick={toggleAudioMute}
+                          variant="secondary" 
+                          size="sm"
+                          className={`${isAudioMuted ? 'bg-red-500/20 text-white border-red-500/30 hover:bg-red-500/30' : 'bg-green-500/20 text-white border-green-500/30 hover:bg-green-500/30'}`}
+                          data-testid="button-audio-toggle"
+                        >
+                          <i className={`fas ${isAudioMuted ? 'fa-microphone-slash' : 'fa-microphone'} mr-2`}></i>
+                          {isAudioMuted ? 'Unmute' : 'Mute'}
+                        </Button>
                       </div>
                     </div>
                   </div>
