@@ -95,6 +95,15 @@ export default function UserPortal() {
       }
     });
 
+    socket.on('clear-annotations', () => {
+      console.log('User: Received clear-annotations message');
+      // Clear the user's canvas immediately
+      if ((window as any).clearAnnotations) {
+        (window as any).clearAnnotations();
+        console.log('User: Canvas cleared via clear-annotations');
+      }
+    });
+
     // Handle session ended by agent
     socket.on('session-ended', () => {
       console.log('User: Session was ended by agent, returning to PIN entry');
@@ -124,6 +133,7 @@ export default function UserPortal() {
     return () => {
       socket.off('annotation-draw');
       socket.off('annotation-clear');
+      socket.off('clear-annotations');
       socket.off('session-ended');
     };
   }, [socket]);

@@ -339,6 +339,15 @@ export function registerRoutes(app: Express): Server {
       console.log(`Clear annotation sent to room: session-${sessionId}`);
     });
 
+    socket.on('clear-annotations', (data) => {
+      const { sessionId } = data;
+      console.log(`Clear-annotations request for session ${sessionId}`);
+      
+      // Broadcast to all clients in the session to clear their canvases
+      io.to(`session-${sessionId}`).emit('clear-annotations');
+      console.log(`Clear-annotations broadcast sent to room: session-${sessionId}`);
+    });
+
     socket.on('annotation-add', (annotation) => {
       const sessionPin = socket.data.sessionPin;
       if (sessionPin && activeSessions.has(sessionPin)) {

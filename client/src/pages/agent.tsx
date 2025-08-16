@@ -291,7 +291,7 @@ export default function AdminPortal() {
   const handleClearAnnotations = () => {
     console.log('Agent: Clear All button clicked');
     
-    // Clear ALL agent canvases (there might be multiple - one for overlay, one for tools)
+    // Clear agent canvases directly
     const agentCanvases = document.querySelectorAll('canvas');
     console.log(`Agent: Found ${agentCanvases.length} canvas elements`);
     agentCanvases.forEach((canvas, index) => {
@@ -302,9 +302,10 @@ export default function AdminPortal() {
       }
     });
     
+    // Send clear-annotations message (like in working version)
     if (currentSession && socket) {
-      // Send clear annotation command that will clear user screen
-      handleAnnotation({ type: 'clear', color: '', size: 0 });
+      console.log('Agent: Sending clear-annotations message');
+      socket.emit('clear-annotations', { sessionId: currentSession.pin });
     }
   };
 
