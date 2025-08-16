@@ -250,8 +250,20 @@ export default function AdminPortal() {
       // Update local frozen state for freeze/unfreeze commands
       if (data.type === 'freeze') {
         setIsFrozen(true);
+        // Pause the video on agent side too
+        const video = (window as any).agentVideoElement;
+        if (video) {
+          video.pause();
+          console.log('Agent: Video paused for freeze');
+        }
       } else if (data.type === 'unfreeze') {
         setIsFrozen(false);
+        // Resume the video on agent side
+        const video = (window as any).agentVideoElement;
+        if (video) {
+          video.play().catch(e => console.error('Video play failed:', e));
+          console.log('Agent: Video resumed from freeze');
+        }
       }
       
       const annotationData = {
@@ -526,6 +538,8 @@ export default function AdminPortal() {
                           ref={(video) => {
                             if (video && remoteStream && video.srcObject !== remoteStream) {
                               video.srcObject = remoteStream;
+                              // Store video reference globally for freeze control
+                              (window as any).agentVideoElement = video;
                             }
                           }}
                           autoPlay
@@ -595,6 +609,8 @@ export default function AdminPortal() {
                               ref={(video) => {
                                 if (video && remoteStream && video.srcObject !== remoteStream) {
                                   video.srcObject = remoteStream;
+                                  // Store video reference globally for freeze control
+                                  (window as any).agentVideoElement = video;
                                   
                                   const updateVideoDimensions = () => {
                                     const aspectRatio = video.videoWidth / video.videoHeight;

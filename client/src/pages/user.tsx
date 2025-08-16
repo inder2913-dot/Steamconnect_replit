@@ -55,10 +55,22 @@ export default function UserPortal() {
       if (data.type === 'freeze') {
         console.log('User: Screen frozen by agent');
         setIsFrozen(true);
+        // Pause the video to freeze the frame
+        const video = (window as any).userVideoElement;
+        if (video) {
+          video.pause();
+          console.log('User: Video paused for freeze');
+        }
         return;
       } else if (data.type === 'unfreeze') {
         console.log('User: Screen unfrozen by agent');
         setIsFrozen(false);
+        // Resume the video
+        const video = (window as any).userVideoElement;
+        if (video) {
+          video.play().catch(e => console.error('Video play failed:', e));
+          console.log('User: Video resumed from freeze');
+        }
         return;
       } else if (data.type === 'clear') {
         console.log('User: Clearing annotations from agent');
@@ -412,6 +424,9 @@ export default function UserPortal() {
                         console.log('🎥 User: Setting video srcObject:', localStream);
                         video.srcObject = localStream;
                         
+                        // Store video reference globally for freeze control
+                        (window as any).userVideoElement = video;
+                        
                         // Add event listeners to debug video loading
                         video.onloadedmetadata = () => {
                           console.log('🎥 User: Video metadata loaded');
@@ -549,14 +564,10 @@ export default function UserPortal() {
                   
                   {/* Frozen Screen Overlay */}
                   {isFrozen && (
-                    <div className="absolute inset-0 bg-black/70 backdrop-blur-sm z-30 flex items-center justify-center">
-                      <div className="text-center text-white">
-                        <div className="text-6xl mb-4">❄️</div>
-                        <h2 className="text-2xl font-bold mb-2">Screen Frozen</h2>
-                        <p className="text-lg opacity-80">The agent has temporarily frozen your screen</p>
-                        <div className="mt-4">
-                          <div className="animate-spin w-8 h-8 border-4 border-white border-t-transparent rounded-full mx-auto"></div>
-                        </div>
+                    <div className="absolute top-4 right-4 z-30 bg-black/70 backdrop-blur-sm rounded-lg px-3 py-2">
+                      <div className="flex items-center space-x-2 text-white text-sm">
+                        <div className="text-lg">❄️</div>
+                        <span className="font-medium">Screen Frozen</span>
                       </div>
                     </div>
                   )}
