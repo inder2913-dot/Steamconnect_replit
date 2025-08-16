@@ -343,8 +343,8 @@ export default function UserPortal() {
                     playsInline
                     className="w-full h-full bg-black"
                     style={{
-                      transform: 'scaleX(-1)', // Mirror like front camera
-                      objectFit: 'cover', // Fill screen like native camera apps
+                      transform: 'scaleX(-1) scale(0.8)', // Mirror and slightly zoom out
+                      objectFit: 'contain', // Show full video without cropping
                       objectPosition: 'center',
                       width: '100%',
                       height: '100%'
