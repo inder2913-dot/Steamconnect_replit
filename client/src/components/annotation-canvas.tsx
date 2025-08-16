@@ -5,7 +5,7 @@ import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 
 export interface AnnotationData {
-  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'clear';
+  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear';
   points?: { x: number; y: number }[];
   color: string;
   size: number;
@@ -13,6 +13,10 @@ export interface AnnotationData {
   endPoint?: { x: number; y: number };
   center?: { x: number; y: number };
   radius?: number;
+  width?: number;
+  height?: number;
+  text?: string;
+  fontSize?: number;
 }
 
 interface AnnotationCanvasProps {
@@ -32,7 +36,8 @@ export function AnnotationCanvas({
 }: AnnotationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
-  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle'>('pen');
+  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text'>('pen');
+  const [textInput, setTextInput] = useState('');
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [currentPath, setCurrentPath] = useState<{ x: number; y: number }[]>([]);
@@ -109,8 +114,23 @@ export function AnnotationCanvas({
     
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       setCurrentPath([coords]);
-    } else if (currentTool === 'arrow' || currentTool === 'circle') {
+    } else if (currentTool === 'arrow' || currentTool === 'circle' || currentTool === 'square') {
       setStartPoint(coords);
+    } else if (currentTool === 'text') {
+      // For text tool, immediately create annotation
+      const text = prompt('Enter text:');
+      if (text) {
+        const annotationData: AnnotationData = {
+          type: 'text',
+          startPoint: coords,
+          text,
+          color: currentColor,
+          size: brushSize,
+          fontSize: brushSize * 4 // Scale font size based on brush size
+        };
+        onAnnotation?.(annotationData);
+      }
+      setIsDrawing(false);
     }
   }, [isAdmin, currentTool, getCanvasCoordinates]);
 
@@ -214,6 +234,25 @@ export function AnnotationCanvas({
         drawCircle(ctx, startPoint, radius);
       }
       console.log('Agent: Created circle annotation');
+    } else if (currentTool === 'square' && startPoint) {
+      const width = Math.abs(coords.x - startPoint.x);
+      const height = Math.abs(coords.y - startPoint.y);
+      
+      annotationData = {
+        type: 'square',
+        startPoint,
+        width,
+        height,
+        color: currentColor,
+        size: brushSize
+      };
+      
+      // Draw square on canvas
+      const ctx = canvasRef.current?.getContext('2d');
+      if (ctx) {
+        drawSquare(ctx, startPoint, width, height);
+      }
+      console.log('Agent: Created square annotation');
     } else {
       console.log('Agent: No annotation created - invalid tool or missing startPoint');
       return;
@@ -229,6 +268,7 @@ export function AnnotationCanvas({
     ctx.strokeStyle = currentColor;
     ctx.lineWidth = brushSize;
     ctx.lineCap = 'round';
+    ctx.fillStyle = currentColor;
 
     // Draw line
     ctx.beginPath();
@@ -236,21 +276,23 @@ export function AnnotationCanvas({
     ctx.lineTo(end.x, end.y);
     ctx.stroke();
 
-    // Draw arrowhead
+    // Draw pointed arrowhead (filled triangle)
     const angle = Math.atan2(end.y - start.y, end.x - start.x);
-    const arrowLength = 15;
+    const arrowLength = brushSize * 5; // Scale with brush size
+    const arrowWidth = brushSize * 2.5;
     
     ctx.beginPath();
     ctx.moveTo(end.x, end.y);
     ctx.lineTo(
-      end.x - arrowLength * Math.cos(angle - Math.PI / 6),
-      end.y - arrowLength * Math.sin(angle - Math.PI / 6)
+      end.x - arrowLength * Math.cos(angle - Math.PI / 8),
+      end.y - arrowLength * Math.sin(angle - Math.PI / 8)
     );
-    ctx.moveTo(end.x, end.y);
     ctx.lineTo(
-      end.x - arrowLength * Math.cos(angle + Math.PI / 6),
-      end.y - arrowLength * Math.sin(angle + Math.PI / 6)
+      end.x - arrowLength * Math.cos(angle + Math.PI / 8),
+      end.y - arrowLength * Math.sin(angle + Math.PI / 8)
     );
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
   };
 
@@ -260,6 +302,30 @@ export function AnnotationCanvas({
     ctx.beginPath();
     ctx.arc(center.x, center.y, radius, 0, 2 * Math.PI);
     ctx.stroke();
+  };
+
+  const drawSquare = (ctx: CanvasRenderingContext2D, start: { x: number; y: number }, width: number, height: number) => {
+    ctx.strokeStyle = currentColor;
+    ctx.lineWidth = brushSize;
+    ctx.beginPath();
+    // Draw square from top-left corner
+    const x = Math.min(start.x, start.x + width);
+    const y = Math.min(start.y, start.y + height);
+    ctx.rect(x, y, Math.abs(width), Math.abs(height));
+    ctx.stroke();
+  };
+
+  const drawText = (ctx: CanvasRenderingContext2D, point: { x: number; y: number }, text: string, fontSize: number = 16) => {
+    ctx.fillStyle = currentColor;
+    ctx.font = `bold ${fontSize}px Arial`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    
+    // Add text background for better readability
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3;
+    ctx.strokeText(text, point.x, point.y);
+    ctx.fillText(text, point.x, point.y);
   };
 
   const clearCanvas = useCallback(() => {
@@ -304,6 +370,18 @@ export function AnnotationCanvas({
       case 'circle':
         if (data.center && data.radius) {
           drawCircle(ctx, data.center, data.radius);
+        }
+        break;
+      
+      case 'square':
+        if (data.startPoint && data.width && data.height) {
+          drawSquare(ctx, data.startPoint, data.width, data.height);
+        }
+        break;
+      
+      case 'text':
+        if (data.startPoint && data.text) {
+          drawText(ctx, data.startPoint, data.text, data.fontSize);
         }
         break;
       
@@ -399,38 +477,60 @@ export function AnnotationCanvas({
         {/* Drawing Tools */}
         <div>
           <p className="text-sm font-medium text-gray-700 mb-2">Drawing Tools</p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Button
               variant={currentTool === 'pen' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setCurrentTool('pen')}
               className="flex items-center justify-center"
+              title="Pen"
             >
-              <i className="fas fa-pen text-sm" />
+              ✏️
             </Button>
             <Button
               variant={currentTool === 'highlighter' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setCurrentTool('highlighter')}
               className="flex items-center justify-center"
+              title="Highlighter"
             >
-              <i className="fas fa-highlighter text-sm" />
+              🖍️
             </Button>
             <Button
               variant={currentTool === 'arrow' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setCurrentTool('arrow')}
               className="flex items-center justify-center"
+              title="Arrow"
             >
-              <i className="fas fa-arrow-right text-sm" />
+              ➡️
             </Button>
             <Button
               variant={currentTool === 'circle' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setCurrentTool('circle')}
               className="flex items-center justify-center"
+              title="Circle"
             >
-              <i className="fas fa-circle text-sm" />
+              ⭕
+            </Button>
+            <Button
+              variant={currentTool === 'square' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCurrentTool('square')}
+              className="flex items-center justify-center"
+              title="Square"
+            >
+              ⬜
+            </Button>
+            <Button
+              variant={currentTool === 'text' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCurrentTool('text')}
+              className="flex items-center justify-center"
+              title="Text"
+            >
+              📝
             </Button>
           </div>
         </div>
@@ -457,13 +557,13 @@ export function AnnotationCanvas({
         {/* Brush Size */}
         <div>
           <p className="text-sm font-medium text-gray-700 mb-2">
-            Brush Size: {brushSize}px
+            {currentTool === 'text' ? 'Font Size' : 'Brush Size'}: {currentTool === 'text' ? brushSize * 4 : brushSize}px
           </p>
           <Slider
             value={[brushSize]}
             onValueChange={(value) => setBrushSize(value[0])}
             min={1}
-            max={10}
+            max={currentTool === 'text' ? 8 : 10}
             step={1}
             className="w-full"
           />
