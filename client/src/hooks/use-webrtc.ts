@@ -49,21 +49,26 @@ export function useWebRTC(): UseWebRTCReturn {
 
     // Handle remote stream
     peerConnection.ontrack = (event) => {
-      console.log('Remote track received:', event);
+      console.log('🎥 Remote track received:', event);
+      console.log('Track kind:', event.track.kind);
+      console.log('Track readyState:', event.track.readyState);
+      console.log('Track enabled:', event.track.enabled);
       console.log('Event streams:', event.streams);
-      console.log('Event track:', event.track);
       
       if (event.streams && event.streams.length > 0) {
         const [stream] = event.streams;
-        console.log('Setting remote stream from event.streams:', stream);
-        console.log('Stream tracks:', stream.getTracks());
+        console.log('📺 Setting remote stream from event.streams:', stream);
+        console.log('Stream ID:', stream.id);
+        console.log('Stream active:', stream.active);
+        console.log('Stream tracks:', stream.getTracks().map(t => ({ kind: t.kind, enabled: t.enabled, readyState: t.readyState })));
         setRemoteStream(stream);
       } else {
         // Create a new stream from the track if no streams are provided
-        console.log('Creating new stream from track');
+        console.log('📺 Creating new stream from track');
         const stream = new MediaStream([event.track]);
-        console.log('Created stream:', stream);
-        console.log('Stream tracks:', stream.getTracks());
+        console.log('Created stream ID:', stream.id);
+        console.log('Created stream active:', stream.active);
+        console.log('Created stream tracks:', stream.getTracks().map(t => ({ kind: t.kind, enabled: t.enabled, readyState: t.readyState })));
         setRemoteStream(stream);
       }
     };
