@@ -415,17 +415,22 @@ export default function AdminPortal() {
               <CardContent className="p-4">
                 {remoteStream ? (
                   <div className="relative bg-black rounded-lg overflow-hidden">
-                    {/* Fixed Aspect Ratio Video Container - Matches user's camera aspect ratio */}
-                    <div className="relative w-full bg-black rounded-lg overflow-hidden" style={{ aspectRatio: '16/9' }}>
+                    {/* Dynamic Video Container - Adapts to actual stream dimensions */}
+                    <div className="relative w-full bg-black rounded-lg overflow-hidden">
                       <video 
                         ref={(video) => {
                           if (video && remoteStream && video.srcObject !== remoteStream) {
                             console.log('🎥 Agent: Setting remote stream:', remoteStream);
                             video.srcObject = remoteStream;
                             
-                            // Prevent flickering by ensuring stable video element
+                            // Dynamically adjust container aspect ratio to match video stream
                             video.addEventListener('loadedmetadata', () => {
-                              console.log('🎥 Agent: Video loaded, dimensions:', video.videoWidth, 'x', video.videoHeight);
+                              const aspectRatio = video.videoWidth / video.videoHeight;
+                              const container = video.parentElement;
+                              if (container) {
+                                container.style.aspectRatio = aspectRatio.toString();
+                                console.log('🎥 Agent: Set container aspect ratio to', aspectRatio, 'for dimensions', video.videoWidth, 'x', video.videoHeight);
+                              }
                             }, { once: true });
                           }
                         }}
@@ -434,7 +439,7 @@ export default function AdminPortal() {
                         muted
                         className="w-full h-full bg-black"
                         style={{
-                          objectFit: 'cover', // Fill container to eliminate black bars and match annotation coordinates
+                          objectFit: 'contain', // Show full stream without cropping
                           objectPosition: 'center'
                         }}
                       />
