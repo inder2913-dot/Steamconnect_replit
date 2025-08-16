@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -13,6 +13,7 @@ import UserOnlyPortal from "@/pages/user-only";
 import NotFound from "@/pages/not-found";
 
 function App() {
+  const [location] = useLocation();
   const [currentView, setCurrentView] = useState<'admin' | 'user'>('user');
   const [cameraTestOpen, setCameraTestOpen] = useState(false);
   const [cameraTestResult, setCameraTestResult] = useState<string>('');
@@ -76,7 +77,8 @@ Stream details:
       <TooltipProvider>
         <Toaster />
         
-        {/* Navigation Header */}
+        {/* Navigation Header - Hidden on /user route for clean experience */}
+        {location !== '/user' && (
         <header className="bg-white shadow-sm border-b border-gray-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
@@ -195,6 +197,7 @@ Stream details:
             </div>
           </div>
         </header>
+        )}
 
         {/* Main Content */}
         <main>

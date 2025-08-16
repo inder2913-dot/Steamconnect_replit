@@ -49,7 +49,7 @@ export default function UserOnlyPortal() {
     socket.on('offer', async (data) => {
       console.log('Received offer:', data);
       try {
-        const answer = await createAnswer(data.offer);
+        const answer = await createAnswer();
         socket.emit('answer', {
           sessionId: currentSession?.pin,
           answer
@@ -171,7 +171,7 @@ export default function UserOnlyPortal() {
     <div className="min-h-screen bg-gray-50">
       {/* Standard Interface - Only for non-active sessions */}
       {screenState !== 'active-session' && (
-        <div className="max-w-md mx-auto pt-16 px-6">
+        <div className="max-w-md mx-auto pt-8 px-6">
           <div className="text-center mb-8">
             <div className="w-16 h-16 bg-gradient-to-br from-primary to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <i className="fas fa-eye text-white text-2xl"></i>
