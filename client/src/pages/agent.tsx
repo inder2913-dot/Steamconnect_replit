@@ -174,17 +174,31 @@ export default function AdminPortal() {
       }, 100);
     }
 
-    // Listen for fullscreen changes (like Escape key)
+    // Listen for fullscreen changes (like Escape key) with all browser prefixes
     const handleFullscreenChange = () => {
-      if (!document.fullscreenElement && isFullscreen) {
+      const isInFullscreen = !!(
+        document.fullscreenElement ||
+        (document as any).webkitFullscreenElement ||
+        (document as any).mozFullScreenElement ||
+        (document as any).msFullscreenElement
+      );
+      
+      if (!isInFullscreen && isFullscreen) {
         setIsFullscreen(false);
       }
     };
 
+    // Add event listeners for all browser prefixes
     document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    document.addEventListener('mozfullscreenchange', handleFullscreenChange);
+    document.addEventListener('MSFullscreenChange', handleFullscreenChange);
 
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('mozfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('MSFullscreenChange', handleFullscreenChange);
     };
   }, [isFullscreen, remoteStream]);
 
@@ -449,25 +463,43 @@ export default function AdminPortal() {
                         size="sm"
                         onClick={async () => {
                           if (!isFullscreen) {
-                            // Enter fullscreen
-                            const container = document.querySelector('.video-fullscreen-container') as HTMLElement;
-                            if (container && container.requestFullscreen) {
+                            // Enter fullscreen on the main container
+                            const videoContainer = document.querySelector('.video-fullscreen-container') as HTMLElement;
+                            if (videoContainer) {
                               try {
-                                await container.requestFullscreen();
+                                // Try different fullscreen methods for better browser support
+                                if (videoContainer.requestFullscreen) {
+                                  await videoContainer.requestFullscreen();
+                                } else if ((videoContainer as any).webkitRequestFullscreen) {
+                                  await (videoContainer as any).webkitRequestFullscreen();
+                                } else if ((videoContainer as any).mozRequestFullScreen) {
+                                  await (videoContainer as any).mozRequestFullScreen();
+                                } else if ((videoContainer as any).msRequestFullscreen) {
+                                  await (videoContainer as any).msRequestFullscreen();
+                                }
                                 setIsFullscreen(true);
                               } catch (error) {
                                 console.error('Fullscreen failed:', error);
-                                // Fallback to our custom fullscreen
+                                // Fallback to CSS fullscreen
                                 setIsFullscreen(true);
                               }
                             } else {
-                              // Fallback for browsers without requestFullscreen
                               setIsFullscreen(true);
                             }
                           } else {
                             // Exit fullscreen
-                            if (document.fullscreenElement) {
-                              await document.exitFullscreen();
+                            try {
+                              if (document.exitFullscreen) {
+                                await document.exitFullscreen();
+                              } else if ((document as any).webkitExitFullscreen) {
+                                await (document as any).webkitExitFullscreen();
+                              } else if ((document as any).mozCancelFullScreen) {
+                                await (document as any).mozCancelFullScreen();
+                              } else if ((document as any).msExitFullscreen) {
+                                await (document as any).msExitFullscreen();
+                              }
+                            } catch (error) {
+                              console.error('Exit fullscreen failed:', error);
                             }
                             setIsFullscreen(false);
                           }
