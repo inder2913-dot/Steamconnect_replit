@@ -173,6 +173,19 @@ export default function AdminPortal() {
         (video as any).updateDimensions();
       }, 100);
     }
+
+    // Listen for fullscreen changes (like Escape key)
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement && isFullscreen) {
+        setIsFullscreen(false);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
   }, [isFullscreen, remoteStream]);
 
   const handleGeneratePin = () => {
@@ -427,14 +440,38 @@ export default function AdminPortal() {
               </CardHeader>
               <CardContent className={isFullscreen ? "p-0" : "p-2"}>
                 {remoteStream ? (
-                  <div className={`flex justify-center ${isFullscreen ? 'fixed inset-0 z-50 bg-black' : ''}`}>
+                  <div className={`flex justify-center items-center ${isFullscreen ? 'fixed inset-0 z-50 bg-black video-fullscreen-container' : ''}`}>
                     {/* Large Video Container - Covers most of viewport */}
-                    <div className="relative rounded-lg overflow-hidden">
+                    <div className={`relative overflow-hidden ${isFullscreen ? '' : 'rounded-lg'}`}>
                       {/* Fullscreen Toggle Button */}
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setIsFullscreen(!isFullscreen)}
+                        onClick={async () => {
+                          if (!isFullscreen) {
+                            // Enter fullscreen
+                            const container = document.querySelector('.video-fullscreen-container') as HTMLElement;
+                            if (container && container.requestFullscreen) {
+                              try {
+                                await container.requestFullscreen();
+                                setIsFullscreen(true);
+                              } catch (error) {
+                                console.error('Fullscreen failed:', error);
+                                // Fallback to our custom fullscreen
+                                setIsFullscreen(true);
+                              }
+                            } else {
+                              // Fallback for browsers without requestFullscreen
+                              setIsFullscreen(true);
+                            }
+                          } else {
+                            // Exit fullscreen
+                            if (document.fullscreenElement) {
+                              await document.exitFullscreen();
+                            }
+                            setIsFullscreen(false);
+                          }
+                        }}
                         className="absolute top-2 right-2 z-30 bg-black/50 hover:bg-black/70 text-white border-white/20"
                         data-testid="button-fullscreen-toggle"
                       >
@@ -459,8 +496,8 @@ export default function AdminPortal() {
                                   maxHeight = window.innerHeight;
                                   calculatedWidth = maxHeight * aspectRatio;
                                 } else {
-                                  // Large view: Use 80% of viewport height
-                                  maxHeight = Math.min(window.innerHeight * 0.8, 600);
+                                  // Large view: Use 90% of viewport height
+                                  maxHeight = Math.min(window.innerHeight * 0.9, 800);
                                   calculatedWidth = maxHeight * aspectRatio;
                                 }
                                 
