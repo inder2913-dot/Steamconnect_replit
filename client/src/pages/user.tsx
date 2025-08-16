@@ -495,17 +495,57 @@ export default function UserPortal() {
                             ctx.lineCap = 'round';
                             ctx.lineJoin = 'round';
                             
-                            if (data.type === 'pen' && data.points) {
+                            // Handle different annotation types
+                            if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
                               ctx.beginPath();
                               data.points.forEach((point: any, i: number) => {
-                                // Direct coordinate mapping since both sides use same canvas dimensions
                                 const x = (point.x / 1920) * canvas.width;
                                 const y = (point.y / 1080) * canvas.height;
                                 if (i === 0) ctx.moveTo(x, y);
                                 else ctx.lineTo(x, y);
                               });
                               ctx.stroke();
-                              console.log('User: Drew annotation with', data.points.length, 'points');
+                              console.log('User: Drew pen/highlighter with', data.points.length, 'points');
+                            } else if (data.type === 'circle' && data.center && data.radius) {
+                              const centerX = (data.center.x / 1920) * canvas.width;
+                              const centerY = (data.center.y / 1080) * canvas.height;
+                              const radius = (data.radius / 1920) * canvas.width; // Scale radius proportionally
+                              ctx.beginPath();
+                              ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                              ctx.stroke();
+                              console.log('User: Drew circle at', centerX, centerY, 'with radius', radius);
+                            } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
+                              const startX = (data.startPoint.x / 1920) * canvas.width;
+                              const startY = (data.startPoint.y / 1080) * canvas.height;
+                              const width = (data.width / 1920) * canvas.width;
+                              const height = (data.height / 1080) * canvas.height;
+                              ctx.beginPath();
+                              ctx.rect(startX, startY, width, height);
+                              ctx.stroke();
+                              console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
+                            } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
+                              const startX = (data.startPoint.x / 1920) * canvas.width;
+                              const startY = (data.startPoint.y / 1080) * canvas.height;
+                              const endX = (data.endPoint.x / 1920) * canvas.width;
+                              const endY = (data.endPoint.y / 1080) * canvas.height;
+                              
+                              // Draw arrow line
+                              ctx.beginPath();
+                              ctx.moveTo(startX, startY);
+                              ctx.lineTo(endX, endY);
+                              ctx.stroke();
+                              
+                              // Draw arrowhead
+                              const angle = Math.atan2(endY - startY, endX - startX);
+                              const headLength = 20;
+                              
+                              ctx.beginPath();
+                              ctx.moveTo(endX, endY);
+                              ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
+                              ctx.moveTo(endX, endY);
+                              ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
+                              ctx.stroke();
+                              console.log('User: Drew arrow from', startX, startY, 'to', endX, endY);
                             }
                           };
                         }
