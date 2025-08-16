@@ -414,37 +414,38 @@ export default function AdminPortal() {
               </CardHeader>
               <CardContent className="p-4">
                 {remoteStream ? (
-                  <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
-                    <video 
-                      ref={(video) => {
-                        if (video && remoteStream) {
-                          console.log('🎥 Agent: Setting remote stream:', remoteStream);
-                          console.log('🎥 Agent: Stream tracks:', remoteStream.getTracks().map(t => ({
-                            kind: t.kind,
-                            enabled: t.enabled,
-                            readyState: t.readyState
-                          })));
-                          video.srcObject = remoteStream;
-                        }
-                      }}
-                      autoPlay
-                      playsInline
-                      className="w-full h-full bg-black"
-                      style={{
-                        objectFit: 'contain', // Auto-fit entire video stream without cropping
-                        objectPosition: 'center',
-                        width: '100%',
-                        height: '100%'
-                      }}
-                    />
-                    {/* Annotation Canvas Overlay - positioned exactly like reference */}
-                    <AnnotationCanvas
-                      width={1920}
-                      height={1080}
-                      isAdmin={true}
-                      onAnnotation={handleAnnotation}
-                      className="absolute top-0 left-0 w-full h-full"
-                    />
+                  <div className="relative bg-black rounded-lg overflow-hidden">
+                    {/* Responsive Video Container - Auto-adjusts based on viewport orientation */}
+                    <div className="video-container relative w-full aspect-video lg:aspect-video portrait:aspect-[9/16]">
+                      <video 
+                        ref={(video) => {
+                          if (video && remoteStream) {
+                            console.log('🎥 Agent: Setting remote stream:', remoteStream);
+                            console.log('🎥 Agent: Stream tracks:', remoteStream.getTracks().map(t => ({
+                              kind: t.kind,
+                              enabled: t.enabled,
+                              readyState: t.readyState
+                            })));
+                            video.srcObject = remoteStream;
+                          }
+                        }}
+                        autoPlay
+                        playsInline
+                        className="w-full h-full bg-black"
+                        style={{
+                          objectFit: 'contain', // Auto-fit entire video stream without cropping
+                          objectPosition: 'center'
+                        }}
+                      />
+                      {/* Annotation Canvas Overlay - positioned exactly like reference */}
+                      <AnnotationCanvas
+                        width={1920}
+                        height={1080}
+                        isAdmin={true}
+                        onAnnotation={handleAnnotation}
+                        className="absolute top-0 left-0 w-full h-full"
+                      />
+                    </div>
                   </div>
                 ) : (
                   <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
