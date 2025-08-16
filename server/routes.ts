@@ -52,15 +52,20 @@ export function registerRoutes(app: Express): Server {
 
   // API endpoint to join session with PIN (for users)
   app.post('/api/join-session', (req, res) => {
-    const { pin, role } = req.body;
+    const { pin } = req.body;
     
-    if (!pin || role !== 'guest') {
-      return res.status(400).json({ error: 'Invalid PIN or role' });
+    if (!pin) {
+      return res.status(400).json({ error: 'PIN is required' });
     }
 
-    // Accept any 6-digit PIN (validate it's numeric)
+    // Validate PIN format (6-digit numeric)
     if (pin.length !== 6 || !/^\d{6}$/.test(pin)) {
       return res.status(400).json({ error: 'Invalid PIN format. PIN must be 6 digits.' });
+    }
+
+    // Check if session exists in active sessions
+    if (!activeSessions.has(pin)) {
+      return res.status(400).json({ error: 'Session not found or inactive. Please check your PIN.' });
     }
 
     const session = {
@@ -87,6 +92,16 @@ export function registerRoutes(app: Express): Server {
       createdAt: new Date().toISOString(),
       connectedAt: null
     };
+
+    // Store the session in activeSessions so users can join
+    const now = new Date();
+    activeSessions.set(pin, { 
+      hostSocketId: null, // Will be set when host joins
+      annotations: [],
+      createdAt: now,
+      lastActivity: now,
+      sessionData: session
+    });
 
     res.json(session);
   });
