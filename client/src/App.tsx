@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -12,6 +12,7 @@ import UserPortal from "@/pages/user";
 import NotFound from "@/pages/not-found";
 
 function App() {
+  const [location] = useLocation();
   const [currentView, setCurrentView] = useState<'admin' | 'user'>('user');
   const [cameraTestOpen, setCameraTestOpen] = useState(false);
   const [cameraTestResult, setCameraTestResult] = useState<string>('');
@@ -75,34 +76,35 @@ Stream details:
       <TooltipProvider>
         <Toaster />
         
-        {/* Navigation Header */}
-        <header className="bg-white shadow-sm border-b border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex justify-between items-center h-16">
-              <div className="flex items-center space-x-4">
-                <div className="flex items-center space-x-2">
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary to-blue-600 rounded-lg flex items-center justify-center">
-                    <i className="fas fa-eye text-white text-sm"></i>
+        {/* Navigation Header - Only show on Agent Portal */}
+        {location === '/agent' && (
+          <header className="bg-white shadow-sm border-b border-gray-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex justify-between items-center h-16">
+                <div className="flex items-center space-x-4">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-8 h-8 bg-gradient-to-br from-primary to-blue-600 rounded-lg flex items-center justify-center">
+                      <i className="fas fa-eye text-white text-sm"></i>
+                    </div>
+                    <h1 className="text-xl font-bold text-gray-900">AugVue</h1>
                   </div>
-                  <h1 className="text-xl font-bold text-gray-900">AugVue</h1>
-                </div>
-                <span className="text-sm text-gray-500">Remote Visual Assistance</span>
-              </div>
-              
-              <div className="flex items-center space-x-4">
-                <div className="hidden md:flex items-center space-x-2">
-                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                  <span className="text-sm text-gray-600">System Online</span>
+                  <span className="text-sm text-gray-500">Remote Visual Assistance</span>
                 </div>
                 
-                {/* Camera Test Button */}
-                <Dialog open={cameraTestOpen} onOpenChange={setCameraTestOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="flex items-center gap-2">
-                      <Camera className="w-4 h-4" />
-                      Test Camera
-                    </Button>
-                  </DialogTrigger>
+                <div className="flex items-center space-x-4">
+                  <div className="hidden md:flex items-center space-x-2">
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span className="text-sm text-gray-600">System Online</span>
+                  </div>
+                  
+                  {/* Camera Test Button */}
+                  <Dialog open={cameraTestOpen} onOpenChange={setCameraTestOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="flex items-center gap-2">
+                        <Camera className="w-4 h-4" />
+                        Test Camera
+                      </Button>
+                    </DialogTrigger>
                   <DialogContent className="sm:max-w-[600px]">
                     <DialogHeader>
                       <DialogTitle>Camera Access Test</DialogTitle>
@@ -171,29 +173,30 @@ Stream details:
                   </DialogContent>
                 </Dialog>
                 
-                {/* Role Toggle Buttons */}
-                <div className="flex bg-gray-100 p-1 rounded-lg">
-                  <Button
-                    variant={currentView === 'admin' ? 'default' : 'ghost'}
-                    size="sm"
-                    onClick={() => setCurrentView('admin')}
-                    className="px-4 py-2 text-sm font-medium"
-                  >
-                    Admin Portal
-                  </Button>
-                  <Button
-                    variant={currentView === 'user' ? 'default' : 'ghost'}
-                    size="sm"
-                    onClick={() => setCurrentView('user')}
-                    className="px-4 py-2 text-sm font-medium"
-                  >
-                    User Portal
-                  </Button>
+                  {/* Role Toggle Buttons */}
+                  <div className="flex bg-gray-100 p-1 rounded-lg">
+                    <Button
+                      variant={currentView === 'admin' ? 'default' : 'ghost'}
+                      size="sm"
+                      onClick={() => setCurrentView('admin')}
+                      className="px-4 py-2 text-sm font-medium"
+                    >
+                      Admin Portal
+                    </Button>
+                    <Button
+                      variant={currentView === 'user' ? 'default' : 'ghost'}
+                      size="sm"
+                      onClick={() => setCurrentView('user')}
+                      className="px-4 py-2 text-sm font-medium"
+                    >
+                      User Portal
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </header>
+          </header>
+        )}
 
         {/* Main Content */}
         <main>
