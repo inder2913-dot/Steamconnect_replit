@@ -114,18 +114,12 @@ export default function AdminPortal() {
     },
     onSuccess: (session: any) => {
       console.log('Agent: Session created:', session.pin);
-      setCurrentSession(session);
-      setSessionState('waiting');
+      // Don't auto-set session or change state - keep admin in dashboard
       queryClient.invalidateQueries({ queryKey: ['/api/sessions'] });
       toast({
         title: 'Session Created',
         description: `Session PIN: ${session.pin}. Share this with the user.`
       });
-      
-      // Join session via Socket
-      if (socket) {
-        socket.emit('host-session', session.pin);
-      }
     },
     onError: (error: any) => {
       toast({
@@ -178,12 +172,18 @@ export default function AdminPortal() {
 
   const handleJoinSession = (session: any) => {
     setCurrentSession(session);
-    setSessionState('waiting');
+    setSessionState('active');
+    setIsVideoSessionActive(true);
     
-    // Join as host in socket room
+    // Join as host in socket room and start video immediately
     if (socket) {
       socket.emit('join-as-host', session.pin);
     }
+    
+    toast({
+      title: 'Joined Session',
+      description: `Now hosting session ${session.pin}. Waiting for user video feed.`
+    });
   };
 
   // This is handled by our WebRTC hook automatically
@@ -354,22 +354,54 @@ export default function AdminPortal() {
                   <div className="space-y-3">
                     {activeSessions.map((session: any) => (
                       <div key={session.pin} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border">
-                        <div>
-                          <span className="font-mono font-semibold text-lg">{session.pin}</span>
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-3">
+                            <span className="font-mono font-semibold text-lg">{session.pin}</span>
+                            {currentSession?.pin === session.pin && (
+                              <Badge variant="default" className="bg-green-500">
+                                <i className="fas fa-video mr-1"></i>
+                                Hosting
+                              </Badge>
+                            )}
+                          </div>
                           <p className="text-sm text-gray-500">
                             Created: {new Date(session.createdAt).toLocaleTimeString()}
                           </p>
+                          {currentSession?.pin === session.pin && userCounts.guests > 0 && (
+                            <p className="text-sm text-green-600 mt-1">
+                              <i className="fas fa-user mr-1"></i>
+                              {userCounts.guests} user{userCounts.guests !== 1 ? 's' : ''} connected
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center space-x-3">
                           <Badge variant="outline">{session.status}</Badge>
-                          <Button
-                            onClick={() => handleJoinSession(session)}
-                            size="sm"
-                            variant="default"
-                          >
-                            <i className="fas fa-sign-in-alt mr-2"></i>
-                            Join Session
-                          </Button>
+                          {currentSession?.pin === session.pin ? (
+                            <Button
+                              onClick={() => {
+                                setCurrentSession(null);
+                                setSessionState('lobby');
+                                setIsVideoSessionActive(false);
+                                if (socket) {
+                                  socket.emit('end-session', { sessionId: session.pin });
+                                }
+                              }}
+                              size="sm"
+                              variant="destructive"
+                            >
+                              <i className="fas fa-sign-out-alt mr-2"></i>
+                              End Session
+                            </Button>
+                          ) : (
+                            <Button
+                              onClick={() => handleJoinSession(session)}
+                              size="sm"
+                              variant="default"
+                            >
+                              <i className="fas fa-sign-in-alt mr-2"></i>
+                              Join Session
+                            </Button>
+                          )}
                         </div>
                       </div>
                     ))}
