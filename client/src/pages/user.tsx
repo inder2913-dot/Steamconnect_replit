@@ -65,22 +65,12 @@ export default function UserPortal() {
       } else if (data.type === 'unfreeze') {
         console.log('User: Screen unfrozen by agent');
         setIsFrozen(false);
-        // Resume the video
+        // Resume the video immediately
         const video = (window as any).userVideoElement;
-        if (video) {
-          console.log('User: Attempting to resume video, current paused state:', video.paused);
-          video.play().then(() => {
-            console.log('User: Video successfully resumed from freeze');
-          }).catch((e: any) => {
+        if (video && video.paused) {
+          console.log('User: Resuming paused video');
+          video.play().catch((e: any) => {
             console.error('User: Video play failed:', e);
-            // Try to restart the stream if play fails
-            if (localStream) {
-              video.srcObject = null;
-              setTimeout(() => {
-                video.srcObject = localStream;
-                video.play().catch((err: any) => console.error('Restart failed:', err));
-              }, 100);
-            }
           });
         }
         return;

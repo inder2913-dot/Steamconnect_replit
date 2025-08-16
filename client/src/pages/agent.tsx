@@ -258,22 +258,12 @@ export default function AdminPortal() {
         }
       } else if (data.type === 'unfreeze') {
         setIsFrozen(false);
-        // Resume the video on agent side
+        // Resume the video on agent side immediately
         const video = (window as any).agentVideoElement;
-        if (video) {
-          console.log('Agent: Attempting to resume video, current paused state:', video.paused);
-          video.play().then(() => {
-            console.log('Agent: Video successfully resumed from freeze');
-          }).catch((e: any) => {
+        if (video && video.paused) {
+          console.log('Agent: Resuming paused video');
+          video.play().catch((e: any) => {
             console.error('Agent: Video play failed:', e);
-            // Try to restart the stream if play fails
-            if (remoteStream) {
-              video.srcObject = null;
-              setTimeout(() => {
-                video.srcObject = remoteStream;
-                video.play().catch((err: any) => console.error('Agent restart failed:', err));
-              }, 100);
-            }
           });
         }
       }
