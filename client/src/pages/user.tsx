@@ -222,12 +222,12 @@ export default function UserPortal() {
 
       {/* Content Container - Hidden during active session */}
       {screenState !== 'active-session' && (
-        <div className="flex-1 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm">
+        <div className="flex-1 flex items-center justify-center min-h-0 px-4 py-8">
+          <div className="w-full max-w-sm mx-auto">
           {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
-            <div className="text-center mb-6">
+            <div className="text-center mb-4">
               <div className="w-16 h-16 bg-gradient-to-br from-primary to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                 <i className="fas fa-mobile-alt text-white text-2xl"></i>
               </div>
@@ -236,7 +236,7 @@ export default function UserPortal() {
             </div>
 
             {/* PIN Entry Interface */}
-            <div className="space-y-6">
+            <div className="space-y-4">
               <Card>
                 <CardContent className="p-6">
                   <div className="mb-6">
@@ -344,8 +344,8 @@ export default function UserPortal() {
                     playsInline
                     className="w-full h-full bg-black"
                     style={{
-                      transform: 'scaleX(-1) scale(0.8)', // Mirror and slightly zoom out
-                      objectFit: 'contain', // Show full video without cropping
+                      transform: 'scaleX(-1)', // Mirror like front camera
+                      objectFit: 'cover', // Fill entire screen like native camera apps
                       objectPosition: 'center',
                       width: '100%',
                       height: '100%'
