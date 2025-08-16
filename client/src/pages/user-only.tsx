@@ -106,7 +106,7 @@ export default function UserOnlyPortal() {
       const response = await fetch('/api/join-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin })
+        body: JSON.stringify({ pin, role: 'guest' })
       });
       
       if (!response.ok) {
