@@ -198,13 +198,13 @@ export default function UserPortal() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
 
       {/* Original header - for non-active sessions */}
       {screenState !== 'active-session' && (
         <div className="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
           <div className="w-full max-w-md mx-auto px-4">
-            <div className="flex justify-between items-center h-16">
+            <div className="flex justify-between items-center h-14">
               <div className="flex items-center space-x-2">
                 <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
                   <i className="fas fa-mobile-alt text-white text-sm"></i>
@@ -222,25 +222,25 @@ export default function UserPortal() {
 
       {/* Content Container - Hidden during active session */}
       {screenState !== 'active-session' && (
-        <div className="flex-1 flex items-center justify-center min-h-0 px-4 py-8">
+        <div className="flex-1 flex items-center justify-center p-4">
           <div className="w-full max-w-sm mx-auto">
           {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
-            <div className="text-center mb-4">
-              <div className="w-16 h-16 bg-gradient-to-br from-primary to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <i className="fas fa-mobile-alt text-white text-2xl"></i>
+            <div className="text-center mb-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-primary to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <i className="fas fa-mobile-alt text-white text-lg"></i>
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Connect to Support</h2>
-              <p className="text-gray-600">Enter the PIN provided by your support technician to start your session</p>
+              <h2 className="text-xl font-bold text-gray-900 mb-1">Connect to Support</h2>
+              <p className="text-gray-600 text-sm">Enter the PIN provided by your support technician</p>
             </div>
 
             {/* PIN Entry Interface */}
-            <div className="space-y-4">
+            <div className="space-y-3">
               <Card>
-                <CardContent className="p-6">
-                  <div className="mb-6">
-                    <label className="block text-sm font-medium text-gray-700 mb-3">Session PIN</label>
+                <CardContent className="p-4">
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Session PIN</label>
                     <PinInput
                       onComplete={handlePinComplete}
                       disabled={validatePinMutation.isPending}
@@ -259,9 +259,9 @@ export default function UserPortal() {
               </Card>
               
               {/* Help Section */}
-              <div className="bg-gray-50 rounded-xl p-4">
-                <h3 className="font-medium text-gray-900 mb-2">Need Help?</h3>
-                <div className="space-y-2 text-sm text-gray-600">
+              <div className="bg-gray-50 rounded-lg p-3">
+                <h3 className="font-medium text-gray-900 mb-1 text-sm">Need Help?</h3>
+                <div className="space-y-1 text-xs text-gray-600">
                   <div className="flex items-start space-x-2">
                     <i className="fas fa-info-circle text-primary mt-0.5"></i>
                     <p>Ask your support technician for a 6-digit PIN</p>
