@@ -431,7 +431,7 @@ export default function AdminPortal() {
                       playsInline
                       className="w-full h-full bg-black"
                       style={{
-                        objectFit: 'cover', // Show full stream like user feed
+                        objectFit: 'contain', // Auto-fit entire video stream without cropping
                         objectPosition: 'center',
                         width: '100%',
                         height: '100%'
