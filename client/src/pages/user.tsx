@@ -222,7 +222,8 @@ export default function UserPortal() {
 
       {/* Content Container - Hidden during active session */}
       {screenState !== 'active-session' && (
-        <div className="flex-1 flex flex-col justify-center w-full max-w-sm mx-auto px-4">
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm">
           {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
@@ -323,7 +324,7 @@ export default function UserPortal() {
             </Card>
           </div>
         )}
-        
+          </div>
         </div>
       )}
 
@@ -436,26 +437,26 @@ export default function UserPortal() {
                       </p>
                     </div>
                   </div>
-                  
-
                 </div>
         </div>
       )}
 
       {/* Loading State for Active Session */}
       {screenState === 'active-session' && !localStream && (
-        <div className="space-y-6">
-          <Card>
-            <CardContent className="p-6 text-center">
-              <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <i className="fas fa-camera text-blue-500 text-2xl animate-pulse"></i>
-              </div>
-              <CardTitle className="mb-2">Starting Camera...</CardTitle>
-              <p className="text-gray-600">
-                Preparing your camera feed for the support session
-              </p>
-            </CardContent>
-          </Card>
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm">
+            <Card>
+              <CardContent className="p-6 text-center">
+                <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                  <i className="fas fa-camera text-blue-500 text-2xl animate-pulse"></i>
+                </div>
+                <CardTitle className="mb-2">Starting Camera...</CardTitle>
+                <p className="text-gray-600">
+                  Preparing your camera feed for the support session
+                </p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
     </div>
