@@ -215,21 +215,31 @@ export function AnnotationCanvas({
   useEffect(() => {
     const handleIncomingAnnotation = (data: any) => {
       if (data.type === 'clear') {
+        console.log('Agent annotation canvas: Handling clear command');
         const canvas = canvasRef.current;
         if (canvas) {
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            console.log('Agent annotation canvas: Canvas cleared');
           }
         }
         setStoredAnnotations([]);
+        console.log('Agent annotation canvas: Stored annotations cleared');
       }
     };
 
     // Store the handler globally so it can be called by the agent
     if (isAdmin) {
       (window as any).handleAgentAnnotation = handleIncomingAnnotation;
+      console.log('Agent annotation canvas: Clear handler registered for admin');
     }
+    
+    return () => {
+      if (isAdmin) {
+        (window as any).handleAgentAnnotation = undefined;
+      }
+    };
   }, [isAdmin]);
 
   // Handle clearing canvas when clear annotation is received

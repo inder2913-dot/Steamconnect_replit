@@ -276,8 +276,14 @@ export default function AdminPortal() {
       socket.emit('annotation-draw', annotationData);
       
       // If it's a clear command, also clear the agent's canvas
-      if (data.type === 'clear' && (window as any).handleAgentAnnotation) {
-        (window as any).handleAgentAnnotation(data);
+      if (data.type === 'clear') {
+        console.log('Agent: Processing clear command for local canvas');
+        if ((window as any).handleAgentAnnotation) {
+          console.log('Agent: Calling handleAgentAnnotation');
+          (window as any).handleAgentAnnotation(data);
+        } else {
+          console.log('Agent: handleAgentAnnotation not found');
+        }
       }
     }
   };
