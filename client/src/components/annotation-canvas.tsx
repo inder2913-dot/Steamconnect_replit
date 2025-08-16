@@ -348,26 +348,19 @@ export function AnnotationCanvas({
   }
 
   return (
-    <>
-      <canvas
-        ref={canvasRef}
-        width={width}
-        height={height}
-        className={cn('absolute top-0 left-0 cursor-crosshair', className)}
-        style={{ zIndex: 10 }}
-        onMouseDown={startDrawing}
-        onMouseMove={draw}
-        onMouseUp={stopDrawing}
-        onMouseLeave={stopDrawing}
-        onTouchStart={startDrawing}
-        onTouchMove={draw}
-        onTouchEnd={stopDrawing}
-      />
-      
-      {/* Annotation Tools Panel - positioned at bottom right */}
-      <div className="absolute bottom-4 right-4 w-72 bg-gray-50 rounded-lg p-4" style={{ zIndex: 1000 }}>
-        <ToolsPanel />
-      </div>
-    </>
+    <canvas
+      ref={canvasRef}
+      width={width}
+      height={height}
+      className={cn('absolute top-0 left-0 cursor-crosshair', className)}
+      style={{ zIndex: 10 }}
+      onMouseDown={startDrawing}
+      onMouseMove={draw}
+      onMouseUp={stopDrawing}
+      onMouseLeave={stopDrawing}
+      onTouchStart={startDrawing}
+      onTouchMove={draw}
+      onTouchEnd={stopDrawing}
+    />
   );
 }

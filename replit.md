@@ -12,6 +12,8 @@ This is a CareAR-like remote assistance application that enables real-time video
 - **UX FIX (Aug 16, 2025)**: Added proper agent session state management - agents are automatically returned to dashboard when users disconnect or leave sessions
 - **ANNOTATION FIX (Aug 16, 2025)**: Fixed annotation boundary detection - annotations now auto-complete when dragged outside video feed instead of breaking
 - **SESSION MANAGEMENT FIX (Aug 16, 2025)**: Added proper session cancellation - when agents end sessions, users are automatically returned to PIN entry page with notification
+- **ANNOTATION TOOLS ENHANCEMENT (Aug 16, 2025)**: Added comprehensive annotation toolkit with 6 professional tools (pen, highlighter, text, circles, squares, pointed arrows) and moved tools panel to right side of video feed for optimal agent workflow
+- **LAYOUT IMPROVEMENT (Aug 16, 2025)**: Implemented side-by-side layout with video feed taking 3/4 width and annotation tools panel in dedicated 1/4 width sidebar for professional remote assistance interface
 
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera
