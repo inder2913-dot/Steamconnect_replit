@@ -339,30 +339,23 @@ export default function UserPortal() {
                 <div className="relative w-full h-full">
                   <video 
                     ref={(video) => {
-                      if (video && localStream) {
-                        console.log('🎥 Setting video srcObject:', localStream);
-                        console.log('🎥 Stream active:', localStream.active);
-                        console.log('🎥 Video tracks:', localStream.getVideoTracks().map(t => ({
-                          enabled: t.enabled,
-                          muted: t.muted,
-                          readyState: t.readyState
-                        })));
-                        
+                      if (video && localStream && video.srcObject !== localStream) {
+                        console.log('🎥 User: Setting video srcObject:', localStream);
                         video.srcObject = localStream;
                         
                         // Add event listeners to debug video loading
                         video.onloadedmetadata = () => {
-                          console.log('🎥 Video metadata loaded');
-                          console.log('🎥 Video dimensions:', video.videoWidth, 'x', video.videoHeight);
+                          console.log('🎥 User: Video metadata loaded');
+                          console.log('🎥 User: Video dimensions:', video.videoWidth, 'x', video.videoHeight);
                         };
                         
                         video.oncanplay = () => {
-                          console.log('🎥 Video can play');
+                          console.log('🎥 User: Video can play');
                           video.play().catch(e => console.error('Video play failed:', e));
                         };
                         
                         video.onerror = (e) => {
-                          console.error('🎥 Video error:', e);
+                          console.error('🎥 User: Video error:', e);
                         };
                       }
                     }}
@@ -409,7 +402,7 @@ export default function UserPortal() {
                             if (data.type === 'pen' && data.points) {
                               ctx.beginPath();
                               data.points.forEach((point: any, i: number) => {
-                                // Scale points to canvas size (matching agent's 1920x1080)
+                                // Direct coordinate mapping since both sides use same canvas dimensions
                                 const x = (point.x / 1920) * canvas.width;
                                 const y = (point.y / 1080) * canvas.height;
                                 if (i === 0) ctx.moveTo(x, y);

@@ -121,25 +121,9 @@ html, body {
   }
 }
 
-/* Responsive Video Container - Auto-adjusts based on device orientation */
-@media (orientation: portrait) and (max-width: 1024px) {
-  .video-container {
-    aspect-ratio: 9/16 !important; /* Vertical box for iPad portrait */
-    max-width: 400px;
-    margin: 0 auto;
-  }
-}
-
-@media (orientation: landscape) {
-  .video-container {
-    aspect-ratio: 16/9 !important; /* Horizontal for laptops/desktops */
-  }
-}
-
-/* Tablet specific adjustments */
-@media (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) {
-  .video-container {
-    aspect-ratio: 9/16 !important; /* Box-like feed for iPad */
-    max-width: 500px;
-  }
+/* Prevent video flickering and ensure smooth rendering */
+video {
+  backface-visibility: hidden;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }

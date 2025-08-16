@@ -415,35 +415,36 @@ export default function AdminPortal() {
               <CardContent className="p-4">
                 {remoteStream ? (
                   <div className="relative bg-black rounded-lg overflow-hidden">
-                    {/* Responsive Video Container - Auto-adjusts based on viewport orientation */}
-                    <div className="video-container relative w-full aspect-video lg:aspect-video portrait:aspect-[9/16]">
+                    {/* Fixed Aspect Ratio Video Container - Matches user's camera aspect ratio */}
+                    <div className="relative w-full bg-black rounded-lg overflow-hidden" style={{ aspectRatio: '16/9' }}>
                       <video 
                         ref={(video) => {
-                          if (video && remoteStream) {
+                          if (video && remoteStream && video.srcObject !== remoteStream) {
                             console.log('🎥 Agent: Setting remote stream:', remoteStream);
-                            console.log('🎥 Agent: Stream tracks:', remoteStream.getTracks().map(t => ({
-                              kind: t.kind,
-                              enabled: t.enabled,
-                              readyState: t.readyState
-                            })));
                             video.srcObject = remoteStream;
+                            
+                            // Prevent flickering by ensuring stable video element
+                            video.addEventListener('loadedmetadata', () => {
+                              console.log('🎥 Agent: Video loaded, dimensions:', video.videoWidth, 'x', video.videoHeight);
+                            }, { once: true });
                           }
                         }}
                         autoPlay
                         playsInline
+                        muted
                         className="w-full h-full bg-black"
                         style={{
-                          objectFit: 'contain', // Auto-fit entire video stream without cropping
+                          objectFit: 'cover', // Fill container to eliminate black bars and match annotation coordinates
                           objectPosition: 'center'
                         }}
                       />
-                      {/* Annotation Canvas Overlay - positioned exactly like reference */}
+                      {/* Annotation Canvas Overlay - perfectly aligned with video content */}
                       <AnnotationCanvas
                         width={1920}
                         height={1080}
                         isAdmin={true}
                         onAnnotation={handleAnnotation}
-                        className="absolute top-0 left-0 w-full h-full"
+                        className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
                       />
                     </div>
                   </div>
