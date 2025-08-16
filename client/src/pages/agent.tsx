@@ -261,8 +261,20 @@ export default function AdminPortal() {
         // Resume the video on agent side
         const video = (window as any).agentVideoElement;
         if (video) {
-          video.play().catch(e => console.error('Video play failed:', e));
-          console.log('Agent: Video resumed from freeze');
+          console.log('Agent: Attempting to resume video, current paused state:', video.paused);
+          video.play().then(() => {
+            console.log('Agent: Video successfully resumed from freeze');
+          }).catch((e: any) => {
+            console.error('Agent: Video play failed:', e);
+            // Try to restart the stream if play fails
+            if (remoteStream) {
+              video.srcObject = null;
+              setTimeout(() => {
+                video.srcObject = remoteStream;
+                video.play().catch((err: any) => console.error('Agent restart failed:', err));
+              }, 100);
+            }
+          });
         }
       }
       
