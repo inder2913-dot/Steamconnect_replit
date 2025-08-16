@@ -49,26 +49,21 @@ export function useWebRTC(): UseWebRTCReturn {
 
     // Handle remote stream
     peerConnection.ontrack = (event) => {
-      console.log('🎥 Remote track received:', event);
-      console.log('Track kind:', event.track.kind);
-      console.log('Track readyState:', event.track.readyState);
-      console.log('Track enabled:', event.track.enabled);
+      console.log('Remote track received:', event);
       console.log('Event streams:', event.streams);
+      console.log('Event track:', event.track);
       
       if (event.streams && event.streams.length > 0) {
         const [stream] = event.streams;
-        console.log('📺 Setting remote stream from event.streams:', stream);
-        console.log('Stream ID:', stream.id);
-        console.log('Stream active:', stream.active);
-        console.log('Stream tracks:', stream.getTracks().map(t => ({ kind: t.kind, enabled: t.enabled, readyState: t.readyState })));
+        console.log('Setting remote stream from event.streams:', stream);
+        console.log('Stream tracks:', stream.getTracks());
         setRemoteStream(stream);
       } else {
         // Create a new stream from the track if no streams are provided
-        console.log('📺 Creating new stream from track');
+        console.log('Creating new stream from track');
         const stream = new MediaStream([event.track]);
-        console.log('Created stream ID:', stream.id);
-        console.log('Created stream active:', stream.active);
-        console.log('Created stream tracks:', stream.getTracks().map(t => ({ kind: t.kind, enabled: t.enabled, readyState: t.readyState })));
+        console.log('Created stream:', stream);
+        console.log('Stream tracks:', stream.getTracks());
         setRemoteStream(stream);
       }
     };
@@ -143,34 +138,22 @@ export function useWebRTC(): UseWebRTCReturn {
   const createAnswer = useCallback(async () => {
     console.log('🔧 Creating answer...');
     const peerConnection = createPeerConnection();
-    
-    // Add local stream tracks if available (for agent to send back video)
-    if (localStream) {
-      console.log('Adding local stream tracks to peer connection for answer');
-      localStream.getTracks().forEach((track) => {
-        peerConnection.addTrack(track, localStream);
-      });
-    }
-    
     console.log('Creating WebRTC answer...');
     const answer = await peerConnection.createAnswer();
     console.log('Setting local description for answer...');
     await peerConnection.setLocalDescription(answer);
     console.log('✅ Answer created successfully:', answer);
     return answer;
-  }, [createPeerConnection, localStream]);
+  }, [createPeerConnection]);
 
   const setRemoteDescription = useCallback(async (description: RTCSessionDescriptionInit) => {
-    console.log('Setting remote description:', description);
     const peerConnection = createPeerConnection();
     await peerConnection.setRemoteDescription(description);
-    console.log('Remote description set successfully');
 
     // Process queued ICE candidates
     while (iceCandidatesQueue.current.length > 0) {
       const candidate = iceCandidatesQueue.current.shift();
       if (candidate) {
-        console.log('Processing queued ICE candidate');
         await peerConnection.addIceCandidate(candidate);
       }
     }

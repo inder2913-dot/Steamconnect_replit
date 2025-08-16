@@ -45,17 +45,13 @@ export default function AdminPortal() {
       socketConnection.emit('join-as-receiver');
     });
 
-    socketConnection.on('offer', async (data) => {
-      console.log('Agent: Received WebRTC offer from user:', data);
+    socketConnection.on('offer', async (offer) => {
+      console.log('Agent: Received WebRTC offer from user');
       try {
-        await setRemoteDescription(data.offer);
+        await setRemoteDescription(offer);
         const answer = await createAnswer();
-        socketConnection.emit('answer', { sessionId: data.sessionId, answer });
+        socketConnection.emit('answer', answer);
         console.log('Agent: Sent WebRTC answer back to user');
-        
-        // Set session as active once WebRTC handshake starts
-        setSessionState('active');
-        setIsVideoSessionActive(true);
       } catch (error) {
         console.error('Failed to handle offer:', error);
       }
@@ -73,10 +69,7 @@ export default function AdminPortal() {
 
     // Set up ICE candidate sending for agent
     const sendIceCandidates = (candidate: RTCIceCandidate) => {
-      socketConnection.emit('ice-candidate', { 
-        sessionId: currentSession?.pin,
-        candidate 
-      });
+      socketConnection.emit('ice-candidate', { candidate });
       console.log('Agent: Sent ICE candidate to user');
     };
     
@@ -122,13 +115,9 @@ export default function AdminPortal() {
         description: `Session PIN: ${session.pin}. Share this with the user.`
       });
       
-      // Join session via Socket as host
+      // Join session via Socket
       if (socket) {
-        socket.emit('join-session', {
-          sessionId: session.pin,
-          role: 'host',
-          userId: `agent-${Date.now()}`
-        });
+        socket.emit('host-session', session.pin);
       }
     },
     onError: (error: any) => {
@@ -429,29 +418,10 @@ export default function AdminPortal() {
                     <video 
                       ref={(video) => {
                         if (video && remoteStream) {
-                          console.log('🖥️ Agent: Setting remote stream to video element:', remoteStream);
-                          console.log('🖥️ Agent: Stream ID:', remoteStream.id);
-                          console.log('🖥️ Agent: Stream active:', remoteStream.active);
-                          console.log('🖥️ Agent: Stream tracks:', remoteStream.getTracks().map(t => ({ 
-                            kind: t.kind, 
-                            enabled: t.enabled, 
-                            readyState: t.readyState,
-                            muted: t.muted
-                          })));
-                          
                           video.srcObject = remoteStream;
-                          video.onloadedmetadata = () => {
-                            console.log('🖥️ Video metadata loaded, dimensions:', video.videoWidth, 'x', video.videoHeight);
-                            video.play().catch(e => console.warn('Video autoplay blocked:', e));
-                          };
-                          
-                          video.onplay = () => console.log('🖥️ Video started playing');
-                          video.onerror = (e) => console.error('🖥️ Video error:', e);
                         }
                       }}
                       autoPlay
-                      playsInline
-                      muted
                       className="w-full h-full object-cover"
                     />
                     {/* Annotation Canvas Overlay - positioned exactly like reference */}
