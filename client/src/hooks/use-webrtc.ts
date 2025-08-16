@@ -137,23 +137,37 @@ export function useWebRTC(): UseWebRTCReturn {
 
   const createAnswer = useCallback(async () => {
     console.log('🔧 Creating answer...');
-    const peerConnection = createPeerConnection();
+    const peerConnection = peerConnectionRef.current;
+    
+    if (!peerConnection) {
+      throw new Error('No peer connection available for creating answer');
+    }
+
+    if (!peerConnection.remoteDescription) {
+      throw new Error('No remote description set before creating answer');
+    }
+
     console.log('Creating WebRTC answer...');
     const answer = await peerConnection.createAnswer();
     console.log('Setting local description for answer...');
     await peerConnection.setLocalDescription(answer);
     console.log('✅ Answer created successfully:', answer);
     return answer;
-  }, [createPeerConnection]);
+  }, []);
 
   const setRemoteDescription = useCallback(async (description: RTCSessionDescriptionInit) => {
+    console.log('🔧 Setting remote description:', description.type);
     const peerConnection = createPeerConnection();
+    peerConnectionRef.current = peerConnection;
+    
     await peerConnection.setRemoteDescription(description);
+    console.log('✅ Remote description set successfully');
 
     // Process queued ICE candidates
     while (iceCandidatesQueue.current.length > 0) {
       const candidate = iceCandidatesQueue.current.shift();
       if (candidate) {
+        console.log('Processing queued ICE candidate');
         await peerConnection.addIceCandidate(candidate);
       }
     }

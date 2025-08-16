@@ -46,12 +46,15 @@ export default function AdminPortal() {
       socketConnection.emit('join-as-receiver');
     });
 
-    socketConnection.on('offer', async (offer) => {
-      console.log('Agent: Received WebRTC offer from user');
+    socketConnection.on('offer', async (data) => {
+      console.log('Agent: Received WebRTC offer from user', data);
       try {
-        await setRemoteDescription(offer);
+        await setRemoteDescription(data.offer);
         const answer = await createAnswer();
-        socketConnection.emit('answer', answer);
+        socketConnection.emit('answer', {
+          sessionId: data.sessionId,
+          answer
+        });
         console.log('Agent: Sent WebRTC answer back to user');
       } catch (error) {
         console.error('Failed to handle offer:', error);
