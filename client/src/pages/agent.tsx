@@ -274,12 +274,18 @@ export default function AdminPortal() {
       };
       console.log('Agent: Sending annotation to session', currentSession.pin, annotationData);
       socket.emit('annotation-draw', annotationData);
+      
+      // If it's a clear command, also clear the agent's canvas
+      if (data.type === 'clear' && (window as any).handleAgentAnnotation) {
+        (window as any).handleAgentAnnotation(data);
+      }
     }
   };
 
   const handleClearAnnotations = () => {
     if (currentSession && socket) {
-      socket.emit('annotation-clear', { sessionId: currentSession.pin });
+      // Send clear annotation command that will clear both screens
+      handleAnnotation({ type: 'clear', color: '', size: 0 });
     }
   };
 
@@ -557,6 +563,7 @@ export default function AdminPortal() {
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
+
                         />
                       </div>
                     </div>
@@ -656,6 +663,7 @@ export default function AdminPortal() {
                               brushSize={brushSize}
                               onBrushSizeChange={setBrushSize}
                               isFrozen={isFrozen}
+
                             />
                           </div>
                         </div>

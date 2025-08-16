@@ -211,6 +211,27 @@ export function AnnotationCanvas({
     onClearCanvas?.();
   }, [onAnnotation, onClearCanvas]);
 
+  // Handle clear commands - when agent sends clear, clear their canvas too
+  useEffect(() => {
+    const handleIncomingAnnotation = (data: any) => {
+      if (data.type === 'clear') {
+        const canvas = canvasRef.current;
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+          }
+        }
+        setStoredAnnotations([]);
+      }
+    };
+
+    // Store the handler globally so it can be called by the agent
+    if (isAdmin) {
+      (window as any).handleAgentAnnotation = handleIncomingAnnotation;
+    }
+  }, [isAdmin]);
+
   // Handle clearing canvas when clear annotation is received
   useEffect(() => {
     const handleClear = () => {
