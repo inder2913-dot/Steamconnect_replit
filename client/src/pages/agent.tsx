@@ -298,29 +298,41 @@ export default function AdminPortal() {
   };
 
   const handleClearAnnotations = () => {
-    console.log('Agent: Clear All button clicked');
+    console.log('Agent: Clear All button clicked - performing complete clear');
     
-    // Clear agent canvases directly
+    // 1. Clear all canvases on the DOM immediately
     const agentCanvases = document.querySelectorAll('canvas');
-    console.log(`Agent: Found ${agentCanvases.length} canvas elements`);
+    console.log(`Agent: Found ${agentCanvases.length} canvas elements to clear`);
     agentCanvases.forEach((canvas, index) => {
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        console.log(`Agent: Cleared canvas ${index + 1}`);
+        console.log(`Agent: DOM cleared canvas ${index + 1}`);
       }
     });
     
-    // Clear stored annotations in the annotation canvas component
+    // 2. Force all annotation components to reset their stored annotations
+    // Clear all possible global handlers
     if ((window as any).clearAgentAnnotationCanvas) {
       (window as any).clearAgentAnnotationCanvas();
+      console.log('Agent: Called clearAgentAnnotationCanvas');
+    }
+    if ((window as any).handleAgentAnnotation) {
+      (window as any).handleAgentAnnotation({ type: 'clear' });
+      console.log('Agent: Called handleAgentAnnotation with clear');
+    }
+    if ((window as any).clearAnnotations) {
+      (window as any).clearAnnotations();
+      console.log('Agent: Called clearAnnotations');
     }
     
-    // Send clear-annotations message (like in working version)
+    // 3. Send clear message to users
     if (currentSession && socket) {
-      console.log('Agent: Sending clear-annotations message');
+      console.log('Agent: Sending clear-annotations message to session:', currentSession.pin);
       socket.emit('clear-annotations', { sessionId: currentSession.pin });
     }
+    
+    console.log('Agent: Complete clear operation finished');
   };
 
   const handleEndSession = () => {

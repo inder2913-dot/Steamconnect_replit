@@ -249,27 +249,28 @@ export function AnnotationCanvas({
   useEffect(() => {
     if (isAdmin && typeof window !== 'undefined') {
       const handleClearAnnotations = () => {
-        console.log('Agent annotation canvas: Received clear-annotations message');
+        console.log('Agent annotation canvas: clearAgentAnnotationCanvas called');
         const canvas = canvasRef.current;
         if (canvas) {
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            console.log('Agent annotation canvas: Canvas cleared via clear-annotations');
+            console.log('Agent annotation canvas: Canvas DOM cleared');
           }
         }
         setStoredAnnotations([]);
-        console.log('Agent annotation canvas: Stored annotations cleared via clear-annotations');
+        console.log('Agent annotation canvas: storedAnnotations state cleared, length:', storedAnnotations.length);
       };
 
       // Store handler globally for socket to call
       (window as any).clearAgentAnnotationCanvas = handleClearAnnotations;
+      console.log('Agent annotation canvas: clearAgentAnnotationCanvas handler registered for admin');
       
       return () => {
         (window as any).clearAgentAnnotationCanvas = undefined;
       };
     }
-  }, [isAdmin]);
+  }, [isAdmin, storedAnnotations.length]);
 
   // Handle clearing canvas when clear annotation is received
   useEffect(() => {
