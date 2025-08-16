@@ -41,7 +41,7 @@ export default function UserPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook  
-  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription, addIceCandidate } = useWebRTC();
+  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription, addIceCandidate, stopLocalStream, cleanup } = useWebRTC();
 
   // Handle socket messages
   useEffect(() => {
@@ -182,14 +182,36 @@ export default function UserPortal() {
   };
 
   const handleEndSession = () => {
+    console.log('User: Ending session and cleaning up streams...');
+    
+    // Stop local camera stream
+    if (localStream) {
+      console.log('User: Stopping local camera stream');
+      stopLocalStream();
+    }
+    
+    // Cleanup WebRTC peer connection
+    cleanup();
+    
+    // Notify server about leaving session
     if (currentSession && socket) {
       socket.emit('leave-session', {
         sessionId: currentSession.pin,
         role: 'guest'
       });
+      
+      // Clean up socket event listeners
+      socket.off('receiver-joined');
+      socket.off('answer');
+      socket.off('ice-candidate');
     }
     
+    // Reset state
+    setCurrentSession(null);
+    setConnectionStatus('disconnected');
     setScreenState('session-complete');
+    
+    console.log('User: Session ended and streams cleaned up');
   };
 
   const handleStartNewSession = () => {

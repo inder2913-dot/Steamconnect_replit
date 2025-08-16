@@ -7,6 +7,7 @@ This is a CareAR-like remote assistance application that enables real-time video
 - Fixed annotation delivery from agent to user using proper Socket.IO room broadcasting
 - Enhanced UI to match professional CareAR-style interface with clean video feeds
 - Resolved WebRTC connectivity issues for stable peer-to-peer video streaming
+- **CRITICAL FIX (Aug 16, 2025)**: Fixed stream cleanup bug where user camera continued running after clicking "End Session" - now properly stops all media tracks and cleans up WebRTC connections
 
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera

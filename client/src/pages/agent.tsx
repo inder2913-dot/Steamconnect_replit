@@ -23,7 +23,7 @@ export default function AdminPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
-  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate } = useWebRTC();
+  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate, cleanup } = useWebRTC();
 
   // Initialize socket connection
   useEffect(() => {
@@ -229,14 +229,29 @@ export default function AdminPortal() {
   };
 
   const handleEndSession = () => {
+    console.log('Agent: Ending session and cleaning up...');
+    
+    // Cleanup WebRTC peer connection and streams
+    cleanup();
+    
+    // Notify server about ending session
     if (currentSession && socket) {
       socket.emit('end-session', {
         sessionId: currentSession.pin
       });
+      
+      // Clean up socket event listeners
+      socket.off('sender-joined');
+      socket.off('offer');
+      socket.off('ice-candidate');
     }
     
+    // Reset session state
     setCurrentSession(null);
     setIsVideoSessionActive(false);
+    setSessionState('lobby');
+    
+    console.log('Agent: Session ended and cleaned up');
   };
 
   return (
