@@ -190,10 +190,20 @@ export default function UserOnlyPortal() {
                 <CardContent className="space-y-6">
                   <div className="w-full flex justify-center">
                     <PinInput 
-                      onComplete={handlePinComplete}
+                      onComplete={(pin) => setEnteredPin(pin)}
                       disabled={false}
                     />
                   </div>
+                  
+                  <Button 
+                    onClick={() => handlePinComplete(enteredPin)}
+                    disabled={enteredPin.length !== 6}
+                    className="w-full"
+                    data-testid="button-join-session"
+                  >
+                    <i className="fas fa-sign-in-alt mr-2"></i>
+                    Join Session
+                  </Button>
                   
                   <div className="bg-blue-50 p-4 rounded-lg">
                     <div className="flex items-start space-x-3">
