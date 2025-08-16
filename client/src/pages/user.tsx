@@ -198,11 +198,11 @@ export default function UserPortal() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 flex flex-col">
 
       {/* Original header - for non-active sessions */}
       {screenState !== 'active-session' && (
-        <div className="bg-white shadow-sm border-b border-gray-200">
+        <div className="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
           <div className="w-full max-w-md mx-auto px-4">
             <div className="flex justify-between items-center h-16">
               <div className="flex items-center space-x-2">
@@ -222,11 +222,11 @@ export default function UserPortal() {
 
       {/* Content Container - Hidden during active session */}
       {screenState !== 'active-session' && (
-        <div className="w-full max-w-sm mx-auto px-4 py-6 min-h-screen flex flex-col justify-center">
+        <div className="flex-1 flex flex-col justify-center w-full max-w-sm mx-auto px-4">
           {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
-            <div className="text-center mb-8">
+            <div className="text-center mb-6">
               <div className="w-16 h-16 bg-gradient-to-br from-primary to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                 <i className="fas fa-mobile-alt text-white text-2xl"></i>
               </div>
