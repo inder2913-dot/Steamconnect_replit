@@ -188,7 +188,7 @@ export default function UserOnlyPortal() {
                   <p className="text-gray-600">Enter the 6-digit PIN provided by your support agent</p>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="flex justify-center">
+                  <div className="w-full flex justify-center">
                     <PinInput 
                       onComplete={handlePinComplete}
                       disabled={false}

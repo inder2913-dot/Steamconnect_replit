@@ -85,7 +85,7 @@ export function PinInput({ length = 6, onComplete, className, disabled = false }
   };
 
   return (
-    <div className={cn('flex justify-center space-x-2', className)}>
+    <div className={cn('flex justify-center space-x-2 w-full max-w-full px-2', className)}>
       {values.map((value, index) => (
         <Input
           key={index}
@@ -99,7 +99,7 @@ export function PinInput({ length = 6, onComplete, className, disabled = false }
           onPaste={handlePaste}
           disabled={disabled}
           className={cn(
-            'w-12 h-12 text-center text-xl font-bold border-2',
+            'w-10 h-12 text-center text-lg font-bold border-2 flex-shrink-0',
             'focus:ring-2 focus:ring-primary focus:border-primary',
             disabled && 'opacity-50 cursor-not-allowed'
           )}
