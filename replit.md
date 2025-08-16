@@ -10,6 +10,8 @@ This is a CareAR-like remote assistance application that enables real-time video
 - **CRITICAL FIX (Aug 16, 2025)**: Fixed stream cleanup bug where user camera continued running after clicking "End Session" - now properly stops all media tracks and cleans up WebRTC connections
 - **SECURITY FIX (Aug 16, 2025)**: Fixed major vulnerability where users could enter sessions with ANY 6-digit PIN - now validates PINs against actual active sessions with rate limiting and automatic session expiration
 - **UX FIX (Aug 16, 2025)**: Added proper agent session state management - agents are automatically returned to dashboard when users disconnect or leave sessions
+- **ANNOTATION FIX (Aug 16, 2025)**: Fixed annotation boundary detection - annotations now auto-complete when dragged outside video feed instead of breaking
+- **SESSION MANAGEMENT FIX (Aug 16, 2025)**: Added proper session cancellation - when agents end sessions, users are automatically returned to PIN entry page with notification
 
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera

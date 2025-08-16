@@ -61,9 +61,36 @@ export default function UserPortal() {
       }
     });
 
+    // Handle session ended by agent
+    socket.on('session-ended', () => {
+      console.log('User: Session was ended by agent, returning to PIN entry');
+      
+      // Stop local camera stream if active
+      if (localStream) {
+        console.log('User: Stopping camera due to agent session end');
+        stopLocalStream();
+      }
+      
+      // Cleanup WebRTC connections
+      cleanup();
+      
+      // Reset to PIN entry state
+      setCurrentSession(null);
+      setConnectionStatus('disconnected');
+      setScreenState('pin-entry');
+      setSessionTimer('00:00');
+      
+      toast({
+        title: 'Session Ended',
+        description: 'The support session has been ended by the technician. You can enter a new PIN to start another session.',
+        variant: 'default'
+      });
+    });
+
     return () => {
       socket.off('annotation-draw');
       socket.off('annotation-clear');
+      socket.off('session-ended');
     };
   }, [socket]);
 

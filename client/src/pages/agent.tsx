@@ -279,6 +279,13 @@ export default function AdminPortal() {
     setIsVideoSessionActive(false);
     setSessionState('lobby');
     
+    // Show confirmation toast
+    toast({
+      title: 'Session Ended Successfully',
+      description: 'The session has been terminated and the user has been notified. You can create a new session when needed.',
+      variant: 'default'
+    });
+    
     console.log('Agent: Session ended and cleaned up');
   };
 
