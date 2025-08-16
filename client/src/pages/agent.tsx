@@ -65,6 +65,8 @@ export default function AdminPortal() {
           await peerConnection.setLocalDescription(answer);
           console.log('✅ Answer created and set as local description');
           
+          // Use sessionId from the incoming message to ensure proper routing
+          const sessionPin = message.sessionId;
           socketConnection.emit('webrtc-signal', {
             type: 'webrtc-signal',
             data: {
@@ -72,8 +74,9 @@ export default function AdminPortal() {
               answer
             },
             from: 'admin',
-            sessionId: currentSession?.pin
+            sessionId: sessionPin
           });
+          console.log('✅ Answer sent to session:', sessionPin);
           console.log('✅ Answer sent successfully via Socket.IO');
           
         } else if (message.data.type === 'ice-candidate') {
@@ -95,8 +98,9 @@ export default function AdminPortal() {
       setUserCounts(counts);
     });
 
-    // Set up ICE candidate sending for agent
+    // Set up ICE candidate sending for agent (will be updated when currentSession changes)
     const sendIceCandidates = (candidate: RTCIceCandidate) => {
+      const sessionPin = currentSession?.pin;
       socketConnection.emit('webrtc-signal', { 
         type: 'webrtc-signal',
         data: {
@@ -104,9 +108,9 @@ export default function AdminPortal() {
           candidate
         },
         from: 'admin',
-        sessionId: currentSession?.pin
+        sessionId: sessionPin
       });
-      console.log('Agent: Sent ICE candidate to user');
+      console.log('Agent: Sent ICE candidate to session:', sessionPin);
     };
     
     // Store function globally for WebRTC hook to use
@@ -200,7 +204,7 @@ export default function AdminPortal() {
   };
 
   const handleJoinSession = (session: any) => {
-    console.log('User starting session as host with PIN:', session.pin);
+    console.log('Agent starting session as host with PIN:', session.pin);
     setCurrentSession(session);
     setSessionState('active');
     setIsVideoSessionActive(true);
@@ -212,7 +216,10 @@ export default function AdminPortal() {
         role: 'host',
         userId: `admin-${Date.now()}`
       });
-      console.log('Agent joined session room:', session.pin);
+      
+      // Important: Join as receiver to prepare for incoming video
+      socket.emit('join-as-receiver');
+      console.log('Agent joined session room as host and receiver:', session.pin);
     }
     
     toast({
