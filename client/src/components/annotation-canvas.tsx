@@ -48,7 +48,7 @@ export function AnnotationCanvas({
 
   const getCanvasCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
+    if (!canvas) return { x: 0, y: 0, isOutside: false };
 
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
@@ -65,11 +65,35 @@ export function AnnotationCanvas({
       clientY = e.clientY;
     }
 
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
+    
+    // Check if coordinates are outside canvas boundaries
+    const isOutside = x < 0 || y < 0 || x > canvas.width || y > canvas.height;
+
     return {
-      x: (clientX - rect.left) * scaleX,
-      y: (clientY - rect.top) * scaleY
+      x: Math.max(0, Math.min(canvas.width, x)),
+      y: Math.max(0, Math.min(canvas.height, y)),
+      isOutside
     };
   }, []);
+
+  const finishCurrentAnnotation = useCallback(() => {
+    if (!isDrawing || currentPath.length === 0) return;
+    
+    console.log('Agent: Finishing current annotation with', currentPath.length, 'points');
+    
+    const annotationData: AnnotationData = {
+      type: currentTool,
+      points: currentPath,
+      color: currentColor,
+      size: brushSize
+    };
+    
+    onAnnotation?.(annotationData);
+    setCurrentPath([]);
+    setIsDrawing(false);
+  }, [isDrawing, currentPath, currentTool, currentColor, brushSize, onAnnotation]);
 
   const startDrawing = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if (!isAdmin) return;
@@ -77,7 +101,8 @@ export function AnnotationCanvas({
     e.preventDefault();
     setIsDrawing(true);
     
-    const coords = getCanvasCoordinates(e);
+    const coordsResult = getCanvasCoordinates(e);
+    const coords = { x: coordsResult.x, y: coordsResult.y };
     
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       setCurrentPath([coords]);
@@ -90,10 +115,19 @@ export function AnnotationCanvas({
     if (!isDrawing || !isAdmin) return;
     
     e.preventDefault();
-    const coords = getCanvasCoordinates(e);
+    const coordsResult = getCanvasCoordinates(e);
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!ctx || !canvas) return;
+
+    // If mouse is outside canvas bounds, end the current annotation
+    if (coordsResult.isOutside && (currentTool === 'pen' || currentTool === 'highlighter')) {
+      console.log('Agent: Annotation went outside canvas bounds, ending stroke');
+      finishCurrentAnnotation();
+      return;
+    }
+
+    const coords = { x: coordsResult.x, y: coordsResult.y };
 
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       const newPath = [...currentPath, coords];
@@ -113,7 +147,15 @@ export function AnnotationCanvas({
         ctx.stroke();
       }
     }
-  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, getCanvasCoordinates]);
+  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, getCanvasCoordinates, finishCurrentAnnotation]);
+
+  // Handle mouse leaving canvas area - auto-end current annotation
+  const handleMouseLeave = useCallback(() => {
+    if (isDrawing && (currentTool === 'pen' || currentTool === 'highlighter') && currentPath.length > 0) {
+      console.log('Agent: Mouse left canvas, auto-ending current annotation');
+      finishCurrentAnnotation();
+    }
+  }, [isDrawing, currentTool, currentPath, finishCurrentAnnotation]);
 
   const stopDrawing = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if (!isDrawing || !isAdmin) return;
@@ -121,7 +163,8 @@ export function AnnotationCanvas({
     e.preventDefault();
     setIsDrawing(false);
     
-    const coords = getCanvasCoordinates(e);
+    const coordsResult = getCanvasCoordinates(e);
+    const coords = { x: coordsResult.x, y: coordsResult.y };
     let annotationData: AnnotationData;
 
     if (currentTool === 'pen' || currentTool === 'highlighter') {
@@ -264,6 +307,46 @@ export function AnnotationCanvas({
     ctx.globalAlpha = 1;
   }, []);
 
+  // Global mouse event handling for boundary detection
+  useEffect(() => {
+    const handleGlobalMouseMove = (e: MouseEvent) => {
+      if (!isDrawing || !isAdmin) return;
+      
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      
+      const rect = canvas.getBoundingClientRect();
+      const isOutsideCanvas = (
+        e.clientX < rect.left || 
+        e.clientX > rect.right || 
+        e.clientY < rect.top || 
+        e.clientY > rect.bottom
+      );
+      
+      if (isOutsideCanvas && (currentTool === 'pen' || currentTool === 'highlighter') && currentPath.length > 0) {
+        console.log('Agent: Global mouse move detected outside canvas, ending annotation');
+        finishCurrentAnnotation();
+      }
+    };
+    
+    const handleGlobalMouseUp = () => {
+      if (isDrawing && (currentTool === 'pen' || currentTool === 'highlighter') && currentPath.length > 0) {
+        console.log('Agent: Global mouse up detected, ending annotation');
+        finishCurrentAnnotation();
+      }
+    };
+    
+    if (isDrawing) {
+      document.addEventListener('mousemove', handleGlobalMouseMove);
+      document.addEventListener('mouseup', handleGlobalMouseUp);
+    }
+    
+    return () => {
+      document.removeEventListener('mousemove', handleGlobalMouseMove);
+      document.removeEventListener('mouseup', handleGlobalMouseUp);
+    };
+  }, [isDrawing, isAdmin, currentTool, currentPath, finishCurrentAnnotation]);
+
   // Expose drawAnnotation method for external use
   useEffect(() => {
     (window as any).drawAnnotation = drawAnnotation;
@@ -293,6 +376,7 @@ export function AnnotationCanvas({
         onMouseDown={startDrawing}
         onMouseMove={draw}
         onMouseUp={stopDrawing}
+        onMouseLeave={handleMouseLeave}
         onTouchStart={startDrawing}
         onTouchMove={draw}
         onTouchEnd={stopDrawing}
