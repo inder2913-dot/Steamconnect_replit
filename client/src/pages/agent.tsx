@@ -17,6 +17,7 @@ export default function AdminPortal() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [sessionState, setSessionState] = useState<'lobby' | 'waiting' | 'active'>('lobby');
+  const [userCounts, setUserCounts] = useState<{hosts: number, guests: number}>({hosts: 0, guests: 0});
   
   const { toast } = useToast();
 
@@ -55,6 +56,12 @@ export default function AdminPortal() {
       } catch (error) {
         console.error('Failed to handle offer:', error);
       }
+    });
+
+    // Handle user count updates
+    socketConnection.on('user-count', (counts) => {
+      console.log('Agent: User count updated:', counts);
+      setUserCounts(counts);
     });
 
     // Handle ICE candidates from user
@@ -167,6 +174,16 @@ export default function AdminPortal() {
       sessionType: 'Hardware Troubleshooting',
       estimatedDuration: '30 minutes'
     });
+  };
+
+  const handleJoinSession = (session: any) => {
+    setCurrentSession(session);
+    setSessionState('waiting');
+    
+    // Join as host in socket room
+    if (socket) {
+      socket.emit('join-as-host', session.pin);
+    }
   };
 
   // This is handled by our WebRTC hook automatically
@@ -346,11 +363,12 @@ export default function AdminPortal() {
                         <div className="flex items-center space-x-3">
                           <Badge variant="outline">{session.status}</Badge>
                           <Button
-                            onClick={() => setCurrentSession(session)}
+                            onClick={() => handleJoinSession(session)}
                             size="sm"
-                            variant="outline"
+                            variant="default"
                           >
-                            Join
+                            <i className="fas fa-sign-in-alt mr-2"></i>
+                            Join Session
                           </Button>
                         </div>
                       </div>
@@ -384,6 +402,29 @@ export default function AdminPortal() {
                   <p className="text-sm text-green-600 mt-2">
                     User can enter this PIN to join the session
                   </p>
+                </div>
+
+                {/* User Status Indicator */}
+                <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg mb-6">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <div className={`w-3 h-3 rounded-full ${userCounts.guests > 0 ? 'bg-green-500 animate-pulse' : 'bg-gray-300'}`}></div>
+                      <div>
+                        <p className="font-medium text-blue-900">
+                          {userCounts.guests > 0 ? 'User Connected' : 'Waiting for User'}
+                        </p>
+                        <p className="text-sm text-blue-700">
+                          {userCounts.guests} user{userCounts.guests !== 1 ? 's' : ''} in session
+                        </p>
+                      </div>
+                    </div>
+                    {userCounts.guests > 0 && (
+                      <Badge variant="default" className="bg-green-500">
+                        <i className="fas fa-check mr-1"></i>
+                        Ready
+                      </Badge>
+                    )}
+                  </div>
                 </div>
                 
                 <Button 
