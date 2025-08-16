@@ -99,18 +99,33 @@ export default function UserOnlyPortal() {
     };
   }, [socket, currentSession, createAnswer, addIceCandidate, stopLocalStream]);
 
-  const handlePinComplete = async (pin: string) => {
+  const [joinError, setJoinError] = useState<string>('');
+  const [isJoining, setIsJoining] = useState(false);
+
+  const handlePinComplete = (pin: string) => {
     setEnteredPin(pin);
+    setJoinError(''); // Clear any previous errors
+  };
+
+  const handleJoinSession = async () => {
+    if (!enteredPin || enteredPin.length !== 6) {
+      setJoinError('Please enter a valid 6-digit PIN');
+      return;
+    }
+
+    setIsJoining(true);
+    setJoinError('');
     
     try {
       const response = await fetch('/api/join-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin })
+        body: JSON.stringify({ pin: enteredPin })
       });
       
       if (!response.ok) {
-        throw new Error('Session not found or inactive');
+        const error = await response.json();
+        throw new Error(error.error || 'Session not found or inactive');
       }
       
       const session = await response.json();
@@ -120,16 +135,18 @@ export default function UserOnlyPortal() {
       // Join the socket room
       if (socket) {
         socket.emit('join-session', {
-          sessionId: pin,
+          sessionId: enteredPin,
           role: 'guest',
           userId: `user-${Date.now()}`
         });
       }
       
       setScreenState('camera-permission');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to join session:', error);
-      // Show error state or reset PIN entry
+      setJoinError(error.message || 'Failed to join session. Please check your PIN and try again.');
+    } finally {
+      setIsJoining(false);
     }
   };
 
@@ -191,9 +208,37 @@ export default function UserOnlyPortal() {
                   <div className="w-full flex justify-center">
                     <PinInput 
                       onComplete={handlePinComplete}
-                      disabled={false}
+                      disabled={isJoining}
                     />
                   </div>
+                  
+                  {joinError && (
+                    <div className="bg-red-50 border border-red-200 p-3 rounded-lg">
+                      <div className="flex items-center space-x-2">
+                        <i className="fas fa-exclamation-triangle text-red-500"></i>
+                        <p className="text-red-700 text-sm">{joinError}</p>
+                      </div>
+                    </div>
+                  )}
+                  
+                  <Button 
+                    onClick={handleJoinSession}
+                    disabled={!enteredPin || enteredPin.length !== 6 || isJoining}
+                    className="w-full"
+                    size="lg"
+                  >
+                    {isJoining ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>
+                        Joining Session...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-sign-in-alt mr-2"></i>
+                        Join Session
+                      </>
+                    )}
+                  </Button>
                   
                   <div className="bg-blue-50 p-4 rounded-lg">
                     <div className="flex items-start space-x-3">
