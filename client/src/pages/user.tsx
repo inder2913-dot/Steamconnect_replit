@@ -341,7 +341,13 @@ export default function UserPortal() {
                     autoPlay
                     muted
                     playsInline
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain bg-black"
+                    style={{
+                      transform: 'scaleX(-1)', // Mirror like front camera
+                      objectPosition: 'center',
+                      maxWidth: '100vw',
+                      maxHeight: '100vh'
+                    }}
                   />
                   
                   {/* Annotation overlay - agent annotations appear here */}
