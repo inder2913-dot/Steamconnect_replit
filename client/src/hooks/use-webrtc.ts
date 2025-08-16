@@ -85,9 +85,11 @@ export function useWebRTC(): UseWebRTCReturn {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { 
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 30 }
+          facingMode: 'user',
+          width: { ideal: 640, min: 320, max: 1920 },
+          height: { ideal: 480, min: 240, max: 1080 },
+          aspectRatio: { ideal: 4/3 },
+          // Default zoom level - remove unsupported constraint
         },
         audio: true,
       });

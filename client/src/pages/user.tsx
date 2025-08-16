@@ -222,7 +222,7 @@ export default function UserPortal() {
 
       {/* Content Container - Hidden during active session */}
       {screenState !== 'active-session' && (
-        <div className="w-full max-w-md mx-auto px-6 py-8">
+        <div className="w-full max-w-sm mx-auto px-4 py-6 min-h-screen flex flex-col justify-center">
           {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
@@ -344,7 +344,7 @@ export default function UserPortal() {
                     className="w-full h-full bg-black"
                     style={{
                       transform: 'scaleX(-1)', // Mirror like front camera
-                      objectFit: 'contain', // Show full video without cropping
+                      objectFit: 'cover', // Fill screen like native camera apps
                       objectPosition: 'center',
                       width: '100%',
                       height: '100%'
