@@ -53,6 +53,33 @@ export function AnnotationCanvas({
     { name: 'Black', value: '#000000' },
   ];
 
+  // Helper function to draw arrow preview
+  const drawArrowPreview = useCallback((ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }) => {
+    // Draw line
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+
+    // Draw pointed arrowhead (filled triangle)
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const arrowLength = brushSize * 5;
+    
+    ctx.beginPath();
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(
+      end.x - arrowLength * Math.cos(angle - Math.PI / 8),
+      end.y - arrowLength * Math.sin(angle - Math.PI / 8)
+    );
+    ctx.lineTo(
+      end.x - arrowLength * Math.cos(angle + Math.PI / 8),
+      end.y - arrowLength * Math.sin(angle + Math.PI / 8)
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }, [brushSize]);
+
   // Clear canvas function
   const clearCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -157,6 +184,7 @@ export function AnnotationCanvas({
           fontSize: brushSize * 4
         };
         onAnnotation?.(annotationData);
+        setStoredAnnotations(prev => [...prev, annotationData]);
       }
       setIsDrawing(false);
     }
@@ -222,36 +250,7 @@ export function AnnotationCanvas({
         drawArrowPreview(ctx, startPoint, coords);
       }
     }
-  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates]);
-
-  // Helper function to draw arrow preview
-  const drawArrowPreview = useCallback((ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }) => {
-    ctx.fillStyle = currentColor;
-
-    // Draw line
-    ctx.beginPath();
-    ctx.moveTo(start.x, start.y);
-    ctx.lineTo(end.x, end.y);
-    ctx.stroke();
-
-    // Draw pointed arrowhead (filled triangle)
-    const angle = Math.atan2(end.y - start.y, end.x - start.x);
-    const arrowLength = brushSize * 5;
-    
-    ctx.beginPath();
-    ctx.moveTo(end.x, end.y);
-    ctx.lineTo(
-      end.x - arrowLength * Math.cos(angle - Math.PI / 8),
-      end.y - arrowLength * Math.sin(angle - Math.PI / 8)
-    );
-    ctx.lineTo(
-      end.x - arrowLength * Math.cos(angle + Math.PI / 8),
-      end.y - arrowLength * Math.sin(angle + Math.PI / 8)
-    );
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }, [currentColor, brushSize]);
+  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates, redrawStoredAnnotations, drawArrowPreview]);
 
   // Stop drawing
   const stopDrawing = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
