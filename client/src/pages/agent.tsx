@@ -45,13 +45,17 @@ export default function AdminPortal() {
       socketConnection.emit('join-as-receiver');
     });
 
-    socketConnection.on('offer', async (offer) => {
-      console.log('Agent: Received WebRTC offer from user');
+    socketConnection.on('offer', async (data) => {
+      console.log('Agent: Received WebRTC offer from user:', data);
       try {
-        await setRemoteDescription(offer);
+        await setRemoteDescription(data.offer);
         const answer = await createAnswer();
-        socketConnection.emit('answer', answer);
+        socketConnection.emit('answer', { sessionId: data.sessionId, answer });
         console.log('Agent: Sent WebRTC answer back to user');
+        
+        // Set session as active once WebRTC handshake starts
+        setSessionState('active');
+        setIsVideoSessionActive(true);
       } catch (error) {
         console.error('Failed to handle offer:', error);
       }
@@ -69,7 +73,10 @@ export default function AdminPortal() {
 
     // Set up ICE candidate sending for agent
     const sendIceCandidates = (candidate: RTCIceCandidate) => {
-      socketConnection.emit('ice-candidate', { candidate });
+      socketConnection.emit('ice-candidate', { 
+        sessionId: currentSession?.pin,
+        candidate 
+      });
       console.log('Agent: Sent ICE candidate to user');
     };
     
@@ -115,9 +122,13 @@ export default function AdminPortal() {
         description: `Session PIN: ${session.pin}. Share this with the user.`
       });
       
-      // Join session via Socket
+      // Join session via Socket as host
       if (socket) {
-        socket.emit('host-session', session.pin);
+        socket.emit('join-session', {
+          sessionId: session.pin,
+          role: 'host',
+          userId: `agent-${Date.now()}`
+        });
       }
     },
     onError: (error: any) => {

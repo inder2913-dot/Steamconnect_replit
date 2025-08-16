@@ -215,19 +215,37 @@ export function registerRoutes(app: Express): Server {
     });
 
     // WebRTC signaling - scoped to session
-    socket.on('offer', (offer) => {
+    socket.on('offer', (data) => {
       console.log('Relaying offer from sender to receiver');
-      socket.broadcast.emit('offer', offer);
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin) {
+        const roomName = `session-${sessionPin}`;
+        socket.to(roomName).emit('offer', data);
+      } else {
+        socket.broadcast.emit('offer', data);
+      }
     });
 
-    socket.on('answer', (answer) => {
+    socket.on('answer', (data) => {
       console.log('Relaying answer from receiver to sender');
-      socket.broadcast.emit('answer', answer);
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin) {
+        const roomName = `session-${sessionPin}`;
+        socket.to(roomName).emit('answer', data);
+      } else {
+        socket.broadcast.emit('answer', data);
+      }
     });
 
-    socket.on('ice-candidate', (candidate) => {
+    socket.on('ice-candidate', (data) => {
       console.log('Relaying ICE candidate');
-      socket.broadcast.emit('ice-candidate', candidate);
+      const sessionPin = socket.data.sessionPin;
+      if (sessionPin) {
+        const roomName = `session-${sessionPin}`;
+        socket.to(roomName).emit('ice-candidate', data);
+      } else {
+        socket.broadcast.emit('ice-candidate', data);
+      }
     });
 
     // Return stream signaling (agent sends annotated video back to user)
