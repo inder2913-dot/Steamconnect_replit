@@ -414,29 +414,31 @@ export default function AdminPortal() {
               </CardHeader>
               <CardContent className="p-2">
                 {remoteStream ? (
-                  <div className="relative bg-black rounded-lg overflow-hidden">
-                    {/* Compact Video Container - Fits viewport height */}
-                    <div className="relative w-full bg-black rounded-lg overflow-hidden max-h-[60vh]" style={{ maxWidth: '100%' }}>
+                  <div className="flex justify-center">
+                    {/* Compact Video Container - No black background, centered */}
+                    <div className="relative rounded-lg overflow-hidden">
                       <video 
                         ref={(video) => {
                           if (video && remoteStream && video.srcObject !== remoteStream) {
                             console.log('🎥 Agent: Setting remote stream:', remoteStream);
                             video.srcObject = remoteStream;
                             
-                            // Dynamically adjust container to fit viewport while maintaining aspect ratio
+                            // Dynamically adjust container to fit video exactly
                             video.addEventListener('loadedmetadata', () => {
                               const aspectRatio = video.videoWidth / video.videoHeight;
                               const container = video.parentElement;
                               if (container) {
-                                // Calculate optimal size that fits in viewport
-                                const maxHeight = Math.min(window.innerHeight * 0.6, 400); // Max 60% of viewport or 400px
+                                // Calculate compact size that fits in viewport
+                                const maxHeight = Math.min(window.innerHeight * 0.5, 350); // Smaller, more compact
                                 const calculatedWidth = maxHeight * aspectRatio;
                                 
+                                // Set exact dimensions to match video content
                                 container.style.height = `${maxHeight}px`;
                                 container.style.width = `${calculatedWidth}px`;
-                                container.style.maxWidth = '100%'; // Ensure it doesn't overflow horizontally
+                                video.style.width = `${calculatedWidth}px`;
+                                video.style.height = `${maxHeight}px`;
                                 
-                                console.log('🎥 Agent: Set container to', calculatedWidth, 'x', maxHeight, 'for aspect ratio', aspectRatio);
+                                console.log('🎥 Agent: Set exact container to', calculatedWidth, 'x', maxHeight);
                               }
                             }, { once: true });
                           }
@@ -444,9 +446,9 @@ export default function AdminPortal() {
                         autoPlay
                         playsInline
                         muted
-                        className="w-full h-full bg-black"
+                        className="rounded-lg"
                         style={{
-                          objectFit: 'contain', // Show full stream without cropping
+                          objectFit: 'cover', // Fill exactly without black bars
                           objectPosition: 'center'
                         }}
                       />
