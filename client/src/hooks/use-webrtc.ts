@@ -10,6 +10,8 @@ interface UseWebRTCReturn {
   setRemoteDescription: (description: RTCSessionDescriptionInit) => Promise<void>;
   addIceCandidate: (candidate: RTCIceCandidateInit) => Promise<void>;
   cleanup: () => void;
+  createPeerConnection: () => RTCPeerConnection;
+  peerConnectionRef: React.MutableRefObject<RTCPeerConnection | null>;
 }
 
 export function useWebRTC(): UseWebRTCReturn {

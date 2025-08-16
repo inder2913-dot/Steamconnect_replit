@@ -55,15 +55,11 @@ export default function AdminPortal() {
           console.log('=== ADMIN RECEIVED OFFER ===');
           console.log('Offer SDP preview:', message.data.offer.sdp?.substring(0, 200) + '...');
           
-          // Use the existing WebRTC hook's peer connection
-          const peerConnection = peerConnectionRef.current || createPeerConnection();
-          peerConnectionRef.current = peerConnection;
-          
-          await peerConnection.setRemoteDescription(new RTCSessionDescription(message.data.offer));
+          // Simple WebRTC logic - just use setRemoteDescription from hook
+          await setRemoteDescription(message.data.offer);
           console.log('✅ Remote description set successfully');
           
-          const answer = await peerConnection.createAnswer();
-          await peerConnection.setLocalDescription(answer);
+          const answer = await createAnswer();
           console.log('✅ Answer created and set as local description');
           
           // Use sessionId from the incoming message to ensure proper routing
@@ -82,11 +78,8 @@ export default function AdminPortal() {
           
         } else if (message.data.type === 'ice-candidate') {
           console.log('Agent: Received ICE candidate from user');
-          const peerConnection = peerConnectionRef.current;
-          if (peerConnection && message.data.candidate) {
-            await peerConnection.addIceCandidate(new RTCIceCandidate(message.data.candidate));
-            console.log('✅ ICE candidate added successfully');
-          }
+          await addIceCandidate(message.data.candidate);
+          console.log('✅ ICE candidate added successfully');
         }
       } catch (error) {
         console.error('Failed to handle WebRTC signal:', error);
