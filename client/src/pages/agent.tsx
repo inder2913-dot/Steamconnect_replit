@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,7 +22,8 @@ export default function AdminPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
-  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate, createPeerConnection, peerConnectionRef } = useWebRTC();
+  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate } = useWebRTC();
+  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
 
   // Initialize socket connection
   useEffect(() => {
@@ -55,8 +56,37 @@ export default function AdminPortal() {
           console.log('=== ADMIN RECEIVED OFFER ===');
           console.log('Offer SDP preview:', message.data.offer.sdp?.substring(0, 200) + '...');
           
-          const peerConnection = peerConnectionRef.current || createPeerConnection();
-          peerConnectionRef.current = peerConnection;
+          let peerConnection = peerConnectionRef.current;
+          if (!peerConnection) {
+            peerConnection = new RTCPeerConnection({
+              iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+            
+            // Set up ontrack event to receive remote stream
+            peerConnection.ontrack = (event) => {
+              console.log('✅ Received remote stream from user');
+              const remoteStream = event.streams[0];
+              // This should update the remoteStream in the UI
+            };
+            
+            // Set up ICE candidate handling
+            peerConnection.onicecandidate = (event) => {
+              if (event.candidate && currentSession) {
+                socketConnection.emit('webrtc-signal', {
+                  type: 'webrtc-signal',
+                  data: {
+                    type: 'ice-candidate',
+                    candidate: event.candidate
+                  },
+                  from: 'admin',
+                  sessionId: currentSession.pin
+                });
+                console.log('Agent: Sent ICE candidate automatically');
+              }
+            };
+            
+            peerConnectionRef.current = peerConnection;
+          }
           
           await peerConnection.setRemoteDescription(new RTCSessionDescription(message.data.offer));
           console.log('✅ Remote description set successfully');

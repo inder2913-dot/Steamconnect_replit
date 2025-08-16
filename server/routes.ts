@@ -243,7 +243,8 @@ export function registerRoutes(app: Express): Server {
         socket.to(`session-${sessionId}`).emit('webrtc-signal', {
           type: 'webrtc-signal',
           data: message.data,
-          from: message.from
+          from: message.from,
+          sessionId: sessionId  // Include sessionId in forwarded message!
         });
       } else {
         console.error('Socket not in session, cannot forward WebRTC signal');

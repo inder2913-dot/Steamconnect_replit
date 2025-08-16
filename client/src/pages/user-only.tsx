@@ -20,7 +20,7 @@ export default function UserOnlyPortal() {
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   
   const { socket } = useSocket();
-  const { localStream, startLocalStream, stopLocalStream, createOffer, createAnswer, addIceCandidate } = useWebRTC();
+  const { localStream, startLocalStream, stopLocalStream, createOffer, createAnswer, addIceCandidate, setRemoteDescription } = useWebRTC();
 
   // Force reset to pin-entry on component mount for clean user experience
   useEffect(() => {
