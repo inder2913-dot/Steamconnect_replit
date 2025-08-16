@@ -9,6 +9,7 @@ import { useWebRTC } from '@/hooks/use-webrtc.ts';
 import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { io, Socket } from 'socket.io-client';
+import { Maximize, Minimize } from 'lucide-react';
 
 export default function AdminPortal() {
   const [currentSession, setCurrentSession] = useState<any>(null);
@@ -17,6 +18,7 @@ export default function AdminPortal() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [sessionState, setSessionState] = useState<'lobby' | 'waiting' | 'active'>('lobby');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   
   const { toast } = useToast();
 
@@ -161,6 +163,17 @@ export default function AdminPortal() {
 
     return () => clearInterval(interval);
   }, [currentSession, isVideoSessionActive]);
+
+  // Handle fullscreen state changes
+  useEffect(() => {
+    // Force video container to re-calculate dimensions when fullscreen state changes
+    const video = document.querySelector('video');
+    if (video && remoteStream && (video as any).updateDimensions) {
+      setTimeout(() => {
+        (video as any).updateDimensions();
+      }, 100);
+    }
+  }, [isFullscreen, remoteStream]);
 
   const handleGeneratePin = () => {
     createSessionMutation.mutate({
@@ -412,25 +425,44 @@ export default function AdminPortal() {
                   </Badge>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-2">
+              <CardContent className={isFullscreen ? "p-0" : "p-2"}>
                 {remoteStream ? (
-                  <div className="flex justify-center">
-                    {/* Compact Video Container - No black background, centered */}
+                  <div className={`flex justify-center ${isFullscreen ? 'fixed inset-0 z-50 bg-black' : ''}`}>
+                    {/* Large Video Container - Covers most of viewport */}
                     <div className="relative rounded-lg overflow-hidden">
+                      {/* Fullscreen Toggle Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsFullscreen(!isFullscreen)}
+                        className="absolute top-2 right-2 z-30 bg-black/50 hover:bg-black/70 text-white border-white/20"
+                        data-testid="button-fullscreen-toggle"
+                      >
+                        {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+                      </Button>
+                      
                       <video 
                         ref={(video) => {
                           if (video && remoteStream && video.srcObject !== remoteStream) {
                             console.log('🎥 Agent: Setting remote stream:', remoteStream);
                             video.srcObject = remoteStream;
                             
-                            // Dynamically adjust container to fit video exactly
-                            video.addEventListener('loadedmetadata', () => {
+                            // Function to update video dimensions
+                            const updateVideoDimensions = () => {
                               const aspectRatio = video.videoWidth / video.videoHeight;
                               const container = video.parentElement;
                               if (container) {
-                                // Calculate compact size that fits in viewport
-                                const maxHeight = Math.min(window.innerHeight * 0.5, 350); // Smaller, more compact
-                                const calculatedWidth = maxHeight * aspectRatio;
+                                let maxHeight, calculatedWidth;
+                                
+                                if (isFullscreen) {
+                                  // Fullscreen: Use entire viewport
+                                  maxHeight = window.innerHeight;
+                                  calculatedWidth = maxHeight * aspectRatio;
+                                } else {
+                                  // Large view: Use 80% of viewport height
+                                  maxHeight = Math.min(window.innerHeight * 0.8, 600);
+                                  calculatedWidth = maxHeight * aspectRatio;
+                                }
                                 
                                 // Set exact dimensions to match video content
                                 container.style.height = `${maxHeight}px`;
@@ -438,9 +470,15 @@ export default function AdminPortal() {
                                 video.style.width = `${calculatedWidth}px`;
                                 video.style.height = `${maxHeight}px`;
                                 
-                                console.log('🎥 Agent: Set exact container to', calculatedWidth, 'x', maxHeight);
+                                console.log('🎥 Agent: Set container to', calculatedWidth, 'x', maxHeight, 'fullscreen:', isFullscreen);
                               }
-                            }, { once: true });
+                            };
+
+                            // Update dimensions when video loads
+                            video.addEventListener('loadedmetadata', updateVideoDimensions, { once: true });
+                            
+                            // Store update function for external calls
+                            (video as any).updateDimensions = updateVideoDimensions;
                           }
                         }}
                         autoPlay
