@@ -176,10 +176,19 @@ export default function AdminPortal() {
       });
     });
 
+    socket.on('clear-annotations', () => {
+      console.log('Agent: Received clear-annotations message');
+      // Clear agent's annotation canvas stored annotations
+      if ((window as any).clearAgentAnnotationCanvas) {
+        (window as any).clearAgentAnnotationCanvas();
+      }
+    });
+
     return () => {
       socket.off('user-joined');
       socket.off('user-left');
       socket.off('session-ended');
+      socket.off('clear-annotations');
     };
   }, [socket, cleanup]);
 
@@ -301,6 +310,11 @@ export default function AdminPortal() {
         console.log(`Agent: Cleared canvas ${index + 1}`);
       }
     });
+    
+    // Clear stored annotations in the annotation canvas component
+    if ((window as any).clearAgentAnnotationCanvas) {
+      (window as any).clearAgentAnnotationCanvas();
+    }
     
     // Send clear-annotations message (like in working version)
     if (currentSession && socket) {
