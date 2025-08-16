@@ -15,6 +15,7 @@ This is a CareAR-like remote assistance application that enables real-time video
 - **ANNOTATION TOOLS ENHANCEMENT (Aug 16, 2025)**: Added comprehensive annotation toolkit with 6 professional tools (pen, highlighter, text, circles, squares, pointed arrows) and moved tools panel to right side of video feed for optimal agent workflow
 - **LAYOUT IMPROVEMENT (Aug 16, 2025)**: Implemented side-by-side layout with video feed taking 3/4 width and annotation tools panel in dedicated 1/4 width sidebar for professional remote assistance interface
 - **VIDEO FREEZE FUNCTIONALITY (Aug 16, 2025)**: Implemented true video freeze capability - when agent clicks freeze button, both agent and user video streams pause at the current frame, allowing precise annotation on static content. Unfreeze resumes live video feed.
+- **CLEAR ALL FIX (Aug 16, 2025)**: Fixed Clear All button to properly clear annotations from both agent and user screens by implementing direct DOM canvas clearing to handle multiple annotation canvas elements
 
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera

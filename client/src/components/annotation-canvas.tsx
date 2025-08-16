@@ -199,14 +199,17 @@ export function AnnotationCanvas({
 
   // Clear canvas function
   const clearCanvas = useCallback(() => {
+    console.log('AnnotationCanvas: clearCanvas called');
     const canvas = canvasRef.current;
     if (canvas) {
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        console.log('AnnotationCanvas: Canvas context cleared');
       }
     }
     setStoredAnnotations([]);
+    console.log('AnnotationCanvas: Stored annotations cleared');
     onAnnotation?.({ type: 'clear', color: '', size: 0 });
     onClearCanvas?.();
   }, [onAnnotation, onClearCanvas]);

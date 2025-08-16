@@ -289,8 +289,21 @@ export default function AdminPortal() {
   };
 
   const handleClearAnnotations = () => {
+    console.log('Agent: Clear All button clicked');
+    
+    // Clear ALL agent canvases (there might be multiple - one for overlay, one for tools)
+    const agentCanvases = document.querySelectorAll('canvas');
+    console.log(`Agent: Found ${agentCanvases.length} canvas elements`);
+    agentCanvases.forEach((canvas, index) => {
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        console.log(`Agent: Cleared canvas ${index + 1}`);
+      }
+    });
+    
     if (currentSession && socket) {
-      // Send clear annotation command that will clear both screens
+      // Send clear annotation command that will clear user screen
       handleAnnotation({ type: 'clear', color: '', size: 0 });
     }
   };
