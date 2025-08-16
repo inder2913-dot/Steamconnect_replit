@@ -43,6 +43,7 @@ export function AnnotationCanvas({
   const [brushSize, setBrushSize] = useState(3);
   const [currentPath, setCurrentPath] = useState<{ x: number; y: number }[]>([]);
   const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
+  const [storedAnnotations, setStoredAnnotations] = useState<AnnotationData[]>([]);
 
   const colors = [
     { name: 'Red', value: '#EF4444' },
@@ -61,8 +62,45 @@ export function AnnotationCanvas({
         ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
     }
+    setStoredAnnotations([]);
     onAnnotation?.({ type: 'clear', color: '', size: 0 });
   }, [onAnnotation]);
+
+  // Function to redraw all stored annotations
+  const redrawStoredAnnotations = useCallback((ctx: CanvasRenderingContext2D) => {
+    storedAnnotations.forEach(annotation => {
+      ctx.strokeStyle = annotation.color;
+      ctx.fillStyle = annotation.color;
+      ctx.lineWidth = annotation.size;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (annotation.type === 'pen' || annotation.type === 'highlighter') {
+        if (annotation.points && annotation.points.length > 1) {
+          ctx.strokeStyle = annotation.type === 'highlighter' ? annotation.color + '80' : annotation.color;
+          ctx.beginPath();
+          ctx.moveTo(annotation.points[0].x, annotation.points[0].y);
+          for (let i = 1; i < annotation.points.length; i++) {
+            ctx.lineTo(annotation.points[i].x, annotation.points[i].y);
+          }
+          ctx.stroke();
+        }
+      } else if (annotation.type === 'circle' && annotation.center && annotation.radius) {
+        ctx.beginPath();
+        ctx.arc(annotation.center.x, annotation.center.y, annotation.radius, 0, 2 * Math.PI);
+        ctx.stroke();
+      } else if (annotation.type === 'square' && annotation.startPoint && annotation.width && annotation.height) {
+        ctx.beginPath();
+        ctx.rect(annotation.startPoint.x, annotation.startPoint.y, annotation.width, annotation.height);
+        ctx.stroke();
+      } else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
+        drawArrowPreview(ctx, annotation.startPoint, annotation.endPoint);
+      } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
+        ctx.font = `${annotation.fontSize}px Arial`;
+        ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
+      }
+    });
+  }, [storedAnnotations, drawArrowPreview]);
 
   // Get canvas coordinates from mouse/touch event
   const getCanvasCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -131,14 +169,16 @@ export function AnnotationCanvas({
     e.preventDefault();
     const coordsResult = getCanvasCoordinates(e);
     const coords = { x: coordsResult.x, y: coordsResult.y };
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    
+    if (!ctx || !canvas) return;
 
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       setCurrentPath(prev => [...prev, coords]);
       
       // Draw on canvas in real-time
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
-      if (ctx && currentPath.length > 0) {
+      if (currentPath.length > 0) {
         ctx.strokeStyle = currentTool === 'highlighter' ? currentColor + '80' : currentColor;
         ctx.lineWidth = brushSize;
         ctx.lineCap = 'round';
@@ -149,8 +189,69 @@ export function AnnotationCanvas({
         ctx.lineTo(coords.x, coords.y);
         ctx.stroke();
       }
+    } else if ((currentTool === 'circle' || currentTool === 'square' || currentTool === 'arrow') && startPoint) {
+      // Clear canvas and redraw everything for shape preview
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Redraw all stored annotations first
+      redrawStoredAnnotations(ctx);
+      
+      // Set up drawing style for preview
+      ctx.strokeStyle = currentColor;
+      ctx.fillStyle = currentColor;
+      ctx.lineWidth = brushSize;
+      ctx.lineCap = 'round';
+      
+      if (currentTool === 'circle') {
+        // Draw preview circle
+        const radius = Math.sqrt(
+          Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
+        );
+        ctx.beginPath();
+        ctx.arc(startPoint.x, startPoint.y, radius, 0, 2 * Math.PI);
+        ctx.stroke();
+      } else if (currentTool === 'square') {
+        // Draw preview square/rectangle
+        const width = coords.x - startPoint.x;
+        const height = coords.y - startPoint.y;
+        ctx.beginPath();
+        ctx.rect(startPoint.x, startPoint.y, width, height);
+        ctx.stroke();
+      } else if (currentTool === 'arrow') {
+        // Draw preview arrow
+        drawArrowPreview(ctx, startPoint, coords);
+      }
     }
-  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, getCanvasCoordinates]);
+  }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates]);
+
+  // Helper function to draw arrow preview
+  const drawArrowPreview = useCallback((ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }) => {
+    ctx.fillStyle = currentColor;
+
+    // Draw line
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+
+    // Draw pointed arrowhead (filled triangle)
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const arrowLength = brushSize * 5;
+    
+    ctx.beginPath();
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(
+      end.x - arrowLength * Math.cos(angle - Math.PI / 8),
+      end.y - arrowLength * Math.sin(angle - Math.PI / 8)
+    );
+    ctx.lineTo(
+      end.x - arrowLength * Math.cos(angle + Math.PI / 8),
+      end.y - arrowLength * Math.sin(angle + Math.PI / 8)
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }, [currentColor, brushSize]);
 
   // Stop drawing
   const stopDrawing = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -207,6 +308,10 @@ export function AnnotationCanvas({
     }
 
     onAnnotation?.(annotationData);
+    
+    // Store the annotation locally for redrawing during previews
+    setStoredAnnotations(prev => [...prev, annotationData]);
+    
     setCurrentPath([]);
     setStartPoint(null);
   }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, onAnnotation, getCanvasCoordinates]);
