@@ -81,6 +81,9 @@ export function AnnotationCanvas({
   const finishCurrentAnnotation = useCallback(() => {
     if (!isDrawing || currentPath.length === 0) return;
     
+    // Only finish pen/highlighter annotations
+    if (currentTool !== 'pen' && currentTool !== 'highlighter') return;
+    
     console.log('Agent: Finishing current annotation with', currentPath.length, 'points');
     
     const annotationData: AnnotationData = {
@@ -167,6 +170,8 @@ export function AnnotationCanvas({
     const coords = { x: coordsResult.x, y: coordsResult.y };
     let annotationData: AnnotationData;
 
+    console.log('Agent: stopDrawing called with coords:', coords, 'currentTool:', currentTool);
+
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       annotationData = {
         type: currentTool,
@@ -174,6 +179,7 @@ export function AnnotationCanvas({
         color: currentColor,
         size: brushSize
       };
+      console.log('Agent: Created pen/highlighter annotation with', annotationData.points?.length, 'points');
     } else if (currentTool === 'arrow' && startPoint) {
       annotationData = {
         type: 'arrow',
@@ -188,6 +194,7 @@ export function AnnotationCanvas({
       if (ctx) {
         drawArrow(ctx, startPoint, coords);
       }
+      console.log('Agent: Created arrow annotation');
     } else if (currentTool === 'circle' && startPoint) {
       const radius = Math.sqrt(
         Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
@@ -206,10 +213,13 @@ export function AnnotationCanvas({
       if (ctx) {
         drawCircle(ctx, startPoint, radius);
       }
+      console.log('Agent: Created circle annotation');
     } else {
+      console.log('Agent: No annotation created - invalid tool or missing startPoint');
       return;
     }
 
+    console.log('Agent: Sending annotation data:', annotationData);
     onAnnotation?.(annotationData);
     setCurrentPath([]);
     setStartPoint(null);
