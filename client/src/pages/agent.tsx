@@ -20,6 +20,11 @@ export default function AdminPortal() {
   const [sessionState, setSessionState] = useState<'lobby' | 'waiting' | 'active'>('lobby');
   const [isFullscreen, setIsFullscreen] = useState(false);
   
+  // Shared annotation state between tools panel and drawing canvas
+  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text'>('pen');
+  const [currentColor, setCurrentColor] = useState('#EF4444');
+  const [brushSize, setBrushSize] = useState(3);
+  
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
@@ -611,6 +616,12 @@ export default function AdminPortal() {
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
+                              currentTool={currentTool}
+                              onToolChange={setCurrentTool}
+                              currentColor={currentColor}
+                              onColorChange={setCurrentColor}
+                              brushSize={brushSize}
+                              onBrushSizeChange={setBrushSize}
                             />
                           </div>
                         </div>
@@ -640,6 +651,12 @@ export default function AdminPortal() {
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           toolsOnly={true}
+                          currentTool={currentTool}
+                          onToolChange={setCurrentTool}
+                          currentColor={currentColor}
+                          onColorChange={setCurrentColor}
+                          brushSize={brushSize}
+                          onBrushSizeChange={setBrushSize}
                         />
                       ) : (
                         <div className="text-center text-gray-500 py-4">

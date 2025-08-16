@@ -26,6 +26,14 @@ interface AnnotationCanvasProps {
   onAnnotation?: (data: AnnotationData) => void;
   className?: string;
   toolsOnly?: boolean;
+  // Props for shared state between tools panel and drawing canvas
+  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text';
+  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text') => void;
+  currentColor?: string;
+  onColorChange?: (color: string) => void;
+  brushSize?: number;
+  onBrushSizeChange?: (size: number) => void;
+  onClearCanvas?: () => void;
 }
 
 export function AnnotationCanvas({ 
@@ -34,16 +42,35 @@ export function AnnotationCanvas({
   isAdmin, 
   onAnnotation,
   className,
-  toolsOnly = false
+  toolsOnly = false,
+  // Shared state props
+  currentTool: propCurrentTool,
+  onToolChange,
+  currentColor: propCurrentColor,
+  onColorChange,
+  brushSize: propBrushSize,
+  onBrushSizeChange,
+  onClearCanvas
 }: AnnotationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
-  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text'>('pen');
-  const [currentColor, setCurrentColor] = useState('#EF4444');
-  const [brushSize, setBrushSize] = useState(3);
+  
+  // Use props for shared state if provided, otherwise local state
+  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text'>('pen');
+  const [localCurrentColor, setLocalCurrentColor] = useState('#EF4444');
+  const [localBrushSize, setLocalBrushSize] = useState(3);
+  
+  const currentTool = propCurrentTool || localCurrentTool;
+  const currentColor = propCurrentColor || localCurrentColor;
+  const brushSize = propBrushSize || localBrushSize;
+  
   const [currentPath, setCurrentPath] = useState<{ x: number; y: number }[]>([]);
   const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [storedAnnotations, setStoredAnnotations] = useState<AnnotationData[]>([]);
+
+  const setCurrentTool = onToolChange || setLocalCurrentTool;
+  const setCurrentColor = onColorChange || setLocalCurrentColor;
+  const setBrushSize = onBrushSizeChange || setLocalBrushSize;
 
   const colors = [
     { name: 'Red', value: '#EF4444' },
@@ -91,7 +118,8 @@ export function AnnotationCanvas({
     }
     setStoredAnnotations([]);
     onAnnotation?.({ type: 'clear', color: '', size: 0 });
-  }, [onAnnotation]);
+    onClearCanvas?.();
+  }, [onAnnotation, onClearCanvas]);
 
   // Function to redraw all stored annotations
   const redrawStoredAnnotations = useCallback((ctx: CanvasRenderingContext2D) => {
