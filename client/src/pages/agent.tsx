@@ -412,24 +412,31 @@ export default function AdminPortal() {
                   </Badge>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-4">
+              <CardContent className="p-2">
                 {remoteStream ? (
                   <div className="relative bg-black rounded-lg overflow-hidden">
-                    {/* Dynamic Video Container - Adapts to actual stream dimensions */}
-                    <div className="relative w-full bg-black rounded-lg overflow-hidden">
+                    {/* Compact Video Container - Fits viewport height */}
+                    <div className="relative w-full bg-black rounded-lg overflow-hidden max-h-[60vh]" style={{ maxWidth: '100%' }}>
                       <video 
                         ref={(video) => {
                           if (video && remoteStream && video.srcObject !== remoteStream) {
                             console.log('🎥 Agent: Setting remote stream:', remoteStream);
                             video.srcObject = remoteStream;
                             
-                            // Dynamically adjust container aspect ratio to match video stream
+                            // Dynamically adjust container to fit viewport while maintaining aspect ratio
                             video.addEventListener('loadedmetadata', () => {
                               const aspectRatio = video.videoWidth / video.videoHeight;
                               const container = video.parentElement;
                               if (container) {
-                                container.style.aspectRatio = aspectRatio.toString();
-                                console.log('🎥 Agent: Set container aspect ratio to', aspectRatio, 'for dimensions', video.videoWidth, 'x', video.videoHeight);
+                                // Calculate optimal size that fits in viewport
+                                const maxHeight = Math.min(window.innerHeight * 0.6, 400); // Max 60% of viewport or 400px
+                                const calculatedWidth = maxHeight * aspectRatio;
+                                
+                                container.style.height = `${maxHeight}px`;
+                                container.style.width = `${calculatedWidth}px`;
+                                container.style.maxWidth = '100%'; // Ensure it doesn't overflow horizontally
+                                
+                                console.log('🎥 Agent: Set container to', calculatedWidth, 'x', maxHeight, 'for aspect ratio', aspectRatio);
                               }
                             }, { once: true });
                           }
