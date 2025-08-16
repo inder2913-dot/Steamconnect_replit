@@ -200,20 +200,14 @@ export default function UserPortal() {
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden overscroll-none">
 
-      {/* Compact header - for non-active sessions */}
+      {/* Clean header - for non-active sessions */}
       {screenState !== 'active-session' && (
-        <div className="bg-white border-b border-gray-200 flex-shrink-0 px-4 py-2">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center space-x-2">
-              <div className="w-6 h-6 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
-                <i className="fas fa-mobile-alt text-white text-xs"></i>
-              </div>
-              <h1 className="text-lg font-bold text-gray-900">AugVue</h1>
+        <div className="bg-white flex-shrink-0 px-4 py-3">
+          <div className="flex items-center space-x-2">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center">
+              <i className="fas fa-eye text-white text-lg"></i>
             </div>
-            
-            <Badge variant={connectionStatus === 'connected' ? 'default' : 'secondary'} className="text-xs px-2 py-1">
-              {connectionStatus}
-            </Badge>
+            <h1 className="text-2xl font-bold text-gray-900">AugVue</h1>
           </div>
         </div>
       )}
