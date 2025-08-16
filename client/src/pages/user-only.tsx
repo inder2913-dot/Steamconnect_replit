@@ -156,8 +156,11 @@ export default function UserOnlyPortal() {
       setScreenState('active-session');
       setConnectionStatus('connected');
       
-      // Start WebRTC connection as the sender (user shares camera to agent)
+      // Notify that sender (user) has joined and will start streaming
       if (socket && currentSession) {
+        socket.emit('join-as-sender');
+        
+        // Start WebRTC connection as the sender (user shares camera to agent)
         const offer = await createOffer();
         socket.emit('offer', {
           sessionId: currentSession.pin,

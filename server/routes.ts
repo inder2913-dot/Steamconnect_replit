@@ -220,8 +220,13 @@ export function registerRoutes(app: Express): Server {
 
     // Simple-stream WebRTC signaling handlers
     socket.on('join-as-sender', () => {
-      console.log('Sender joined (legacy):', socket.id);
-      socket.broadcast.emit('sender-joined');
+      console.log('Sender joined (user starting video):', socket.id);
+      const sessionId = socket.data.sessionPin;
+      if (sessionId) {
+        socket.to(`session-${sessionId}`).emit('sender-joined');
+      } else {
+        socket.broadcast.emit('sender-joined');
+      }
     });
 
     socket.on('join-as-receiver', () => {

@@ -79,7 +79,10 @@ export default function AdminPortal() {
 
     // Set up ICE candidate sending for agent
     const sendIceCandidates = (candidate: RTCIceCandidate) => {
-      socketConnection.emit('ice-candidate', { candidate });
+      socketConnection.emit('ice-candidate', { 
+        sessionId: currentSession?.pin,
+        candidate 
+      });
       console.log('Agent: Sent ICE candidate to user');
     };
     
