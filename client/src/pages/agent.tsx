@@ -491,191 +491,166 @@ export default function AdminPortal() {
         {/* Active Video Session State */}
         {sessionState === 'active' && (
           <div className="space-y-6">
-            {/* Video Stream Display */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  User's Camera Feed
-                  <Badge variant="default" className="bg-green-500">
-                    <div className="w-2 h-2 bg-white rounded-full mr-1 animate-pulse"></div>
-                    Live
-                  </Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className={isFullscreen ? "p-0" : "p-2"}>
-                {remoteStream ? (
-                  <div className={`flex justify-center items-center ${isFullscreen ? 'fixed inset-0 z-50 bg-black video-fullscreen-container' : ''}`}>
-                    {/* Large Video Container - Covers most of viewport */}
-                    <div className={`relative overflow-hidden ${isFullscreen ? '' : 'rounded-lg'}`}>
-                      {/* Fullscreen Toggle Button */}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={async () => {
-                          if (!isFullscreen) {
-                            // Enter fullscreen - get the video element itself
-                            const video = document.querySelector('video') as HTMLVideoElement;
-                            console.log('Attempting fullscreen on video element:', video);
-                            
-                            if (video) {
-                              try {
-                                // Request fullscreen on the video element directly
-                                if (video.requestFullscreen) {
-                                  await video.requestFullscreen();
-                                } else if ((video as any).webkitRequestFullscreen) {
-                                  await (video as any).webkitRequestFullscreen();
-                                } else if ((video as any).mozRequestFullScreen) {
-                                  await (video as any).mozRequestFullScreen();
-                                } else if ((video as any).msRequestFullscreen) {
-                                  await (video as any).msRequestFullscreen();
-                                } else {
-                                  console.warn('No fullscreen API available');
-                                  // Fallback to CSS fullscreen
-                                  setIsFullscreen(true);
-                                  return;
-                                }
-                                console.log('Fullscreen request successful');
-                                setIsFullscreen(true);
-                              } catch (error) {
-                                console.error('Fullscreen failed:', error);
-                                // Fallback to CSS fullscreen
-                                setIsFullscreen(true);
-                              }
-                            } else {
-                              console.warn('Video element not found, using CSS fullscreen');
-                              setIsFullscreen(true);
+            {isFullscreen ? (
+              // Fullscreen mode - single video layout
+              <Card>
+                <CardContent className="p-0">
+                  {remoteStream ? (
+                    <div className="fixed inset-0 z-50 bg-black video-fullscreen-container flex justify-center items-center">
+                      <div className="relative overflow-hidden">
+                        {/* Fullscreen Toggle Button */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setIsFullscreen(false)}
+                          className="absolute top-2 right-2 z-30 bg-black/50 hover:bg-black/70 text-white border-white/20"
+                          data-testid="button-fullscreen-toggle"
+                        >
+                          <Minimize className="w-4 h-4" />
+                        </Button>
+                        
+                        <video 
+                          ref={(video) => {
+                            if (video && remoteStream && video.srcObject !== remoteStream) {
+                              video.srcObject = remoteStream;
                             }
-                          } else {
-                            // Exit fullscreen
-                            console.log('Exiting fullscreen...');
-                            try {
-                              if (document.exitFullscreen) {
-                                await document.exitFullscreen();
-                              } else if ((document as any).webkitExitFullscreen) {
-                                await (document as any).webkitExitFullscreen();
-                              } else if ((document as any).mozCancelFullScreen) {
-                                await (document as any).mozCancelFullScreen();
-                              } else if ((document as any).msExitFullscreen) {
-                                await (document as any).msExitFullscreen();
-                              }
-                              console.log('Fullscreen exit successful');
-                            } catch (error) {
-                              console.error('Exit fullscreen failed:', error);
-                            }
-                            setIsFullscreen(false);
-                          }
-                        }}
-                        className="absolute top-2 right-2 z-30 bg-black/50 hover:bg-black/70 text-white border-white/20"
-                        data-testid="button-fullscreen-toggle"
-                      >
-                        {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-                      </Button>
-                      
-                      <video 
-                        ref={(video) => {
-                          if (video && remoteStream && video.srcObject !== remoteStream) {
-                            console.log('🎥 Agent: Setting remote stream:', remoteStream);
-                            video.srcObject = remoteStream;
-                            
-                            // Function to update video dimensions
-                            const updateVideoDimensions = () => {
-                              const aspectRatio = video.videoWidth / video.videoHeight;
-                              const container = video.parentElement;
-                              if (container) {
-                                let maxHeight, calculatedWidth;
-                                
-                                if (isFullscreen) {
-                                  // Fullscreen: Use entire viewport
-                                  maxHeight = window.innerHeight;
-                                  calculatedWidth = maxHeight * aspectRatio;
-                                } else {
-                                  // Large view: Use 90% of viewport height
-                                  maxHeight = Math.min(window.innerHeight * 0.9, 800);
-                                  calculatedWidth = maxHeight * aspectRatio;
-                                }
-                                
-                                // Set exact dimensions to match video content
-                                container.style.height = `${maxHeight}px`;
-                                container.style.width = `${calculatedWidth}px`;
-                                video.style.width = `${calculatedWidth}px`;
-                                video.style.height = `${maxHeight}px`;
-                                
-                                console.log('🎥 Agent: Set container to', calculatedWidth, 'x', maxHeight, 'fullscreen:', isFullscreen);
-                              }
-                            };
-
-                            // Update dimensions when video loads
-                            video.addEventListener('loadedmetadata', updateVideoDimensions, { once: true });
-                            
-                            // Store update function for external calls
-                            (video as any).updateDimensions = updateVideoDimensions;
-                          }
-                        }}
-                        autoPlay
-                        playsInline
-                        muted
-                        className={isFullscreen ? '' : 'rounded-lg'}
-                        style={{
-                          objectFit: isFullscreen ? 'contain' : 'cover', // Contain in fullscreen to show full video
-                          objectPosition: 'center',
-                          backgroundColor: 'transparent', // Ensure no background fade
-                          filter: 'none' // Remove any filters that might cause fading
-                        }}
-                      />
-                      {/* Annotation Canvas Overlay - perfectly aligned with video content */}
-                      <AnnotationCanvas
-                        width={1920}
-                        height={1080}
-                        isAdmin={true}
-                        onAnnotation={handleAnnotation}
-                        className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
-                    <div className="text-center text-gray-500">
-                      <div className="text-4xl mb-2">📱</div>
-                      <p>Waiting for user to connect camera...</p>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Annotation Controls - Reference Style */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Annotation Tools</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {isVideoSessionActive && remoteStream ? (
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
-                      <div className="flex items-center space-x-2">
-                        <i className="fas fa-pencil-alt text-primary"></i>
-                        <span className="text-sm text-gray-600">Draw directly on the video above</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <i className="fas fa-signal text-green-500"></i>
-                        <span className="text-sm text-gray-600">Annotations Synced</span>
+                          }}
+                          autoPlay
+                          playsInline
+                          muted
+                          style={{ objectFit: 'contain', objectPosition: 'center' }}
+                        />
+                        
+                        {/* Annotation Canvas Overlay */}
+                        <AnnotationCanvas
+                          width={1920}
+                          height={1080}
+                          isAdmin={true}
+                          onAnnotation={handleAnnotation}
+                          className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
+                        />
                       </div>
                     </div>
-                    <Button 
-                      onClick={handleClearAnnotations}
-                      variant="outline"
-                      size="sm"
-                    >
-                      Clear All
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="text-center text-gray-500 py-4">
-                    <p className="text-sm">Annotation tools will appear when user connects</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                  ) : (
+                    <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
+                      <div className="text-center text-gray-500">
+                        <div className="text-4xl mb-2">📱</div>
+                        <p>Waiting for user to connect camera...</p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ) : (
+              // Normal mode - side-by-side layout
+              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                {/* Main Video Feed - Takes 3/4 width on large screens */}
+                <div className="lg:col-span-3">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center justify-between">
+                        User's Camera Feed
+                        <Badge variant="default" className="bg-green-500">
+                          <div className="w-2 h-2 bg-white rounded-full mr-1 animate-pulse"></div>
+                          Live
+                        </Badge>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-2">
+                      {remoteStream ? (
+                        <div className="flex justify-center items-center">
+                          <div className="relative overflow-hidden rounded-lg">
+                            {/* Fullscreen Toggle Button */}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setIsFullscreen(true)}
+                              className="absolute top-2 right-2 z-30 bg-black/50 hover:bg-black/70 text-white border-white/20"
+                              data-testid="button-fullscreen-toggle"
+                            >
+                              <Maximize className="w-4 h-4" />
+                            </Button>
+                            
+                            <video 
+                              ref={(video) => {
+                                if (video && remoteStream && video.srcObject !== remoteStream) {
+                                  video.srcObject = remoteStream;
+                                  
+                                  const updateVideoDimensions = () => {
+                                    const aspectRatio = video.videoWidth / video.videoHeight;
+                                    const container = video.parentElement;
+                                    if (container) {
+                                      const maxHeight = Math.min(window.innerHeight * 0.7, 600);
+                                      const calculatedWidth = maxHeight * aspectRatio;
+                                      
+                                      container.style.height = `${maxHeight}px`;
+                                      container.style.width = `${calculatedWidth}px`;
+                                      video.style.width = `${calculatedWidth}px`;
+                                      video.style.height = `${maxHeight}px`;
+                                    }
+                                  };
+
+                                  video.addEventListener('loadedmetadata', updateVideoDimensions, { once: true });
+                                }
+                              }}
+                              autoPlay
+                              playsInline
+                              muted
+                              className="rounded-lg"
+                              style={{
+                                objectFit: 'cover',
+                                objectPosition: 'center',
+                                backgroundColor: 'transparent'
+                              }}
+                            />
+                            
+                            {/* Annotation Canvas Overlay */}
+                            <AnnotationCanvas
+                              width={1920}
+                              height={1080}
+                              isAdmin={true}
+                              onAnnotation={handleAnnotation}
+                              className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
+                          <div className="text-center text-gray-500">
+                            <div className="text-4xl mb-2">📱</div>
+                            <p>Waiting for user to connect camera...</p>
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+                
+                {/* Annotation Tools Side Panel - Takes 1/4 width on large screens */}
+                <div className="lg:col-span-1">
+                  <Card className="h-fit sticky top-4">
+                    <CardHeader>
+                      <CardTitle className="text-lg">Annotation Tools</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-4">
+                      {isVideoSessionActive && remoteStream ? (
+                        <AnnotationCanvas
+                          width={1920}
+                          height={1080}
+                          isAdmin={true}
+                          onAnnotation={handleAnnotation}
+                          toolsOnly={true}
+                        />
+                      ) : (
+                        <div className="text-center text-gray-500 py-4">
+                          <p className="text-sm">Tools appear when user connects</p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
