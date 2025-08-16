@@ -38,38 +38,35 @@ export default function UserOnlyPortal() {
     (window as any).sendIceCandidate = (candidate: RTCIceCandidate) => {
       if (currentSession) {
         console.log('Sending ICE candidate to session:', currentSession.pin);
-        socket.emit('ice-candidate', {
-          sessionId: currentSession.pin,
-          candidate
+        socket.emit('webrtc-signal', {
+          type: 'webrtc-signal',
+          data: {
+            type: 'ice-candidate',
+            candidate
+          },
+          from: 'user',
+          sessionId: currentSession.pin
         });
       }
     };
 
-    // Handle WebRTC signaling
-    socket.on('offer', async (data) => {
-      console.log('Received offer:', data);
+    // Handle WebRTC signaling via unified approach
+    socket.on('webrtc-signal', async (message) => {
+      console.log('User: Received WebRTC signal:', message);
+      
       try {
-        const answer = await createAnswer();
-        socket.emit('answer', {
-          sessionId: currentSession?.pin,
-          answer
-        });
+        if (message.data.type === 'answer' && message.from === 'admin') {
+          console.log('User: Received answer from admin');
+          await setRemoteDescription(message.data.answer);
+          console.log('✅ Answer processed successfully');
+          
+        } else if (message.data.type === 'ice-candidate') {
+          console.log('User: Received ICE candidate from admin');
+          await addIceCandidate(message.data.candidate);
+          console.log('✅ ICE candidate processed successfully');
+        }
       } catch (error) {
-        console.error('Error creating answer:', error);
-      }
-    });
-
-    socket.on('answer', async (data) => {
-      console.log('Received answer:', data);
-      // Users typically don't receive answers (they receive offers)
-    });
-
-    socket.on('ice-candidate', async (data) => {
-      console.log('Received ICE candidate:', data);
-      try {
-        await addIceCandidate(data.candidate);
-      } catch (error) {
-        console.error('Error adding ICE candidate:', error);
+        console.error('Failed to handle WebRTC signal:', error);
       }
     });
 
@@ -156,16 +153,19 @@ export default function UserOnlyPortal() {
       setScreenState('active-session');
       setConnectionStatus('connected');
       
-      // Notify that sender (user) has joined and will start streaming
+      // Start WebRTC connection as the sender (user shares camera to agent)
       if (socket && currentSession) {
-        socket.emit('join-as-sender');
-        
-        // Start WebRTC connection as the sender (user shares camera to agent)
         const offer = await createOffer();
-        socket.emit('offer', {
-          sessionId: currentSession.pin,
-          offer
+        socket.emit('webrtc-signal', {
+          type: 'webrtc-signal',
+          data: {
+            type: 'offer',
+            offer
+          },
+          from: 'user',
+          sessionId: currentSession.pin
         });
+        console.log('User: Sent WebRTC offer to agent');
       }
     } catch (error) {
       console.error('Camera permission denied:', error);

@@ -47,25 +47,21 @@ export function useWebRTC(): UseWebRTCReturn {
       }
     };
 
-    // Handle remote stream
+    // Handle remote stream - working implementation from reference
     peerConnection.ontrack = (event) => {
-      console.log('Remote track received:', event);
-      console.log('Event streams:', event.streams);
-      console.log('Event track:', event.track);
+      console.log('🎥 ONTRACK EVENT FIRED!', event);
+      console.log('Track kind:', event.track.kind, 'enabled:', event.track.enabled);
+      console.log('Streams count:', event.streams.length);
       
-      if (event.streams && event.streams.length > 0) {
-        const [stream] = event.streams;
-        console.log('Setting remote stream from event.streams:', stream);
-        console.log('Stream tracks:', stream.getTracks());
-        setRemoteStream(stream);
-      } else {
-        // Create a new stream from the track if no streams are provided
-        console.log('Creating new stream from track');
-        const stream = new MediaStream([event.track]);
-        console.log('Created stream:', stream);
-        console.log('Stream tracks:', stream.getTracks());
-        setRemoteStream(stream);
-      }
+      const [stream] = event.streams;
+      console.log('Remote stream received:', {
+        id: stream.id,
+        active: stream.active,
+        tracks: stream.getTracks().length
+      });
+      
+      setRemoteStream(stream);
+      console.log('✅ Remote stream set in state');
     };
 
     // Handle connection state changes
@@ -219,5 +215,7 @@ export function useWebRTC(): UseWebRTCReturn {
     setRemoteDescription,
     addIceCandidate,
     cleanup,
+    createPeerConnection,
+    peerConnectionRef,
   };
 }

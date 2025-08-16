@@ -22,7 +22,7 @@ export default function AdminPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
-  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate } = useWebRTC();
+  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate, createPeerConnection, peerConnectionRef } = useWebRTC();
 
   // Initialize socket connection
   useEffect(() => {
@@ -46,18 +46,46 @@ export default function AdminPortal() {
       socketConnection.emit('join-as-receiver');
     });
 
-    socketConnection.on('offer', async (data) => {
-      console.log('Agent: Received WebRTC offer from user', data);
+    // Handle WebRTC signaling via Socket.IO
+    socketConnection.on('webrtc-signal', async (message) => {
+      console.log('Agent: Received WebRTC signal:', message);
+      
       try {
-        await setRemoteDescription(data.offer);
-        const answer = await createAnswer();
-        socketConnection.emit('answer', {
-          sessionId: data.sessionId,
-          answer
-        });
-        console.log('Agent: Sent WebRTC answer back to user');
+        if (message.data.type === 'offer' && message.from === 'user') {
+          console.log('=== ADMIN RECEIVED OFFER ===');
+          console.log('Offer SDP preview:', message.data.offer.sdp?.substring(0, 200) + '...');
+          
+          const peerConnection = peerConnectionRef.current || createPeerConnection();
+          peerConnectionRef.current = peerConnection;
+          
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(message.data.offer));
+          console.log('✅ Remote description set successfully');
+          
+          const answer = await peerConnection.createAnswer();
+          await peerConnection.setLocalDescription(answer);
+          console.log('✅ Answer created and set as local description');
+          
+          socketConnection.emit('webrtc-signal', {
+            type: 'webrtc-signal',
+            data: {
+              type: 'answer',
+              answer
+            },
+            from: 'admin',
+            sessionId: currentSession?.pin
+          });
+          console.log('✅ Answer sent successfully via Socket.IO');
+          
+        } else if (message.data.type === 'ice-candidate') {
+          console.log('Agent: Received ICE candidate from user');
+          const peerConnection = peerConnectionRef.current;
+          if (peerConnection && message.data.candidate) {
+            await peerConnection.addIceCandidate(new RTCIceCandidate(message.data.candidate));
+            console.log('✅ ICE candidate added successfully');
+          }
+        }
       } catch (error) {
-        console.error('Failed to handle offer:', error);
+        console.error('Failed to handle WebRTC signal:', error);
       }
     });
 
@@ -67,21 +95,16 @@ export default function AdminPortal() {
       setUserCounts(counts);
     });
 
-    // Handle ICE candidates from user
-    socketConnection.on('ice-candidate', async (data) => {
-      console.log('Agent: Received ICE candidate from user');
-      try {
-        await addIceCandidate(data.candidate);
-      } catch (error) {
-        console.error('Failed to add ICE candidate:', error);
-      }
-    });
-
     // Set up ICE candidate sending for agent
     const sendIceCandidates = (candidate: RTCIceCandidate) => {
-      socketConnection.emit('ice-candidate', { 
-        sessionId: currentSession?.pin,
-        candidate 
+      socketConnection.emit('webrtc-signal', { 
+        type: 'webrtc-signal',
+        data: {
+          type: 'ice-candidate',
+          candidate
+        },
+        from: 'admin',
+        sessionId: currentSession?.pin
       });
       console.log('Agent: Sent ICE candidate to user');
     };

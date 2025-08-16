@@ -234,34 +234,19 @@ export function registerRoutes(app: Express): Server {
       socket.broadcast.emit('receiver-joined');
     });
 
-    // WebRTC signaling - scoped to session
-    socket.on('offer', (data) => {
-      console.log('Relaying offer from sender to receiver', data);
-      const sessionId = data.sessionId || socket.data.sessionPin;
+    // WebRTC signaling - unified approach like working reference
+    socket.on('webrtc-signal', (message) => {
+      console.log('Forwarding WebRTC signal:', message.data?.type, 'from:', message.from, 'in session:', message.sessionId);
+      const sessionId = message.sessionId || socket.data.sessionPin;
+      
       if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('offer', data);
+        socket.to(`session-${sessionId}`).emit('webrtc-signal', {
+          type: 'webrtc-signal',
+          data: message.data,
+          from: message.from
+        });
       } else {
-        socket.broadcast.emit('offer', data);
-      }
-    });
-
-    socket.on('answer', (data) => {
-      console.log('Relaying answer from receiver to sender', data);
-      const sessionId = data.sessionId || socket.data.sessionPin;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('answer', data);
-      } else {
-        socket.broadcast.emit('answer', data);
-      }
-    });
-
-    socket.on('ice-candidate', (data) => {
-      console.log('Relaying ICE candidate', data);
-      const sessionId = data.sessionId || socket.data.sessionPin;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('ice-candidate', data);
-      } else {
-        socket.broadcast.emit('ice-candidate', data);
+        console.error('Socket not in session, cannot forward WebRTC signal');
       }
     });
 
