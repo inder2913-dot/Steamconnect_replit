@@ -48,7 +48,8 @@ export default function AdminPortal() {
 
     // Handle WebRTC signaling via Socket.IO
     socketConnection.on('webrtc-signal', async (message) => {
-      console.log('Agent: Received WebRTC signal:', message);
+      console.log('🔥 Agent: Received WebRTC signal:', message);
+      console.log('🔥 Message type:', message.data?.type, 'from:', message.from);
       
       try {
         if (message.data.type === 'offer' && message.from === 'user') {
@@ -198,13 +199,14 @@ export default function AdminPortal() {
   };
 
   const handleJoinSession = (session: any) => {
-    console.log('Agent starting session as host with PIN:', session.pin);
+    console.log('🚀 Agent starting session as host with PIN:', session.pin);
     setCurrentSession(session);
     setSessionState('active');
     setIsVideoSessionActive(true);
     
     // Join the session room as host
     if (socket) {
+      console.log('🔗 Emitting join-session event for agent...');
       socket.emit('join-session', {
         sessionId: session.pin,
         role: 'host',
@@ -213,7 +215,10 @@ export default function AdminPortal() {
       
       // Important: Join as receiver to prepare for incoming video
       socket.emit('join-as-receiver');
-      console.log('Agent joined session room as host and receiver:', session.pin);
+      console.log('✅ Agent joined session room as host and receiver:', session.pin);
+      console.log('🎯 Agent should now receive webrtc-signal events for session:', session.pin);
+    } else {
+      console.error('❌ No socket connection available!');
     }
     
     toast({
