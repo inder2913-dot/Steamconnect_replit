@@ -463,20 +463,28 @@ export default function AdminPortal() {
                         size="sm"
                         onClick={async () => {
                           if (!isFullscreen) {
-                            // Enter fullscreen on the main container
-                            const videoContainer = document.querySelector('.video-fullscreen-container') as HTMLElement;
-                            if (videoContainer) {
+                            // Enter fullscreen - get the video element itself
+                            const video = document.querySelector('video') as HTMLVideoElement;
+                            console.log('Attempting fullscreen on video element:', video);
+                            
+                            if (video) {
                               try {
-                                // Try different fullscreen methods for better browser support
-                                if (videoContainer.requestFullscreen) {
-                                  await videoContainer.requestFullscreen();
-                                } else if ((videoContainer as any).webkitRequestFullscreen) {
-                                  await (videoContainer as any).webkitRequestFullscreen();
-                                } else if ((videoContainer as any).mozRequestFullScreen) {
-                                  await (videoContainer as any).mozRequestFullScreen();
-                                } else if ((videoContainer as any).msRequestFullscreen) {
-                                  await (videoContainer as any).msRequestFullscreen();
+                                // Request fullscreen on the video element directly
+                                if (video.requestFullscreen) {
+                                  await video.requestFullscreen();
+                                } else if ((video as any).webkitRequestFullscreen) {
+                                  await (video as any).webkitRequestFullscreen();
+                                } else if ((video as any).mozRequestFullScreen) {
+                                  await (video as any).mozRequestFullScreen();
+                                } else if ((video as any).msRequestFullscreen) {
+                                  await (video as any).msRequestFullscreen();
+                                } else {
+                                  console.warn('No fullscreen API available');
+                                  // Fallback to CSS fullscreen
+                                  setIsFullscreen(true);
+                                  return;
                                 }
+                                console.log('Fullscreen request successful');
                                 setIsFullscreen(true);
                               } catch (error) {
                                 console.error('Fullscreen failed:', error);
@@ -484,10 +492,12 @@ export default function AdminPortal() {
                                 setIsFullscreen(true);
                               }
                             } else {
+                              console.warn('Video element not found, using CSS fullscreen');
                               setIsFullscreen(true);
                             }
                           } else {
                             // Exit fullscreen
+                            console.log('Exiting fullscreen...');
                             try {
                               if (document.exitFullscreen) {
                                 await document.exitFullscreen();
@@ -498,6 +508,7 @@ export default function AdminPortal() {
                               } else if ((document as any).msExitFullscreen) {
                                 await (document as any).msExitFullscreen();
                               }
+                              console.log('Fullscreen exit successful');
                             } catch (error) {
                               console.error('Exit fullscreen failed:', error);
                             }
