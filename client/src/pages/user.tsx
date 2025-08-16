@@ -222,7 +222,7 @@ export default function UserPortal() {
 
       {/* Content Container - Hidden during active session */}
       {screenState !== 'active-session' && (
-        <div className="w-full max-w-md mx-auto px-4 py-8 bg-yellow-100">
+        <div className="w-full max-w-md mx-auto px-6 py-8">
           {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
@@ -341,12 +341,13 @@ export default function UserPortal() {
                     autoPlay
                     muted
                     playsInline
-                    className="w-full h-full object-contain bg-black"
+                    className="w-full h-full bg-black"
                     style={{
                       transform: 'scaleX(-1)', // Mirror like front camera
+                      objectFit: 'contain', // Show full video without cropping
                       objectPosition: 'center',
-                      maxWidth: '100vw',
-                      maxHeight: '100vh'
+                      width: '100%',
+                      height: '100%'
                     }}
                   />
                   
