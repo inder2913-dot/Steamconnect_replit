@@ -200,13 +200,19 @@ export default function AdminPortal() {
   };
 
   const handleJoinSession = (session: any) => {
+    console.log('User starting session as host with PIN:', session.pin);
     setCurrentSession(session);
     setSessionState('active');
     setIsVideoSessionActive(true);
     
-    // Join as host in socket room and start video immediately
+    // Join the session room as host
     if (socket) {
-      socket.emit('join-as-host', session.pin);
+      socket.emit('join-session', {
+        sessionId: session.pin,
+        role: 'host',
+        userId: `admin-${Date.now()}`
+      });
+      console.log('Agent joined session room:', session.pin);
     }
     
     toast({
