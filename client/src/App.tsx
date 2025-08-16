@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Camera, AlertCircle, CheckCircle } from "lucide-react";
 import AdminPortal from "@/pages/agent";
 import UserPortal from "@/pages/user";
+import UserOnlyPortal from "@/pages/user-only";
 import NotFound from "@/pages/not-found";
 
 function App() {
@@ -202,7 +203,7 @@ Stream details:
               <AdminPortal />
             </Route>
             <Route path="/user">
-              <UserPortal />
+              <UserOnlyPortal />
             </Route>
             <Route path="/">
               {currentView === 'admin' ? <AdminPortal /> : <UserPortal />}
