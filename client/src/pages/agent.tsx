@@ -566,7 +566,7 @@ export default function AdminPortal() {
                         muted
                         className="rounded-lg"
                         style={{
-                          objectFit: 'cover', // Fill exactly without black bars
+                          objectFit: isFullscreen ? 'contain' : 'cover', // Contain in fullscreen to show full video
                           objectPosition: 'center'
                         }}
                       />
