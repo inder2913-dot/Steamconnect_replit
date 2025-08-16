@@ -94,16 +94,13 @@ export function useWebRTC(): UseWebRTCReturn {
 
       setLocalStream(stream);
 
-      // Add tracks to peer connection
-      const peerConnection = createPeerConnection();
-      stream.getTracks().forEach((track) => {
-        peerConnection.addTrack(track, stream);
-      });
+      // Don't auto-add tracks here - wait for createOffer or setRemoteDescription
+      console.log('✅ Local stream started successfully');
     } catch (error) {
       console.error('Error accessing media devices:', error);
       throw error;
     }
-  }, [createPeerConnection]);
+  }, []);
 
   const stopLocalStream = useCallback(() => {
     if (localStream) {
@@ -114,7 +111,12 @@ export function useWebRTC(): UseWebRTCReturn {
 
   const createOffer = useCallback(async () => {
     console.log('🔧 Creating offer...');
-    const peerConnection = createPeerConnection();
+    let peerConnection = peerConnectionRef.current;
+    
+    if (!peerConnection) {
+      peerConnection = createPeerConnection();
+      peerConnectionRef.current = peerConnection;
+    }
     
     // Add local stream tracks if available
     if (localStream) {
@@ -157,8 +159,12 @@ export function useWebRTC(): UseWebRTCReturn {
 
   const setRemoteDescription = useCallback(async (description: RTCSessionDescriptionInit) => {
     console.log('🔧 Setting remote description:', description.type);
-    const peerConnection = createPeerConnection();
-    peerConnectionRef.current = peerConnection;
+    let peerConnection = peerConnectionRef.current;
+    
+    if (!peerConnection) {
+      peerConnection = createPeerConnection();
+      peerConnectionRef.current = peerConnection;
+    }
     
     await peerConnection.setRemoteDescription(description);
     console.log('✅ Remote description set successfully');
