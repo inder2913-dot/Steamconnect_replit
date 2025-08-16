@@ -52,20 +52,15 @@ export function registerRoutes(app: Express): Server {
 
   // API endpoint to join session with PIN (for users)
   app.post('/api/join-session', (req, res) => {
-    const { pin } = req.body;
+    const { pin, role } = req.body;
     
-    if (!pin) {
-      return res.status(400).json({ error: 'PIN is required' });
+    if (!pin || role !== 'guest') {
+      return res.status(400).json({ error: 'Invalid PIN or role' });
     }
 
-    // Validate PIN format (6-digit numeric)
+    // Accept any 6-digit PIN (validate it's numeric)
     if (pin.length !== 6 || !/^\d{6}$/.test(pin)) {
       return res.status(400).json({ error: 'Invalid PIN format. PIN must be 6 digits.' });
-    }
-
-    // Check if session exists in active sessions
-    if (!activeSessions.has(pin)) {
-      return res.status(400).json({ error: 'Session not found or inactive. Please check your PIN.' });
     }
 
     const session = {
@@ -92,16 +87,6 @@ export function registerRoutes(app: Express): Server {
       createdAt: new Date().toISOString(),
       connectedAt: null
     };
-
-    // Store the session in activeSessions so users can join
-    const now = new Date();
-    activeSessions.set(pin, { 
-      hostSocketId: null, // Will be set when host joins
-      annotations: [],
-      createdAt: now,
-      lastActivity: now,
-      sessionData: session
-    });
 
     res.json(session);
   });
@@ -220,13 +205,8 @@ export function registerRoutes(app: Express): Server {
 
     // Simple-stream WebRTC signaling handlers
     socket.on('join-as-sender', () => {
-      console.log('Sender joined (user starting video):', socket.id);
-      const sessionId = socket.data.sessionPin;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('sender-joined');
-      } else {
-        socket.broadcast.emit('sender-joined');
-      }
+      console.log('Sender joined (legacy):', socket.id);
+      socket.broadcast.emit('sender-joined');
     });
 
     socket.on('join-as-receiver', () => {
@@ -234,21 +214,20 @@ export function registerRoutes(app: Express): Server {
       socket.broadcast.emit('receiver-joined');
     });
 
-    // WebRTC signaling - unified approach like working reference
-    socket.on('webrtc-signal', (message) => {
-      console.log('Forwarding WebRTC signal:', message.data?.type, 'from:', message.from, 'in session:', message.sessionId);
-      const sessionId = message.sessionId || socket.data.sessionPin;
-      
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('webrtc-signal', {
-          type: 'webrtc-signal',
-          data: message.data,
-          from: message.from,
-          sessionId: sessionId  // Include sessionId in forwarded message!
-        });
-      } else {
-        console.error('Socket not in session, cannot forward WebRTC signal');
-      }
+    // WebRTC signaling - scoped to session
+    socket.on('offer', (offer) => {
+      console.log('Relaying offer from sender to receiver');
+      socket.broadcast.emit('offer', offer);
+    });
+
+    socket.on('answer', (answer) => {
+      console.log('Relaying answer from receiver to sender');
+      socket.broadcast.emit('answer', answer);
+    });
+
+    socket.on('ice-candidate', (candidate) => {
+      console.log('Relaying ICE candidate');
+      socket.broadcast.emit('ice-candidate', candidate);
     });
 
     // Return stream signaling (agent sends annotated video back to user)

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,12 +17,11 @@ export default function AdminPortal() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [sessionState, setSessionState] = useState<'lobby' | 'waiting' | 'active'>('lobby');
-  const [userCounts, setUserCounts] = useState<{hosts: number, guests: number}>({hosts: 0, guests: 0});
   
   const { toast } = useToast();
 
   // WebRTC connection using our working hook
-  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate, createPeerConnection, peerConnectionRef } = useWebRTC();
+  const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate } = useWebRTC();
 
   // Initialize socket connection
   useEffect(() => {
@@ -46,66 +45,32 @@ export default function AdminPortal() {
       socketConnection.emit('join-as-receiver');
     });
 
-    // Handle WebRTC signaling via Socket.IO
-    socketConnection.on('webrtc-signal', async (message) => {
-      console.log('🔥 Agent: Received WebRTC signal:', message);
-      console.log('🔥 Message type:', message.data?.type, 'from:', message.from);
-      
+    socketConnection.on('offer', async (offer) => {
+      console.log('Agent: Received WebRTC offer from user');
       try {
-        if (message.data.type === 'offer' && message.from === 'user') {
-          console.log('=== ADMIN RECEIVED OFFER ===');
-          console.log('Offer SDP preview:', message.data.offer.sdp?.substring(0, 200) + '...');
-          
-          // Simple WebRTC logic - just use setRemoteDescription from hook
-          await setRemoteDescription(message.data.offer);
-          console.log('✅ Remote description set successfully');
-          
-          const answer = await createAnswer();
-          console.log('✅ Answer created and set as local description');
-          
-          // Use sessionId from the incoming message to ensure proper routing
-          const sessionPin = message.sessionId;
-          socketConnection.emit('webrtc-signal', {
-            type: 'webrtc-signal',
-            data: {
-              type: 'answer',
-              answer
-            },
-            from: 'admin',
-            sessionId: sessionPin
-          });
-          console.log('✅ Answer sent to session:', sessionPin);
-          console.log('✅ Answer sent successfully via Socket.IO');
-          
-        } else if (message.data.type === 'ice-candidate') {
-          console.log('Agent: Received ICE candidate from user');
-          await addIceCandidate(message.data.candidate);
-          console.log('✅ ICE candidate added successfully');
-        }
+        await setRemoteDescription(offer);
+        const answer = await createAnswer();
+        socketConnection.emit('answer', answer);
+        console.log('Agent: Sent WebRTC answer back to user');
       } catch (error) {
-        console.error('Failed to handle WebRTC signal:', error);
+        console.error('Failed to handle offer:', error);
       }
     });
 
-    // Handle user count updates
-    socketConnection.on('user-count', (counts) => {
-      console.log('Agent: User count updated:', counts);
-      setUserCounts(counts);
+    // Handle ICE candidates from user
+    socketConnection.on('ice-candidate', async (data) => {
+      console.log('Agent: Received ICE candidate from user');
+      try {
+        await addIceCandidate(data.candidate);
+      } catch (error) {
+        console.error('Failed to add ICE candidate:', error);
+      }
     });
 
-    // Set up ICE candidate sending for agent (will be updated when currentSession changes)
+    // Set up ICE candidate sending for agent
     const sendIceCandidates = (candidate: RTCIceCandidate) => {
-      const sessionPin = currentSession?.pin;
-      socketConnection.emit('webrtc-signal', { 
-        type: 'webrtc-signal',
-        data: {
-          type: 'ice-candidate',
-          candidate
-        },
-        from: 'admin',
-        sessionId: sessionPin
-      });
-      console.log('Agent: Sent ICE candidate to session:', sessionPin);
+      socketConnection.emit('ice-candidate', { candidate });
+      console.log('Agent: Sent ICE candidate to user');
     };
     
     // Store function globally for WebRTC hook to use
@@ -142,12 +107,18 @@ export default function AdminPortal() {
     },
     onSuccess: (session: any) => {
       console.log('Agent: Session created:', session.pin);
-      // Don't auto-set session or change state - keep admin in dashboard
+      setCurrentSession(session);
+      setSessionState('waiting');
       queryClient.invalidateQueries({ queryKey: ['/api/sessions'] });
       toast({
         title: 'Session Created',
         description: `Session PIN: ${session.pin}. Share this with the user.`
       });
+      
+      // Join session via Socket
+      if (socket) {
+        socket.emit('host-session', session.pin);
+      }
     },
     onError: (error: any) => {
       toast({
@@ -195,35 +166,6 @@ export default function AdminPortal() {
     createSessionMutation.mutate({
       sessionType: 'Hardware Troubleshooting',
       estimatedDuration: '30 minutes'
-    });
-  };
-
-  const handleJoinSession = (session: any) => {
-    console.log('🚀 Agent starting session as host with PIN:', session.pin);
-    setCurrentSession(session);
-    setSessionState('active');
-    setIsVideoSessionActive(true);
-    
-    // Join the session room as host
-    if (socket) {
-      console.log('🔗 Emitting join-session event for agent...');
-      socket.emit('join-session', {
-        sessionId: session.pin,
-        role: 'host',
-        userId: `admin-${Date.now()}`
-      });
-      
-      // Important: Join as receiver to prepare for incoming video
-      socket.emit('join-as-receiver');
-      console.log('✅ Agent joined session room as host and receiver:', session.pin);
-      console.log('🎯 Agent should now receive webrtc-signal events for session:', session.pin);
-    } else {
-      console.error('❌ No socket connection available!');
-    }
-    
-    toast({
-      title: 'Joined Session',
-      description: `Now hosting session ${session.pin}. Waiting for user video feed.`
     });
   };
 
@@ -395,54 +337,21 @@ export default function AdminPortal() {
                   <div className="space-y-3">
                     {activeSessions.map((session: any) => (
                       <div key={session.pin} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-3">
-                            <span className="font-mono font-semibold text-lg">{session.pin}</span>
-                            {currentSession?.pin === session.pin && (
-                              <Badge variant="default" className="bg-green-500">
-                                <i className="fas fa-video mr-1"></i>
-                                Hosting
-                              </Badge>
-                            )}
-                          </div>
+                        <div>
+                          <span className="font-mono font-semibold text-lg">{session.pin}</span>
                           <p className="text-sm text-gray-500">
                             Created: {new Date(session.createdAt).toLocaleTimeString()}
                           </p>
-                          {currentSession?.pin === session.pin && userCounts.guests > 0 && (
-                            <p className="text-sm text-green-600 mt-1">
-                              <i className="fas fa-user mr-1"></i>
-                              {userCounts.guests} user{userCounts.guests !== 1 ? 's' : ''} connected
-                            </p>
-                          )}
                         </div>
                         <div className="flex items-center space-x-3">
                           <Badge variant="outline">{session.status}</Badge>
-                          {currentSession?.pin === session.pin ? (
-                            <Button
-                              onClick={() => {
-                                setCurrentSession(null);
-                                setSessionState('lobby');
-                                setIsVideoSessionActive(false);
-                                if (socket) {
-                                  socket.emit('end-session', { sessionId: session.pin });
-                                }
-                              }}
-                              size="sm"
-                              variant="destructive"
-                            >
-                              <i className="fas fa-sign-out-alt mr-2"></i>
-                              End Session
-                            </Button>
-                          ) : (
-                            <Button
-                              onClick={() => handleJoinSession(session)}
-                              size="sm"
-                              variant="default"
-                            >
-                              <i className="fas fa-sign-in-alt mr-2"></i>
-                              Join Session
-                            </Button>
-                          )}
+                          <Button
+                            onClick={() => setCurrentSession(session)}
+                            size="sm"
+                            variant="outline"
+                          >
+                            Join
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -475,29 +384,6 @@ export default function AdminPortal() {
                   <p className="text-sm text-green-600 mt-2">
                     User can enter this PIN to join the session
                   </p>
-                </div>
-
-                {/* User Status Indicator */}
-                <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg mb-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className={`w-3 h-3 rounded-full ${userCounts.guests > 0 ? 'bg-green-500 animate-pulse' : 'bg-gray-300'}`}></div>
-                      <div>
-                        <p className="font-medium text-blue-900">
-                          {userCounts.guests > 0 ? 'User Connected' : 'Waiting for User'}
-                        </p>
-                        <p className="text-sm text-blue-700">
-                          {userCounts.guests} user{userCounts.guests !== 1 ? 's' : ''} in session
-                        </p>
-                      </div>
-                    </div>
-                    {userCounts.guests > 0 && (
-                      <Badge variant="default" className="bg-green-500">
-                        <i className="fas fa-check mr-1"></i>
-                        Ready
-                      </Badge>
-                    )}
-                  </div>
                 </div>
                 
                 <Button 

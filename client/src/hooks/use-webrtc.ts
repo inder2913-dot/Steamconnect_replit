@@ -10,8 +10,6 @@ interface UseWebRTCReturn {
   setRemoteDescription: (description: RTCSessionDescriptionInit) => Promise<void>;
   addIceCandidate: (candidate: RTCIceCandidateInit) => Promise<void>;
   cleanup: () => void;
-  createPeerConnection: () => RTCPeerConnection;
-  peerConnectionRef: React.MutableRefObject<RTCPeerConnection | null>;
 }
 
 export function useWebRTC(): UseWebRTCReturn {
@@ -49,21 +47,25 @@ export function useWebRTC(): UseWebRTCReturn {
       }
     };
 
-    // Handle remote stream - working implementation from reference
+    // Handle remote stream
     peerConnection.ontrack = (event) => {
-      console.log('🎥 ONTRACK EVENT FIRED!', event);
-      console.log('Track kind:', event.track.kind, 'enabled:', event.track.enabled);
-      console.log('Streams count:', event.streams.length);
+      console.log('Remote track received:', event);
+      console.log('Event streams:', event.streams);
+      console.log('Event track:', event.track);
       
-      const [stream] = event.streams;
-      console.log('Remote stream received:', {
-        id: stream.id,
-        active: stream.active,
-        tracks: stream.getTracks().length
-      });
-      
-      setRemoteStream(stream);
-      console.log('✅ Remote stream set in state');
+      if (event.streams && event.streams.length > 0) {
+        const [stream] = event.streams;
+        console.log('Setting remote stream from event.streams:', stream);
+        console.log('Stream tracks:', stream.getTracks());
+        setRemoteStream(stream);
+      } else {
+        // Create a new stream from the track if no streams are provided
+        console.log('Creating new stream from track');
+        const stream = new MediaStream([event.track]);
+        console.log('Created stream:', stream);
+        console.log('Stream tracks:', stream.getTracks());
+        setRemoteStream(stream);
+      }
     };
 
     // Handle connection state changes
@@ -92,13 +94,16 @@ export function useWebRTC(): UseWebRTCReturn {
 
       setLocalStream(stream);
 
-      // Don't auto-add tracks here - wait for createOffer or setRemoteDescription
-      console.log('✅ Local stream started successfully');
+      // Add tracks to peer connection
+      const peerConnection = createPeerConnection();
+      stream.getTracks().forEach((track) => {
+        peerConnection.addTrack(track, stream);
+      });
     } catch (error) {
       console.error('Error accessing media devices:', error);
       throw error;
     }
-  }, []);
+  }, [createPeerConnection]);
 
   const stopLocalStream = useCallback(() => {
     if (localStream) {
@@ -109,12 +114,7 @@ export function useWebRTC(): UseWebRTCReturn {
 
   const createOffer = useCallback(async () => {
     console.log('🔧 Creating offer...');
-    let peerConnection = peerConnectionRef.current;
-    
-    if (!peerConnection) {
-      peerConnection = createPeerConnection();
-      peerConnectionRef.current = peerConnection;
-    }
+    const peerConnection = createPeerConnection();
     
     // Add local stream tracks if available
     if (localStream) {
@@ -137,41 +137,23 @@ export function useWebRTC(): UseWebRTCReturn {
 
   const createAnswer = useCallback(async () => {
     console.log('🔧 Creating answer...');
-    const peerConnection = peerConnectionRef.current;
-    
-    if (!peerConnection) {
-      throw new Error('No peer connection available for creating answer');
-    }
-
-    if (!peerConnection.remoteDescription) {
-      throw new Error('No remote description set before creating answer');
-    }
-
+    const peerConnection = createPeerConnection();
     console.log('Creating WebRTC answer...');
     const answer = await peerConnection.createAnswer();
     console.log('Setting local description for answer...');
     await peerConnection.setLocalDescription(answer);
     console.log('✅ Answer created successfully:', answer);
     return answer;
-  }, []);
+  }, [createPeerConnection]);
 
   const setRemoteDescription = useCallback(async (description: RTCSessionDescriptionInit) => {
-    console.log('🔧 Setting remote description:', description.type);
-    let peerConnection = peerConnectionRef.current;
-    
-    if (!peerConnection) {
-      peerConnection = createPeerConnection();
-      peerConnectionRef.current = peerConnection;
-    }
-    
+    const peerConnection = createPeerConnection();
     await peerConnection.setRemoteDescription(description);
-    console.log('✅ Remote description set successfully');
 
     // Process queued ICE candidates
     while (iceCandidatesQueue.current.length > 0) {
       const candidate = iceCandidatesQueue.current.shift();
       if (candidate) {
-        console.log('Processing queued ICE candidate');
         await peerConnection.addIceCandidate(candidate);
       }
     }
@@ -217,7 +199,5 @@ export function useWebRTC(): UseWebRTCReturn {
     setRemoteDescription,
     addIceCandidate,
     cleanup,
-    createPeerConnection,
-    peerConnectionRef,
   };
 }

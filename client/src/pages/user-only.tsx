@@ -20,7 +20,7 @@ export default function UserOnlyPortal() {
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   
   const { socket } = useSocket();
-  const { localStream, startLocalStream, stopLocalStream, createOffer, createAnswer, addIceCandidate, setRemoteDescription } = useWebRTC();
+  const { localStream, startLocalStream, stopLocalStream, createOffer, createAnswer, addIceCandidate } = useWebRTC();
 
   // Force reset to pin-entry on component mount for clean user experience
   useEffect(() => {
@@ -38,35 +38,38 @@ export default function UserOnlyPortal() {
     (window as any).sendIceCandidate = (candidate: RTCIceCandidate) => {
       if (currentSession) {
         console.log('Sending ICE candidate to session:', currentSession.pin);
-        socket.emit('webrtc-signal', {
-          type: 'webrtc-signal',
-          data: {
-            type: 'ice-candidate',
-            candidate
-          },
-          from: 'user',
-          sessionId: currentSession.pin
+        socket.emit('ice-candidate', {
+          sessionId: currentSession.pin,
+          candidate
         });
       }
     };
 
-    // Handle WebRTC signaling via unified approach
-    socket.on('webrtc-signal', async (message) => {
-      console.log('User: Received WebRTC signal:', message);
-      
+    // Handle WebRTC signaling
+    socket.on('offer', async (data) => {
+      console.log('Received offer:', data);
       try {
-        if (message.data.type === 'answer' && message.from === 'admin') {
-          console.log('User: Received answer from admin');
-          await setRemoteDescription(message.data.answer);
-          console.log('✅ Answer processed successfully');
-          
-        } else if (message.data.type === 'ice-candidate') {
-          console.log('User: Received ICE candidate from admin');
-          await addIceCandidate(message.data.candidate);
-          console.log('✅ ICE candidate processed successfully');
-        }
+        const answer = await createAnswer();
+        socket.emit('answer', {
+          sessionId: currentSession?.pin,
+          answer
+        });
       } catch (error) {
-        console.error('Failed to handle WebRTC signal:', error);
+        console.error('Error creating answer:', error);
+      }
+    });
+
+    socket.on('answer', async (data) => {
+      console.log('Received answer:', data);
+      // Users typically don't receive answers (they receive offers)
+    });
+
+    socket.on('ice-candidate', async (data) => {
+      console.log('Received ICE candidate:', data);
+      try {
+        await addIceCandidate(data.candidate);
+      } catch (error) {
+        console.error('Error adding ICE candidate:', error);
       }
     });
 
@@ -96,33 +99,18 @@ export default function UserOnlyPortal() {
     };
   }, [socket, currentSession, createAnswer, addIceCandidate, stopLocalStream]);
 
-  const [joinError, setJoinError] = useState<string>('');
-  const [isJoining, setIsJoining] = useState(false);
-
-  const handlePinComplete = (pin: string) => {
+  const handlePinComplete = async (pin: string) => {
     setEnteredPin(pin);
-    setJoinError(''); // Clear any previous errors
-  };
-
-  const handleJoinSession = async () => {
-    if (!enteredPin || enteredPin.length !== 6) {
-      setJoinError('Please enter a valid 6-digit PIN');
-      return;
-    }
-
-    setIsJoining(true);
-    setJoinError('');
     
     try {
       const response = await fetch('/api/join-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: enteredPin })
+        body: JSON.stringify({ pin })
       });
       
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Session not found or inactive');
+        throw new Error('Session not found or inactive');
       }
       
       const session = await response.json();
@@ -132,18 +120,16 @@ export default function UserOnlyPortal() {
       // Join the socket room
       if (socket) {
         socket.emit('join-session', {
-          sessionId: enteredPin,
+          sessionId: pin,
           role: 'guest',
           userId: `user-${Date.now()}`
         });
       }
       
       setScreenState('camera-permission');
-    } catch (error: any) {
+    } catch (error) {
       console.error('Failed to join session:', error);
-      setJoinError(error.message || 'Failed to join session. Please check your PIN and try again.');
-    } finally {
-      setIsJoining(false);
+      // Show error state or reset PIN entry
     }
   };
 
@@ -156,16 +142,10 @@ export default function UserOnlyPortal() {
       // Start WebRTC connection as the sender (user shares camera to agent)
       if (socket && currentSession) {
         const offer = await createOffer();
-        socket.emit('webrtc-signal', {
-          type: 'webrtc-signal',
-          data: {
-            type: 'offer',
-            offer
-          },
-          from: 'user',
-          sessionId: currentSession.pin
+        socket.emit('offer', {
+          sessionId: currentSession.pin,
+          offer
         });
-        console.log('User: Sent WebRTC offer to agent');
       }
     } catch (error) {
       console.error('Camera permission denied:', error);
@@ -211,37 +191,9 @@ export default function UserOnlyPortal() {
                   <div className="w-full flex justify-center">
                     <PinInput 
                       onComplete={handlePinComplete}
-                      disabled={isJoining}
+                      disabled={false}
                     />
                   </div>
-                  
-                  {joinError && (
-                    <div className="bg-red-50 border border-red-200 p-3 rounded-lg">
-                      <div className="flex items-center space-x-2">
-                        <i className="fas fa-exclamation-triangle text-red-500"></i>
-                        <p className="text-red-700 text-sm">{joinError}</p>
-                      </div>
-                    </div>
-                  )}
-                  
-                  <Button 
-                    onClick={handleJoinSession}
-                    disabled={!enteredPin || enteredPin.length !== 6 || isJoining}
-                    className="w-full"
-                    size="lg"
-                  >
-                    {isJoining ? (
-                      <>
-                        <i className="fas fa-spinner fa-spin mr-2"></i>
-                        Joining Session...
-                      </>
-                    ) : (
-                      <>
-                        <i className="fas fa-sign-in-alt mr-2"></i>
-                        Join Session
-                      </>
-                    )}
-                  </Button>
                   
                   <div className="bg-blue-50 p-4 rounded-lg">
                     <div className="flex items-start space-x-3">
