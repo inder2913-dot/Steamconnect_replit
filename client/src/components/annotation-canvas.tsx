@@ -5,7 +5,7 @@ import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 
 export interface AnnotationData {
-  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear' | 'move';
+  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear' | 'move' | 'freeze' | 'unfreeze';
   points?: { x: number; y: number }[];
   color: string;
   size: number;
@@ -35,6 +35,7 @@ interface AnnotationCanvasProps {
   brushSize?: number;
   onBrushSizeChange?: (size: number) => void;
   onClearCanvas?: () => void;
+  isFrozen?: boolean;
 }
 
 export function AnnotationCanvas({ 
@@ -51,7 +52,8 @@ export function AnnotationCanvas({
   onColorChange,
   brushSize: propBrushSize,
   onBrushSizeChange,
-  onClearCanvas
+  onClearCanvas,
+  isFrozen: propIsFrozen
 }: AnnotationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -71,6 +73,9 @@ export function AnnotationCanvas({
   const [selectedAnnotation, setSelectedAnnotation] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [localIsFrozen, setLocalIsFrozen] = useState(false);
+  
+  const isFrozen = propIsFrozen !== undefined ? propIsFrozen : localIsFrozen;
 
   const setCurrentTool = onToolChange || setLocalCurrentTool;
   const setCurrentColor = onColorChange || setLocalCurrentColor;
@@ -205,6 +210,30 @@ export function AnnotationCanvas({
     onAnnotation?.({ type: 'clear', color: '', size: 0 });
     onClearCanvas?.();
   }, [onAnnotation, onClearCanvas]);
+
+  // Handle clearing canvas when clear annotation is received
+  useEffect(() => {
+    const handleClear = () => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      setStoredAnnotations([]);
+    };
+
+    // Listen for clear events from socket (for users receiving annotations)
+    if (!toolsOnly && !isAdmin) {
+      // This is the user's read-only canvas - it should clear when agent clears
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.addEventListener('clear', handleClear);
+        return () => canvas.removeEventListener('clear', handleClear);
+      }
+    }
+  }, [toolsOnly, isAdmin]);
 
   // Function to redraw all stored annotations
   const redrawStoredAnnotations = useCallback((ctx: CanvasRenderingContext2D) => {
@@ -671,6 +700,25 @@ export function AnnotationCanvas({
           className="w-full"
         >
           Clear All
+        </Button>
+        
+        <Button
+          variant={isFrozen ? "default" : "outline"}
+          size="sm"
+          onClick={() => {
+            const newFrozenState = !isFrozen;
+            if (propIsFrozen === undefined) {
+              setLocalIsFrozen(newFrozenState);
+            }
+            onAnnotation?.({ 
+              type: newFrozenState ? 'freeze' : 'unfreeze', 
+              color: '', 
+              size: 0 
+            });
+          }}
+          className="w-full"
+        >
+          {isFrozen ? '🔓 Unfreeze Screen' : '❄️ Freeze Screen'}
         </Button>
       </div>
     </div>

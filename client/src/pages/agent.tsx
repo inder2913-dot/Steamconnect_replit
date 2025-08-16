@@ -24,6 +24,7 @@ export default function AdminPortal() {
   const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
+  const [isFrozen, setIsFrozen] = useState(false);
   
   const { toast } = useToast();
 
@@ -246,6 +247,13 @@ export default function AdminPortal() {
 
   const handleAnnotation = (data: AnnotationData) => {
     if (currentSession && socket) {
+      // Update local frozen state for freeze/unfreeze commands
+      if (data.type === 'freeze') {
+        setIsFrozen(true);
+      } else if (data.type === 'unfreeze') {
+        setIsFrozen(false);
+      }
+      
       const annotationData = {
         ...data,
         sessionId: currentSession.pin
@@ -555,10 +563,17 @@ export default function AdminPortal() {
                     <CardHeader>
                       <CardTitle className="flex items-center justify-between">
                         User's Camera Feed
-                        <Badge variant="default" className="bg-green-500">
-                          <div className="w-2 h-2 bg-white rounded-full mr-1 animate-pulse"></div>
-                          Live
-                        </Badge>
+                        <div className="flex items-center space-x-2">
+                          <Badge variant="default" className="bg-green-500">
+                            <div className="w-2 h-2 bg-white rounded-full mr-1 animate-pulse"></div>
+                            Live
+                          </Badge>
+                          {isFrozen && (
+                            <Badge variant="secondary" className="bg-blue-500">
+                              ❄️ Screen Frozen
+                            </Badge>
+                          )}
+                        </div>
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="p-2">
@@ -622,6 +637,7 @@ export default function AdminPortal() {
                               onColorChange={setCurrentColor}
                               brushSize={brushSize}
                               onBrushSizeChange={setBrushSize}
+                              isFrozen={isFrozen}
                             />
                           </div>
                         </div>
@@ -657,6 +673,7 @@ export default function AdminPortal() {
                           onColorChange={setCurrentColor}
                           brushSize={brushSize}
                           onBrushSizeChange={setBrushSize}
+                          isFrozen={isFrozen}
                         />
                       ) : (
                         <div className="text-center text-gray-500 py-4">

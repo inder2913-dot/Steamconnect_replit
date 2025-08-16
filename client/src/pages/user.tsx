@@ -20,6 +20,7 @@ export default function UserPortal() {
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isAudioMuted, setIsAudioMuted] = useState(true); // Start muted by default
+  const [isFrozen, setIsFrozen] = useState(false);
   
   // Force reset to pin-entry on mount
   useEffect(() => {
@@ -49,15 +50,34 @@ export default function UserPortal() {
 
     socket.on('annotation-draw', (data) => {
       console.log('User: Received annotation from agent', data);
+      
+      // Handle freeze/unfreeze commands
+      if (data.type === 'freeze') {
+        console.log('User: Screen frozen by agent');
+        setIsFrozen(true);
+        return;
+      } else if (data.type === 'unfreeze') {
+        console.log('User: Screen unfrozen by agent');
+        setIsFrozen(false);
+        return;
+      } else if (data.type === 'clear') {
+        console.log('User: Clearing annotations from agent');
+        if ((window as any).clearAnnotations) {
+          (window as any).clearAnnotations();
+        }
+        return;
+      }
+      
+      // Regular annotation drawing
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation(data);
       }
     });
 
     socket.on('annotation-clear', () => {
-      console.log('User: Clearing annotations from agent');
-      if ((window as any).drawAnnotation) {
-        (window as any).drawAnnotation({ type: 'clear', color: '', size: 0 });
+      console.log('User: Clearing annotations from agent (legacy)');
+      if ((window as any).clearAnnotations) {
+        (window as any).clearAnnotations();
       }
     });
 
@@ -431,13 +451,23 @@ export default function UserPortal() {
                       ref={(canvas) => {
                         if (canvas) {
                           console.log('User: Setting up annotation canvas');
+                          
+                          // Global clear function
+                          (window as any).clearAnnotations = () => {
+                            console.log('User: Clearing all annotations');
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                              ctx.clearRect(0, 0, canvas.width, canvas.height);
+                            }
+                          };
+                          
                           (window as any).drawAnnotation = (data: any) => {
                             console.log('User: Drawing annotation received:', data);
                             const ctx = canvas.getContext('2d');
                             if (!ctx) return;
                             
                             if (data.type === 'clear') {
-                              console.log('User: Clearing canvas');
+                              console.log('User: Clearing canvas from annotation data');
                               ctx.clearRect(0, 0, canvas.width, canvas.height);
                               return;
                             }
@@ -516,6 +546,20 @@ export default function UserPortal() {
                       </p>
                     </div>
                   </div>
+                  
+                  {/* Frozen Screen Overlay */}
+                  {isFrozen && (
+                    <div className="absolute inset-0 bg-black/70 backdrop-blur-sm z-30 flex items-center justify-center">
+                      <div className="text-center text-white">
+                        <div className="text-6xl mb-4">❄️</div>
+                        <h2 className="text-2xl font-bold mb-2">Screen Frozen</h2>
+                        <p className="text-lg opacity-80">The agent has temporarily frozen your screen</p>
+                        <div className="mt-4">
+                          <div className="animate-spin w-8 h-8 border-4 border-white border-t-transparent rounded-full mx-auto"></div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
         </div>
       )}
