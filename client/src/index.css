@@ -127,3 +127,20 @@ video {
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
 }
+
+/* Ensure no fading effects in fullscreen mode */
+video:fullscreen {
+  background: transparent !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+/* Remove any gradients or overlays that might cause bottom fading */
+.video-fullscreen-container {
+  background: solid black !important;
+}
+
+.video-fullscreen-container::before,
+.video-fullscreen-container::after {
+  display: none !important;
+}

@@ -564,10 +564,12 @@ export default function AdminPortal() {
                         autoPlay
                         playsInline
                         muted
-                        className="rounded-lg"
+                        className={isFullscreen ? '' : 'rounded-lg'}
                         style={{
                           objectFit: isFullscreen ? 'contain' : 'cover', // Contain in fullscreen to show full video
-                          objectPosition: 'center'
+                          objectPosition: 'center',
+                          backgroundColor: 'transparent', // Ensure no background fade
+                          filter: 'none' // Remove any filters that might cause fading
                         }}
                       />
                       {/* Annotation Canvas Overlay - perfectly aligned with video content */}
