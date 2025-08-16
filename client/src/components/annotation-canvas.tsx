@@ -730,7 +730,14 @@ export function AnnotationCanvas({
         <Button
           variant="outline"
           size="sm"
-          onClick={clearCanvas}
+          onClick={() => {
+            // Use the external clear handler if provided, otherwise use internal clear
+            if (onClearCanvas) {
+              onClearCanvas();
+            } else {
+              clearCanvas();
+            }
+          }}
           className="w-full"
         >
           Clear All

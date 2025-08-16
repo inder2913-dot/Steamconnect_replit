@@ -682,8 +682,8 @@ export default function AdminPortal() {
                               onColorChange={setCurrentColor}
                               brushSize={brushSize}
                               onBrushSizeChange={setBrushSize}
+                              onClearCanvas={handleClearAnnotations}
                               isFrozen={isFrozen}
-
                             />
                           </div>
                         </div>
@@ -719,6 +719,7 @@ export default function AdminPortal() {
                           onColorChange={setCurrentColor}
                           brushSize={brushSize}
                           onBrushSizeChange={setBrushSize}
+                          onClearCanvas={handleClearAnnotations}
                           isFrozen={isFrozen}
                         />
                       ) : (
