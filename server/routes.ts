@@ -8,7 +8,27 @@ const activeSessions: Map<string, {
   annotations: any[];
   createdAt: Date;
   lastActivity: Date;
+  sessionType?: string;
+  estimatedDuration?: string;
 }> = new Map();
+
+// Auto-cleanup expired sessions every 5 minutes
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+setInterval(() => {
+  const now = new Date();
+  Array.from(activeSessions.entries()).forEach(([pin, session]) => {
+    const timeSinceActivity = now.getTime() - session.lastActivity.getTime();
+    if (timeSinceActivity > SESSION_TIMEOUT_MS) {
+      console.log(`Auto-cleaning expired session ${pin}`);
+      activeSessions.delete(pin);
+    }
+  });
+}, 5 * 60 * 1000); // Check every 5 minutes
+
+// Rate limiting for PIN attempts
+const failedAttempts = new Map<string, { count: number; lastAttempt: Date }>();
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_TIME = 15 * 60 * 1000; // 15 minutes lockout
 
 export function registerRoutes(app: Express): Server {
   const httpServer = createServer(app);
@@ -53,15 +73,53 @@ export function registerRoutes(app: Express): Server {
   // API endpoint to join session with PIN (for users)
   app.post('/api/join-session', (req, res) => {
     const { pin, role } = req.body;
+    const clientIP = req.ip || req.connection.remoteAddress || 'unknown';
     
     if (!pin || role !== 'guest') {
       return res.status(400).json({ error: 'Invalid PIN or role' });
     }
 
-    // Accept any 6-digit PIN (validate it's numeric)
+    // Rate limiting check
+    const attempts = failedAttempts.get(clientIP);
+    if (attempts && attempts.count >= MAX_ATTEMPTS) {
+      const timeSinceLastAttempt = Date.now() - attempts.lastAttempt.getTime();
+      if (timeSinceLastAttempt < LOCKOUT_TIME) {
+        console.log(`Rate limited: IP ${clientIP} blocked for PIN attempts`);
+        return res.status(429).json({ 
+          error: 'Too many failed attempts. Please wait 15 minutes before trying again.' 
+        });
+      } else {
+        // Reset attempts after lockout period
+        failedAttempts.delete(clientIP);
+      }
+    }
+
+    // Validate PIN format
     if (pin.length !== 6 || !/^\d{6}$/.test(pin)) {
       return res.status(400).json({ error: 'Invalid PIN format. PIN must be 6 digits.' });
     }
+
+    // SECURITY FIX: Check if PIN actually exists in active sessions
+    if (!activeSessions.has(pin)) {
+      console.log(`Access denied: Invalid PIN ${pin} attempted from IP ${clientIP}`);
+      
+      // Track failed attempt
+      const currentAttempts = failedAttempts.get(clientIP) || { count: 0, lastAttempt: new Date() };
+      currentAttempts.count++;
+      currentAttempts.lastAttempt = new Date();
+      failedAttempts.set(clientIP, currentAttempts);
+      
+      return res.status(401).json({ error: 'Invalid or expired PIN. Please get a new PIN from your support technician.' });
+    }
+
+    // Clear failed attempts on successful join
+    failedAttempts.delete(clientIP);
+
+    // Update session activity
+    const sessionData = activeSessions.get(pin)!;
+    sessionData.lastActivity = new Date();
+    
+    console.log(`User successfully joined session with PIN: ${pin} from IP ${clientIP}`);
 
     const session = {
       pin,
@@ -78,6 +136,19 @@ export function registerRoutes(app: Express): Server {
     
     // Generate a 6-digit numeric PIN to match user portal expectations
     const pin = Math.floor(100000 + Math.random() * 900000).toString();
+    
+    // Store session in activeSessions map
+    const sessionData = {
+      hostSocketId: '', // Will be set when agent connects
+      annotations: [],
+      createdAt: new Date(),
+      lastActivity: new Date(),
+      sessionType: sessionType || 'General Support',
+      estimatedDuration: estimatedDuration || '30 minutes'
+    };
+    
+    activeSessions.set(pin, sessionData);
+    console.log(`Created new session with PIN: ${pin}`);
     
     const session = {
       pin,
@@ -293,15 +364,35 @@ export function registerRoutes(app: Express): Server {
     });
 
     // End session (only host can do this)
-    socket.on('end-session', () => {
-      const sessionPin = socket.data.sessionPin;
+    socket.on('end-session', (data) => {
+      const sessionPin = data?.sessionId || socket.data.sessionPin;
       if (sessionPin && socket.data.role === 'host') {
         // Notify all users in session
         io.to(`session-${sessionPin}`).emit('session-ended');
         
-        // Clean up session
+        // Clean up session from active sessions
         activeSessions.delete(sessionPin);
-        console.log(`Session ${sessionPin} ended by host`);
+        console.log(`Session ${sessionPin} ended by host and removed from active sessions`);
+      }
+    });
+
+    // Leave session (for users/guests)
+    socket.on('leave-session', (data) => {
+      const sessionPin = data?.sessionId || socket.data.sessionPin;
+      if (sessionPin) {
+        console.log(`User leaving session ${sessionPin}`);
+        socket.leave(`session-${sessionPin}`);
+        
+        // Update user counts
+        sendUserCounts(sessionPin);
+        
+        // Check if session is empty and clean up if needed
+        const roomName = `session-${sessionPin}`;
+        const room = io.sockets.adapter.rooms.get(roomName);
+        if (!room || room.size === 0) {
+          console.log(`Session ${sessionPin} is empty, cleaning up`);
+          activeSessions.delete(sessionPin);
+        }
       }
     });
 
