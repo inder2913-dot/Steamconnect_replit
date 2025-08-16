@@ -429,10 +429,15 @@ export default function AdminPortal() {
                     <video 
                       ref={(video) => {
                         if (video && remoteStream) {
+                          console.log('Agent: Setting remote stream to video element:', remoteStream);
+                          console.log('Agent: Stream tracks:', remoteStream.getTracks());
                           video.srcObject = remoteStream;
+                          video.play().catch(e => console.warn('Video autoplay blocked:', e));
                         }
                       }}
                       autoPlay
+                      playsInline
+                      muted
                       className="w-full h-full object-cover"
                     />
                     {/* Annotation Canvas Overlay - positioned exactly like reference */}

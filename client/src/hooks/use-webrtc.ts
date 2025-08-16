@@ -138,22 +138,34 @@ export function useWebRTC(): UseWebRTCReturn {
   const createAnswer = useCallback(async () => {
     console.log('🔧 Creating answer...');
     const peerConnection = createPeerConnection();
+    
+    // Add local stream tracks if available (for agent to send back video)
+    if (localStream) {
+      console.log('Adding local stream tracks to peer connection for answer');
+      localStream.getTracks().forEach((track) => {
+        peerConnection.addTrack(track, localStream);
+      });
+    }
+    
     console.log('Creating WebRTC answer...');
     const answer = await peerConnection.createAnswer();
     console.log('Setting local description for answer...');
     await peerConnection.setLocalDescription(answer);
     console.log('✅ Answer created successfully:', answer);
     return answer;
-  }, [createPeerConnection]);
+  }, [createPeerConnection, localStream]);
 
   const setRemoteDescription = useCallback(async (description: RTCSessionDescriptionInit) => {
+    console.log('Setting remote description:', description);
     const peerConnection = createPeerConnection();
     await peerConnection.setRemoteDescription(description);
+    console.log('Remote description set successfully');
 
     // Process queued ICE candidates
     while (iceCandidatesQueue.current.length > 0) {
       const candidate = iceCandidatesQueue.current.shift();
       if (candidate) {
+        console.log('Processing queued ICE candidate');
         await peerConnection.addIceCandidate(candidate);
       }
     }
