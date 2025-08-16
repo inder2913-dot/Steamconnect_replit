@@ -381,6 +381,10 @@ export function registerRoutes(app: Express): Server {
       const sessionPin = data?.sessionId || socket.data.sessionPin;
       if (sessionPin) {
         console.log(`User leaving session ${sessionPin}`);
+        
+        // Notify agent that user left
+        socket.to(`session-${sessionPin}`).emit('user-left', { sessionPin });
+        
         socket.leave(`session-${sessionPin}`);
         
         // Update user counts
@@ -392,6 +396,8 @@ export function registerRoutes(app: Express): Server {
         if (!room || room.size === 0) {
           console.log(`Session ${sessionPin} is empty, cleaning up`);
           activeSessions.delete(sessionPin);
+          // Emit session-ended to anyone still connected
+          io.to(roomName).emit('session-ended');
         }
       }
     });
@@ -402,13 +408,28 @@ export function registerRoutes(app: Express): Server {
       
       const sessionPin = socket.data.sessionPin;
       if (sessionPin) {
-        // Don't automatically end session when host disconnects
-        // Allow hosts to reconnect to existing sessions
-        // Sessions will be cleaned up via explicit end-session or timeout
+        const roomName = `session-${sessionPin}`;
+        
+        // Notify other participants about the disconnect
+        if (socket.data.role === 'guest') {
+          console.log(`Guest disconnected from session ${sessionPin}`);
+          // Notify agent that user left
+          socket.to(roomName).emit('user-left', { sessionPin });
+        } else if (socket.data.role === 'host') {
+          console.log(`Host disconnected from session ${sessionPin}`);
+          // Optionally notify users that host left (but don't end session automatically)
+        }
+        
+        // Update user counts
         sendUserCounts(sessionPin);
         
-        if (socket.data.role === 'host') {
-          console.log(`Host disconnected from session ${sessionPin}, but session remains active`);
+        // Check if session is empty and clean up if needed
+        const room = io.sockets.adapter.rooms.get(roomName);
+        if (!room || room.size === 0) {
+          console.log(`Session ${sessionPin} is empty after disconnect, cleaning up`);
+          activeSessions.delete(sessionPin);
+          // Emit session-ended to anyone still connected
+          io.to(roomName).emit('session-ended');
         }
       }
     });

@@ -144,10 +144,38 @@ export default function AdminPortal() {
       });
     });
 
+    // Handle when user leaves session
+    socket.on('user-left', (data) => {
+      console.log('Agent: User left session');
+      setIsVideoSessionActive(false);
+      setSessionState('lobby');
+      setCurrentSession(null);
+      cleanup(); // Clean up WebRTC connections
+      toast({
+        title: 'User Disconnected',
+        description: 'User has left the session. You have been returned to the dashboard.'
+      });
+    });
+
+    // Handle when session ends (empty room)
+    socket.on('session-ended', () => {
+      console.log('Agent: Session ended');
+      setIsVideoSessionActive(false);
+      setSessionState('lobby');
+      setCurrentSession(null);
+      cleanup(); // Clean up WebRTC connections
+      toast({
+        title: 'Session Ended',
+        description: 'Session has been terminated. You have been returned to the dashboard.'
+      });
+    });
+
     return () => {
       socket.off('user-joined');
+      socket.off('user-left');
+      socket.off('session-ended');
     };
-  }, [socket]);
+  }, [socket, cleanup]);
 
   // Session timer effect
   useEffect(() => {
