@@ -605,8 +605,8 @@ export default function UserPortal() {
                           console.log('User: Setting up annotation canvas');
                           console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
                           console.log('User: Canvas display rect:', rect.width, 'x', rect.height);
-                          console.log('User: Agent size: 800x600');
-                          console.log('User: Scale factors - scaleX:', canvas.width/800, 'scaleY:', canvas.height/600);
+                          console.log('User: Agent size: 1000x800');
+                          console.log('User: Scale factors - scaleX:', canvas.width/1000, 'scaleY:', canvas.height/800);
                           
                           // Global clear function
                           (window as any).clearAnnotations = () => {
@@ -634,13 +634,13 @@ export default function UserPortal() {
                               return;
                             }
                             
-                            // Calculate scaling factors from agent canvas (800x600) to user canvas
-                            // Agent canvas is fixed at 800x600, user canvas varies by screen size
-                            const scaleX = canvas.width / 800;
-                            const scaleY = canvas.height / 600;
+                            // Calculate scaling factors from agent canvas (1000x800) to user canvas
+                            // Agent canvas is fixed at 1000x800, user canvas varies by screen size
+                            const scaleX = canvas.width / 1000;
+                            const scaleY = canvas.height / 800;
                             
                             console.log('User: ===== COORDINATE TRANSFORMATION =====');
-                            console.log('User: Agent canvas: 800x600 (fixed)');
+                            console.log('User: Agent canvas: 1000x800 (fixed)');
                             console.log('User: User canvas:', canvas.width, 'x', canvas.height);
                             console.log('User: Scale factors: scaleX =', scaleX, ', scaleY =', scaleY);
                             
@@ -652,8 +652,8 @@ export default function UserPortal() {
                             
                             // Handle different annotation types
                             if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
-                              const scaleX = canvas.width / 800;
-                              const scaleY = canvas.height / 600;
+                              const scaleX = canvas.width / 1000;
+                              const scaleY = canvas.height / 800;
                               ctx.beginPath();
                               data.points.forEach((point: any, i: number) => {
                                 const x = point.x * scaleX;
@@ -664,9 +664,9 @@ export default function UserPortal() {
                               ctx.stroke();
                               console.log('User: Drew pen/highlighter with', data.points.length, 'points');
                             } else if (data.type === 'circle' && data.center && data.radius) {
-                              // Calculate proper scaling from agent's 800x600 canvas to user canvas
-                              const scaleX = canvas.width / 800;
-                              const scaleY = canvas.height / 600;
+                              // Calculate proper scaling from agent's 1000x800 canvas to user canvas
+                              const scaleX = canvas.width / 1000;
+                              const scaleY = canvas.height / 800;
                               
                               // Map coordinates from agent canvas to user canvas
                               const centerX = data.center.x * scaleX;
@@ -685,8 +685,8 @@ export default function UserPortal() {
                               console.log('User: Canvas bounds: 0,0 to', canvas.width, canvas.height);
                               console.log('User: Circle within bounds?', centerX >= 0 && centerX <= canvas.width && centerY >= 0 && centerY <= canvas.height);
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-                              const scaleX = canvas.width / 800;
-                              const scaleY = canvas.height / 600;
+                              const scaleX = canvas.width / 1000;
+                              const scaleY = canvas.height / 800;
                               const startX = data.startPoint.x * scaleX;
                               const startY = data.startPoint.y * scaleY;
                               const width = data.width * scaleX;
@@ -696,8 +696,8 @@ export default function UserPortal() {
                               ctx.stroke();
                               console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
                             } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
-                              const scaleX = canvas.width / 800;
-                              const scaleY = canvas.height / 600;
+                              const scaleX = canvas.width / 1000;
+                              const scaleY = canvas.height / 800;
                               const startX = data.startPoint.x * scaleX;
                               const startY = data.startPoint.y * scaleY;
                               const endX = data.endPoint.x * scaleX;
