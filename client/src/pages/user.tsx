@@ -154,18 +154,69 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
-    // Simple annotation debugging - just logs, no drawing
+    // Global annotation listener with canvas targeting
     socket.on('annotation-draw', (data) => {
-      console.log('User: ===== ANNOTATION EVENT CAPTURED IN GLOBAL DEBUG LISTENER =====');
-      console.log('User: Global annotation data:', data);
-      console.log('User: This listener is for debugging only - actual drawing happens in session listener');
+      console.log('🎯 GLOBAL ANNOTATION RECEIVED:', data.type, data);
+      
+      // Find the canvas element (it should exist after camera permission is granted)
+      const canvas = document.getElementById('user-video-canvas') || 
+                     document.querySelector('canvas') || 
+                     document.querySelector('#video-container canvas');
+      
+      console.log('🎨 Canvas search results:', {
+        byId: !!document.getElementById('user-video-canvas'),
+        byQuery: !!document.querySelector('canvas'),
+        byContainer: !!document.querySelector('#video-container canvas'),
+        found: !!canvas
+      });
+      
+      if (!canvas) {
+        console.error('❌ GLOBAL LISTENER: No canvas found for annotation drawing');
+        console.error('Available elements:', document.querySelectorAll('*').length, 'total elements');
+        return;
+      }
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        console.error('❌ GLOBAL LISTENER: Could not get 2D context');
+        return;
+      }
+      
+      // Simple coordinate mapping
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = rect.width / 180;
+      const scaleY = rect.height / 320;
+      
+      console.log('✅ GLOBAL DRAWING:', {
+        canvasSize: `${rect.width}x${rect.height}`,
+        scale: `${scaleX.toFixed(2)}x${scaleY.toFixed(2)}`,
+        coords: data.type === 'circle' ? `(${data.center.x}, ${data.center.y})` : 'other'
+      });
+      
+      ctx.strokeStyle = data.color || '#EF4444';
+      ctx.lineWidth = (data.size || 3);
+      
+      if (data.type === 'circle') {
+        const x = data.center.x * scaleX;
+        const y = data.center.y * scaleY;
+        const radius = (data.radius || 15) * Math.min(scaleX, scaleY);
+        
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, 2 * Math.PI);
+        ctx.stroke();
+        
+        // Add coordinate labels
+        ctx.fillStyle = 'red';
+        ctx.font = '14px Arial';
+        ctx.fillText(`${data.center.x.toFixed(0)},${data.center.y.toFixed(0)}`, x + 20, y);
+      }
     });
 
 
 
     return () => {
       console.log('User: Cleaning up socket event listeners');
-      socket.off('annotation-draw', handleAnnotationDraw);
+      socket.off('annotation-draw');
       socket.off('annotation-clear');
       socket.off('clear-annotations');
       socket.off('session-ended');
@@ -259,120 +310,8 @@ export default function UserPortal() {
       if (socket && currentSession) {
         console.log('User: Joining socket session as guest with PIN:', currentSession.pin);
         
-        // Working annotation listener - keep it simple!
-        socket.off('annotation-draw');
-        socket.on('annotation-draw', (data: any) => {
-          console.log('🎯 RECEIVED ANNOTATION:', data.type, data);
-          
-          const canvas = document.querySelector('canvas');
-          console.log('🎨 Canvas found:', canvas ? 'YES' : 'NO');
-          
-          if (!canvas) {
-            console.error('❌ No canvas element found on page!');
-            return;
-          }
-          
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            console.error('❌ Could not get 2D context from canvas!');
-            return;
-          }
-          
-          console.log('✅ Canvas and context ready, processing annotation...');
-          
-          // Handle clear
-          if (data.type === 'clear') {
-            ctx.clearRect(0, 0, canvas?.width || 0, canvas?.height || 0);
-            return;
-          }
-          
-          // Handle freeze/unfreeze  
-          if (data.type === 'freeze') {
-            setIsFrozen(true);
-            const video = (window as any).userVideoElement;
-            if (video) video.pause();
-            return;
-          } else if (data.type === 'unfreeze') {
-            setIsFrozen(false);
-            const video = (window as any).userVideoElement;
-            if (video && video.paused) video.play();
-            return;
-          }
-          
-          // Get dimensions from both actual video element and canvas
-          const videoElement = canvas?.parentElement?.querySelector('video');
-          const canvasRect = canvas?.getBoundingClientRect();
-          if (!canvasRect) return;
-          
-          // COORDINATE MAPPING DEBUG SYSTEM
-          console.log('📐 === COORDINATE MAPPING DEBUG ===');
-          console.log('🎨 User canvas size:', Math.round(canvasRect.width), 'x', Math.round(canvasRect.height));
-          console.log('🤖 Agent coordinate space: 180x320 (fixed)');
-          console.log('📍 Incoming agent coords:', data.type === 'circle' ? `(${data.center.x.toFixed(1)}, ${data.center.y.toFixed(1)})` : 'pen/square');
-          
-          // Simple direct scaling from agent's 180x320 to user's canvas
-          const scaleX = canvasRect.width / 180;
-          const scaleY = canvasRect.height / 320;
-          
-          console.log('🔢 Scale factors: scaleX=' + scaleX.toFixed(3) + ', scaleY=' + scaleY.toFixed(3));
-          
-          ctx.strokeStyle = data.color || '#EF4444';
-          ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
-          
-          if (data.type === 'circle') {
-            const x = data.center.x * scaleX;
-            const y = data.center.y * scaleY;
-            const radius = data.radius * Math.min(scaleX, scaleY);
-            
-            // DETAILED DEBUG FOR COORDINATE MAPPING
-            console.log(`🎯 CIRCLE MAPPING:`);
-            console.log(`   Agent: (${data.center.x.toFixed(1)}, ${data.center.y.toFixed(1)})`);
-            console.log(`   User:  (${x.toFixed(1)}, ${y.toFixed(1)})`);
-            console.log(`   Expected: Agent(0,0)→User(0,0), Agent(180,320)→User(${canvasRect.width.toFixed(1)},${canvasRect.height.toFixed(1)})`);
-            
-            // TEST COORDINATE EXPECTATIONS
-            if (data.center.x < 90) {
-              console.log(`   🔍 LEFT SIDE: Agent X=${data.center.x.toFixed(1)} should appear on LEFT half of user screen`);
-            } else {
-              console.log(`   🔍 RIGHT SIDE: Agent X=${data.center.x.toFixed(1)} should appear on RIGHT half of user screen`);
-            }
-            
-            ctx.beginPath();
-            ctx.arc(x, y, radius, 0, 2 * Math.PI);
-            ctx.stroke();
-            
-            // Visual debug marker
-            ctx.fillStyle = 'red';
-            ctx.font = '12px Arial';
-            ctx.fillText(`${data.center.x.toFixed(0)},${data.center.y.toFixed(0)}`, x + 20, y);
-            
-          } else if (data.type === 'pen' && data.points) {
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            let firstPoint = data.points[0];
-            console.log(`🖊️ PEN MAPPING: First point Agent(${firstPoint.x.toFixed(1)}, ${firstPoint.y.toFixed(1)}) → User(${(firstPoint.x * scaleX).toFixed(1)}, ${(firstPoint.y * scaleY).toFixed(1)})`);
-            
-            data.points.forEach((point: any, i: number) => {
-              const x = point.x * scaleX;
-              const y = point.y * scaleY;
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            });
-            ctx.stroke();
-          } else if (data.type === 'square') {
-            const x = data.startPoint.x * scaleX;
-            const y = data.startPoint.y * scaleY;
-            const w = (data.width || 0) * scaleX;
-            const h = (data.height || 0) * scaleY;
-            ctx.beginPath();
-            ctx.rect(x, y, w, h);
-            ctx.stroke();
-          }
-          
-          console.log('📐 === END COORDINATE DEBUG ===');
-        });
-        console.log('🔗 User: Simple annotation listener ready');
+        // Note: Global annotation listener handles all drawing, no need for duplicate listener here
+        console.log('User: Camera started - annotations will be handled by global listener');
         
         // Listen for agent video dimensions to improve coordinate mapping
         socket.on('video-dimensions', (data: any) => {
