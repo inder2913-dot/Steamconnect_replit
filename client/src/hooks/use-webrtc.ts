@@ -3,12 +3,13 @@ import { useState, useRef, useCallback } from 'react';
 interface UseWebRTCReturn {
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
-  startLocalStream: () => Promise<void>;
+  startLocalStream: (cameraMode?: 'front' | 'back') => Promise<void>;
   stopLocalStream: () => void;
   createOffer: () => Promise<RTCSessionDescriptionInit>;
   createAnswer: () => Promise<RTCSessionDescriptionInit>;
   setRemoteDescription: (description: RTCSessionDescriptionInit) => Promise<void>;
   addIceCandidate: (candidate: RTCIceCandidateInit) => Promise<void>;
+  switchCamera: (newCameraMode: 'front' | 'back') => Promise<MediaStream>;
   cleanup: () => void;
 }
 
@@ -81,16 +82,18 @@ export function useWebRTC(): UseWebRTCReturn {
     return peerConnection;
   }, []);
 
-  const startLocalStream = useCallback(async () => {
+  const startLocalStream = useCallback(async (cameraMode: 'front' | 'back' = 'front') => {
     try {
-      console.log('📹 Requesting camera access...');
+      console.log(`📹 Requesting ${cameraMode} camera access...`);
+      
+      const facingMode = cameraMode === 'front' ? 'user' : 'environment';
       
       // Request camera with specific constraints that work reliably
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { 
           width: { ideal: 1280, min: 640 },
           height: { ideal: 720, min: 480 },
-          facingMode: 'user',
+          facingMode: { ideal: facingMode },
           frameRate: { ideal: 30, min: 15 }
         },
         audio: true,
@@ -116,6 +119,9 @@ export function useWebRTC(): UseWebRTCReturn {
       }
 
       setLocalStream(stream);
+      
+      // Store stream globally for camera switching
+      (window as any).localStream = stream;
 
       // Add tracks to peer connection
       const peerConnection = createPeerConnection();
@@ -130,6 +136,77 @@ export function useWebRTC(): UseWebRTCReturn {
       throw error;
     }
   }, [createPeerConnection]);
+
+  // Switch camera function for existing connection
+  const switchCamera = useCallback(async (newCameraMode: 'front' | 'back') => {
+    try {
+      console.log(`📹 Switching to ${newCameraMode} camera...`);
+      
+      const peerConnection = peerConnectionRef.current;
+      if (!peerConnection) {
+        throw new Error('No peer connection available');
+      }
+      
+      // Stop current video tracks
+      if (localStream) {
+        localStream.getVideoTracks().forEach(track => {
+          console.log('📹 Stopping video track');
+          track.stop();
+        });
+      }
+      
+      // Get new video stream with specified camera
+      const facingMode = newCameraMode === 'front' ? 'user' : 'environment';
+      const videoStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 },
+          facingMode: { ideal: facingMode },
+          frameRate: { ideal: 30, min: 15 }
+        }
+      });
+      
+      const newVideoTrack = videoStream.getVideoTracks()[0];
+      if (!newVideoTrack) {
+        throw new Error('No video track in new stream');
+      }
+      
+      console.log('📹 New video track obtained');
+      
+      // Replace video track in existing peer connection
+      const senders = peerConnection.getSenders();
+      const videoSender = senders.find(sender => sender.track?.kind === 'video');
+      
+      if (videoSender) {
+        console.log('📹 Replacing video track in peer connection');
+        await videoSender.replaceTrack(newVideoTrack);
+      } else {
+        console.log('📹 Adding new video track to peer connection');
+        peerConnection.addTrack(newVideoTrack, videoStream);
+      }
+      
+      // Update local stream with new video track
+      if (localStream) {
+        const audioTrack = localStream.getAudioTracks()[0];
+        const newLocalStream = new MediaStream();
+        
+        if (audioTrack) {
+          newLocalStream.addTrack(audioTrack);
+        }
+        newLocalStream.addTrack(newVideoTrack);
+        
+        setLocalStream(newLocalStream);
+        (window as any).localStream = newLocalStream;
+      }
+      
+      console.log('✅ Camera switched successfully');
+      return videoStream;
+      
+    } catch (error) {
+      console.error('❌ Failed to switch camera:', error);
+      throw error;
+    }
+  }, [localStream]);
 
   const stopLocalStream = useCallback(() => {
     if (localStream) {
@@ -224,6 +301,7 @@ export function useWebRTC(): UseWebRTCReturn {
     createAnswer,
     setRemoteDescription,
     addIceCandidate,
+    switchCamera,
     cleanup,
   };
 }

@@ -21,6 +21,8 @@ export default function UserPortal() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isAudioMuted, setIsAudioMuted] = useState(true); // Start muted by default
   const [isFrozen, setIsFrozen] = useState(false);
+  const [currentCamera, setCurrentCamera] = useState<'front' | 'back'>('front'); // Default to front camera
+  const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
   
   // Force reset to pin-entry on mount
   useEffect(() => {
@@ -42,7 +44,7 @@ export default function UserPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook  
-  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription, addIceCandidate, stopLocalStream, cleanup } = useWebRTC();
+  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription, addIceCandidate, stopLocalStream, cleanup, switchCamera: webrtcSwitchCamera } = useWebRTC();
 
   // Handle socket messages
   useEffect(() => {
@@ -163,12 +165,62 @@ export default function UserPortal() {
     validatePinMutation.mutate(pin);
   };
 
+  // Get available cameras
+  const getAvailableCameras = async () => {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cameras = devices.filter(device => device.kind === 'videoinput');
+      setAvailableCameras(cameras);
+      console.log('Available cameras:', cameras);
+      return cameras;
+    } catch (error) {
+      console.error('Error getting cameras:', error);
+      return [];
+    }
+  };
+
+  // Switch camera function using WebRTC hook
+  const switchCamera = async () => {
+    try {
+      const newCamera = currentCamera === 'front' ? 'back' : 'front';
+      console.log(`Switching from ${currentCamera} to ${newCamera} camera`);
+      
+      // Use WebRTC hook's switchCamera function
+      await webrtcSwitchCamera(newCamera);
+      
+      // Update video element with new stream
+      const video = (window as any).userVideoElement;
+      if (video && localStream) {
+        video.srcObject = localStream;
+        await video.play();
+      }
+      
+      setCurrentCamera(newCamera);
+      
+      toast({
+        title: 'Camera Switched',
+        description: `Now using ${newCamera} camera`
+      });
+      
+    } catch (error: any) {
+      console.error('Error switching camera:', error);
+      toast({
+        title: 'Camera Switch Failed',
+        description: error.message || 'Could not switch camera. Make sure your device has multiple cameras.',
+        variant: 'destructive'
+      });
+    }
+  };
+
   const handleCameraPermission = async () => {
     try {
       console.log('User: Starting camera and WebRTC connection...');
       
-      // Start local stream via WebRTC hook
-      await startLocalStream();
+      // Get available cameras first
+      await getAvailableCameras();
+      
+      // Start local stream via WebRTC hook with current camera mode
+      await startLocalStream(currentCamera);
       console.log('User: WebRTC stream started');
       
       // Join session via Socket
@@ -593,8 +645,22 @@ export default function UserPortal() {
                         </div>
                       </div>
                       
-                      {/* Audio Control & Connection Status */}
+                      {/* Audio Control & Camera Switch & Connection Status */}
                       <div className="flex items-center space-x-2">
+                        {/* Camera Switch Button */}
+                        {availableCameras.length > 1 && (
+                          <Button 
+                            onClick={switchCamera}
+                            variant="secondary" 
+                            size="sm"
+                            className="bg-blue-500/20 text-white border-blue-500/30 hover:bg-blue-500/30"
+                            data-testid="button-camera-switch"
+                          >
+                            <i className="fas fa-sync-alt mr-2"></i>
+                            {currentCamera === 'front' ? 'Back' : 'Front'}
+                          </Button>
+                        )}
+                        
                         {/* Audio Mute/Unmute Button */}
                         <Button 
                           onClick={toggleAudioMute}
