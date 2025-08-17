@@ -646,41 +646,26 @@ export default function UserPortal() {
                             // Agent draws on 1920x1440 (4:3 ratio) but user has different camera aspect ratio
                             
                             const videoEl = (window as any).userVideoElement;
-                            console.log('User: ===== FIELD OF VIEW ANALYSIS =====');
-                            console.log('User: Agent canvas: 1920x1440 (4:3 = 1.333)');
-                            console.log('User: User canvas:', canvas.width, 'x', canvas.height, '(' + (canvas.width/canvas.height).toFixed(3) + ')');
+                            console.log('User: ===== SIMPLE COORDINATE MAPPING =====');
+                            console.log('User: Agent canvas: 1920x1440');
+                            console.log('User: User canvas:', canvas.width, 'x', canvas.height);
                             
-                            if (videoEl) {
-                              console.log('User: Video stream:', videoEl.videoWidth, 'x', videoEl.videoHeight, '(' + (videoEl.videoWidth/videoEl.videoHeight).toFixed(3) + ')');
-                            }
+                            // SIMPLE APPROACH: Direct proportion mapping
+                            // Agent draws on 1920x1440, user displays on canvas.width x canvas.height
+                            const simpleScaleX = canvas.width / 1920;
+                            const simpleScaleY = canvas.height / 1440;
                             
-                            // Calculate field of view mapping
-                            // If user has 16:9 (1.777) and agent has 4:3 (1.333), we need to adjust
-                            const agentAspect = 1920 / 1440; // 1.333
-                            const userAspect = canvas.width / canvas.height;
+                            console.log('User: Simple scale factors: X =', simpleScaleX, ', Y =', simpleScaleY);
+                            console.log('User: Agent coordinate 100 maps to user X:', 100 * simpleScaleX);
+                            console.log('User: Agent coordinate 100 maps to user Y:', 100 * simpleScaleY);
                             
-                            let scaleX, scaleY, offsetX = 0, offsetY = 0;
+                            // Use simple direct mapping first - let's see if this works
+                            const scaleX = simpleScaleX;
+                            const scaleY = simpleScaleY;
+                            const offsetX = 0;
+                            const offsetY = 0;
                             
-                            if (userAspect > agentAspect) {
-                              // User screen is wider - agent canvas height fills user height, width is centered
-                              scaleY = canvas.height / 1440;
-                              scaleX = scaleY; // Keep aspect ratio
-                              const scaledAgentWidth = 1920 * scaleX;
-                              offsetX = (canvas.width - scaledAgentWidth) / 2; // Center horizontally
-                              console.log('User: Wide screen mode - centering agent canvas horizontally');
-                              console.log('User: Agent would be', scaledAgentWidth, 'wide, offset by', offsetX);
-                            } else {
-                              // User screen is taller - agent canvas width fills user width, height is centered  
-                              scaleX = canvas.width / 1920;
-                              scaleY = scaleX; // Keep aspect ratio
-                              const scaledAgentHeight = 1440 * scaleY;
-                              offsetY = (canvas.height - scaledAgentHeight) / 2; // Center vertically
-                              console.log('User: Tall screen mode - centering agent canvas vertically');
-                              console.log('User: Agent would be', scaledAgentHeight, 'tall, offset by', offsetY);
-                            }
-                            
-                            console.log('User: Final scale factors: scaleX =', scaleX, ', scaleY =', scaleY);
-                            console.log('User: Offsets: offsetX =', offsetX, ', offsetY =', offsetY);
+                            console.log('User: Using direct scale mapping - no offsets');
                             console.log('User: Raw annotation data:', JSON.stringify(data, null, 2));
                             
                             // Draw annotations from agent with scaling
@@ -713,14 +698,11 @@ export default function UserPortal() {
                               ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
                               ctx.stroke();
                               console.log('User: ===== CIRCLE DRAWING =====');
-                              console.log('User: Original agent coords:', data.center.x, data.center.y, 'radius:', data.radius);
-                              console.log('User: Calculated user coords:', centerX, centerY, 'radius:', radius);
-                              console.log('User: Transform: (' + data.center.x + ' * ' + scaleX + ', ' + data.center.y + ' * ' + scaleY + ')');
-                              console.log('User: Canvas bounds: 0,0 to', canvas.width, canvas.height);
-                              console.log('User: Circle within bounds?', centerX >= 0 && centerX <= canvas.width && centerY >= 0 && centerY <= canvas.height);
-                              const videoEl = (window as any).userVideoElement;
-                              console.log('User: Video element dimensions:', videoEl?.videoWidth, 'x', videoEl?.videoHeight);
-                              console.log('User: Video display size:', videoEl?.offsetWidth, 'x', videoEl?.offsetHeight);
+                              console.log('User: Agent drew circle at:', data.center.x, ',', data.center.y, 'with radius:', data.radius);
+                              console.log('User: Mapping to user coords:', centerX, ',', centerY, 'with radius:', radius);
+                              console.log('User: Scale calculation: center (' + data.center.x + ' * ' + scaleX + ', ' + data.center.y + ' * ' + scaleY + ')');
+                              console.log('User: Radius calculation:', data.radius + ' * ' + Math.min(scaleX, scaleY) + ' = ' + radius);
+                              console.log('User: Drawing circle at user coordinates:', centerX, centerY, radius);
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
                               const startX = data.startPoint.x * scaleX + offsetX;
                               const startY = data.startPoint.y * scaleY + offsetY;
