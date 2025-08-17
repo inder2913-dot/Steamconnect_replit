@@ -707,8 +707,8 @@ export default function AdminPortal() {
                             
                             {/* Annotation Canvas Overlay */}
                             <AnnotationCanvas
-                              width={1000}
-                              height={800}
+                              width={1920}
+                              height={1440}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
@@ -744,8 +744,8 @@ export default function AdminPortal() {
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (
                         <AnnotationCanvas
-                          width={1000}
-                          height={800}
+                          width={1920}
+                          height={1440}
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           toolsOnly={true}
