@@ -656,9 +656,9 @@ export default function UserPortal() {
                             const videoEl = (window as any).userVideoElement;
                             console.log('🔢 USER: ===== COORDINATE MAPPING =====');
                             
-                            // Use actual video dimensions from agent if available
-                            const agentVideoWidth = (window as any).agentVideoWidth || 1920;
-                            const agentVideoHeight = (window as any).agentVideoHeight || 1440;
+                            // Use fixed coordinate system dimensions for stable mapping
+                            const agentVideoWidth = 180;
+                            const agentVideoHeight = 320;
                             
                             console.log('🔢 USER: Agent video:', agentVideoWidth, 'x', agentVideoHeight);
                             console.log('🔢 USER: User canvas:', canvas.width, 'x', canvas.height);
