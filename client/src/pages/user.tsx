@@ -610,8 +610,11 @@ export default function UserPortal() {
                           console.log('User: Setting up annotation canvas');
                           console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
                           console.log('User: Canvas display rect:', rect.width, 'x', rect.height);
-                          console.log('User: Agent size: 1920x1440');
-                          console.log('User: Scale factors - scaleX:', canvas.width/1920, 'scaleY:', canvas.height/1440);
+                          console.log('User: Agent canvas: 1920x1440 (4:3 aspect ratio)');
+                          console.log('User: User canvas aspect ratio:', (canvas.width / canvas.height).toFixed(3));
+                          
+                          // Store canvas reference for coordinate mapping
+                          (window as any).userCanvasElement = canvas;
                           
                           // Global clear function
                           (window as any).clearAnnotations = () => {
@@ -639,15 +642,45 @@ export default function UserPortal() {
                               return;
                             }
                             
-                            // Calculate scaling factors from agent canvas (1920x1440) to user canvas
-                            // Agent canvas is fixed at 1920x1440, user canvas varies by screen size
-                            const scaleX = canvas.width / 1920;
-                            const scaleY = canvas.height / 1440;
+                            // FIELD OF VIEW MAPPING CALCULATION
+                            // Agent draws on 1920x1440 (4:3 ratio) but user has different camera aspect ratio
                             
-                            console.log('User: ===== COORDINATE TRANSFORMATION =====');
-                            console.log('User: Agent canvas: 1920x1440 (fixed)');
-                            console.log('User: User canvas:', canvas.width, 'x', canvas.height);
-                            console.log('User: Scale factors: scaleX =', scaleX, ', scaleY =', scaleY);
+                            const videoEl = (window as any).userVideoElement;
+                            console.log('User: ===== FIELD OF VIEW ANALYSIS =====');
+                            console.log('User: Agent canvas: 1920x1440 (4:3 = 1.333)');
+                            console.log('User: User canvas:', canvas.width, 'x', canvas.height, '(' + (canvas.width/canvas.height).toFixed(3) + ')');
+                            
+                            if (videoEl) {
+                              console.log('User: Video stream:', videoEl.videoWidth, 'x', videoEl.videoHeight, '(' + (videoEl.videoWidth/videoEl.videoHeight).toFixed(3) + ')');
+                            }
+                            
+                            // Calculate field of view mapping
+                            // If user has 16:9 (1.777) and agent has 4:3 (1.333), we need to adjust
+                            const agentAspect = 1920 / 1440; // 1.333
+                            const userAspect = canvas.width / canvas.height;
+                            
+                            let scaleX, scaleY, offsetX = 0, offsetY = 0;
+                            
+                            if (userAspect > agentAspect) {
+                              // User screen is wider - agent canvas height fills user height, width is centered
+                              scaleY = canvas.height / 1440;
+                              scaleX = scaleY; // Keep aspect ratio
+                              const scaledAgentWidth = 1920 * scaleX;
+                              offsetX = (canvas.width - scaledAgentWidth) / 2; // Center horizontally
+                              console.log('User: Wide screen mode - centering agent canvas horizontally');
+                              console.log('User: Agent would be', scaledAgentWidth, 'wide, offset by', offsetX);
+                            } else {
+                              // User screen is taller - agent canvas width fills user width, height is centered  
+                              scaleX = canvas.width / 1920;
+                              scaleY = scaleX; // Keep aspect ratio
+                              const scaledAgentHeight = 1440 * scaleY;
+                              offsetY = (canvas.height - scaledAgentHeight) / 2; // Center vertically
+                              console.log('User: Tall screen mode - centering agent canvas vertically');
+                              console.log('User: Agent would be', scaledAgentHeight, 'tall, offset by', offsetY);
+                            }
+                            
+                            console.log('User: Final scale factors: scaleX =', scaleX, ', scaleY =', scaleY);
+                            console.log('User: Offsets: offsetX =', offsetX, ', offsetY =', offsetY);
                             console.log('User: Raw annotation data:', JSON.stringify(data, null, 2));
                             
                             // Draw annotations from agent with scaling
@@ -658,25 +691,20 @@ export default function UserPortal() {
                             
                             // Handle different annotation types
                             if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
-                              const scaleX = canvas.width / 1920;
-                              const scaleY = canvas.height / 1440;
+                              // Use calculated scale and offset values
                               ctx.beginPath();
                               data.points.forEach((point: any, i: number) => {
-                                const x = point.x * scaleX;
-                                const y = point.y * scaleY;
+                                const x = point.x * scaleX + offsetX;
+                                const y = point.y * scaleY + offsetY;
                                 if (i === 0) ctx.moveTo(x, y);
                                 else ctx.lineTo(x, y);
                               });
                               ctx.stroke();
                               console.log('User: Drew pen/highlighter with', data.points.length, 'points');
                             } else if (data.type === 'circle' && data.center && data.radius) {
-                              // Calculate proper scaling from agent's 1920x1440 canvas to user canvas
-                              const scaleX = canvas.width / 1920;
-                              const scaleY = canvas.height / 1440;
-                              
-                              // Map coordinates from agent canvas to user canvas
-                              const centerX = data.center.x * scaleX;
-                              const centerY = data.center.y * scaleY;
+                              // Map coordinates using field of view calculation
+                              const centerX = data.center.x * scaleX + offsetX;
+                              const centerY = data.center.y * scaleY + offsetY;
                               
                               // Use uniform scaling for radius to maintain perfect circle shape
                               const radius = data.radius * Math.min(scaleX, scaleY);
@@ -694,10 +722,8 @@ export default function UserPortal() {
                               console.log('User: Video element dimensions:', videoEl?.videoWidth, 'x', videoEl?.videoHeight);
                               console.log('User: Video display size:', videoEl?.offsetWidth, 'x', videoEl?.offsetHeight);
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-                              const scaleX = canvas.width / 1920;
-                              const scaleY = canvas.height / 1440;
-                              const startX = data.startPoint.x * scaleX;
-                              const startY = data.startPoint.y * scaleY;
+                              const startX = data.startPoint.x * scaleX + offsetX;
+                              const startY = data.startPoint.y * scaleY + offsetY;
                               const width = data.width * scaleX;
                               const height = data.height * scaleY;
                               ctx.beginPath();
@@ -705,12 +731,10 @@ export default function UserPortal() {
                               ctx.stroke();
                               console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
                             } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
-                              const scaleX = canvas.width / 1920;
-                              const scaleY = canvas.height / 1440;
-                              const startX = data.startPoint.x * scaleX;
-                              const startY = data.startPoint.y * scaleY;
-                              const endX = data.endPoint.x * scaleX;
-                              const endY = data.endPoint.y * scaleY;
+                              const startX = data.startPoint.x * scaleX + offsetX;
+                              const startY = data.startPoint.y * scaleY + offsetY;
+                              const endX = data.endPoint.x * scaleX + offsetX;
+                              const endY = data.endPoint.y * scaleY + offsetY;
                               
                               // Draw arrow line
                               ctx.beginPath();
