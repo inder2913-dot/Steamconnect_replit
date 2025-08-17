@@ -316,25 +316,9 @@ export function AnnotationCanvas({
           ctx.stroke();
         }
       } else if (annotation.type === 'circle' && annotation.center && annotation.radius) {
-        // Draw circle with aspect ratio compensation
-        const canvas = canvasRef.current;
-        if (canvas) {
-          const rect = canvas.getBoundingClientRect();
-          const scaleX = canvas.width / rect.width;
-          const scaleY = canvas.height / rect.height;
-          const aspectRatio = scaleY / scaleX;
-          
-          ctx.save();
-          ctx.scale(1, 1/aspectRatio);
-          ctx.beginPath();
-          ctx.arc(annotation.center.x, annotation.center.y * aspectRatio, annotation.radius, 0, 2 * Math.PI);
-          ctx.stroke();
-          ctx.restore();
-        } else {
-          ctx.beginPath();
-          ctx.arc(annotation.center.x, annotation.center.y, annotation.radius, 0, 2 * Math.PI);
-          ctx.stroke();
-        }
+        ctx.beginPath();
+        ctx.arc(annotation.center.x, annotation.center.y, annotation.radius, 0, 2 * Math.PI);
+        ctx.stroke();
       } else if (annotation.type === 'square' && annotation.startPoint && annotation.width && annotation.height) {
         ctx.beginPath();
         ctx.rect(annotation.startPoint.x, annotation.startPoint.y, annotation.width, annotation.height);
@@ -485,25 +469,9 @@ export function AnnotationCanvas({
             ctx.stroke();
           }
         } else if (annotation.type === 'circle' && annotation.center && annotation.radius) {
-          // Draw circle with aspect ratio compensation for moved annotations
-          const canvas = canvasRef.current;
-          if (canvas) {
-            const rect = canvas.getBoundingClientRect();
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            const aspectRatio = scaleY / scaleX;
-            
-            ctx.save();
-            ctx.scale(1, 1/aspectRatio);
-            ctx.beginPath();
-            ctx.arc(annotation.center.x, annotation.center.y * aspectRatio, annotation.radius, 0, 2 * Math.PI);
-            ctx.stroke();
-            ctx.restore();
-          } else {
-            ctx.beginPath();
-            ctx.arc(annotation.center.x, annotation.center.y, annotation.radius, 0, 2 * Math.PI);
-            ctx.stroke();
-          }
+          ctx.beginPath();
+          ctx.arc(annotation.center.x, annotation.center.y, annotation.radius, 0, 2 * Math.PI);
+          ctx.stroke();
         } else if (annotation.type === 'square' && annotation.startPoint && annotation.width && annotation.height) {
           ctx.beginPath();
           ctx.rect(annotation.startPoint.x, annotation.startPoint.y, annotation.width, annotation.height);
@@ -548,25 +516,13 @@ export function AnnotationCanvas({
       ctx.lineCap = 'round';
       
       if (currentTool === 'circle') {
-        // Draw preview circle with aspect ratio compensation
-        const canvas = canvasRef.current;
-        if (canvas) {
-          const rect = canvas.getBoundingClientRect();
-          const scaleX = canvas.width / rect.width;
-          const scaleY = canvas.height / rect.height;
-          const aspectRatio = scaleY / scaleX;
-          
-          const deltaX = coords.x - startPoint.x;
-          const deltaY = (coords.y - startPoint.y) * aspectRatio;
-          const radius = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-          
-          ctx.save();
-          ctx.scale(1, 1/aspectRatio);
-          ctx.beginPath();
-          ctx.arc(startPoint.x, startPoint.y * aspectRatio, radius, 0, 2 * Math.PI);
-          ctx.stroke();
-          ctx.restore();
-        }
+        // Draw preview circle - simple approach
+        const radius = Math.sqrt(
+          Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
+        );
+        ctx.beginPath();
+        ctx.arc(startPoint.x, startPoint.y, radius, 0, 2 * Math.PI);
+        ctx.stroke();
       } else if (currentTool === 'square') {
         // Draw preview square/rectangle
         const width = coords.x - startPoint.x;
@@ -644,23 +600,9 @@ export function AnnotationCanvas({
         id: generateId()
       };
     } else if (currentTool === 'circle' && startPoint) {
-      // Calculate radius with aspect ratio compensation
-      const canvas = canvasRef.current;
-      let radius;
-      if (canvas) {
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-        const aspectRatio = scaleY / scaleX;
-        
-        const deltaX = coords.x - startPoint.x;
-        const deltaY = (coords.y - startPoint.y) * aspectRatio;
-        radius = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-      } else {
-        radius = Math.sqrt(
-          Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
-        );
-      }
+      const radius = Math.sqrt(
+        Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
+      );
       
       annotationData = {
         type: 'circle',
