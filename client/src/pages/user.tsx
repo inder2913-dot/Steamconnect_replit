@@ -262,11 +262,23 @@ export default function UserPortal() {
         // Working annotation listener - keep it simple!
         socket.off('annotation-draw');
         socket.on('annotation-draw', (data: any) => {
-          console.log('🎯 ANNOTATION:', data.type, data);
+          console.log('🎯 RECEIVED ANNOTATION:', data.type, data);
           
           const canvas = document.querySelector('canvas');
-          const ctx = canvas?.getContext('2d');
-          if (!ctx) return;
+          console.log('🎨 Canvas found:', canvas ? 'YES' : 'NO');
+          
+          if (!canvas) {
+            console.error('❌ No canvas element found on page!');
+            return;
+          }
+          
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            console.error('❌ Could not get 2D context from canvas!');
+            return;
+          }
+          
+          console.log('✅ Canvas and context ready, processing annotation...');
           
           // Handle clear
           if (data.type === 'clear') {
