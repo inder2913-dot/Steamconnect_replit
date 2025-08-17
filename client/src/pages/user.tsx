@@ -533,6 +533,7 @@ export default function UserPortal() {
                           
                           console.log('User: Setting up annotation canvas');
                           console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
+                          console.log('User: Canvas display rect:', rect.width, 'x', rect.height);
                           console.log('User: Agent size: 800x600');
                           console.log('User: Scale factors - scaleX:', canvas.width/800, 'scaleY:', canvas.height/600);
                           
@@ -546,7 +547,10 @@ export default function UserPortal() {
                           };
                           
                           (window as any).drawAnnotation = (data: any) => {
-                            console.log('User: Drawing annotation received:', data);
+                            console.log('User: ===== ANNOTATION RECEIVED =====');
+                            console.log('User: Annotation data:', data);
+                            console.log('User: Canvas actual size:', canvas.width, 'x', canvas.height);
+                            
                             const ctx = canvas.getContext('2d');
                             if (!ctx) {
                               console.error('User: No canvas context available');
@@ -564,9 +568,10 @@ export default function UserPortal() {
                             const scaleX = canvas.width / 800;
                             const scaleY = canvas.height / 600;
                             
-                            console.log('User: Drawing with scale factors:', scaleX, scaleY);
-                            console.log('User: Canvas dimensions:', canvas.width, 'x', canvas.height);
-                            console.log('User: Agent fixed dimensions: 800x600');
+                            console.log('User: ===== COORDINATE TRANSFORMATION =====');
+                            console.log('User: Agent canvas: 800x600 (fixed)');
+                            console.log('User: User canvas:', canvas.width, 'x', canvas.height);
+                            console.log('User: Scale factors: scaleX =', scaleX, ', scaleY =', scaleY);
                             
                             // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
@@ -602,10 +607,12 @@ export default function UserPortal() {
                               ctx.beginPath();
                               ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
                               ctx.stroke();
-                              console.log('User: Drew circle - Original:', data.center.x, data.center.y, data.radius);
-                              console.log('User: Drew circle - Scaled:', centerX, centerY, radius);
-                              console.log('User: Scale factors:', scaleX, scaleY);
-                              console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
+                              console.log('User: ===== CIRCLE DRAWING =====');
+                              console.log('User: Original agent coords:', data.center.x, data.center.y, 'radius:', data.radius);
+                              console.log('User: Calculated user coords:', centerX, centerY, 'radius:', radius);
+                              console.log('User: Transform: (' + data.center.x + ' * ' + scaleX + ', ' + data.center.y + ' * ' + scaleY + ')');
+                              console.log('User: Canvas bounds: 0,0 to', canvas.width, canvas.height);
+                              console.log('User: Circle within bounds?', centerX >= 0 && centerX <= canvas.width && centerY >= 0 && centerY <= canvas.height);
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
                               const scaleX = canvas.width / 800;
                               const scaleY = canvas.height / 600;
