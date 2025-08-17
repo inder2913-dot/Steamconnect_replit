@@ -512,7 +512,6 @@ export default function UserPortal() {
                     playsInline
                     className="w-full h-full bg-black"
                     style={{
-                      transform: 'scaleX(-1)', // Mirror like front camera
                       objectFit: 'cover', // Fill entire screen like native camera apps
                       objectPosition: 'center',
                       width: '100%',
@@ -561,11 +560,13 @@ export default function UserPortal() {
                             }
                             
                             // Calculate scaling factors from agent canvas (800x600) to user canvas
+                            // Agent canvas is fixed at 800x600, user canvas varies by screen size
                             const scaleX = canvas.width / 800;
                             const scaleY = canvas.height / 600;
                             
                             console.log('User: Drawing with scale factors:', scaleX, scaleY);
                             console.log('User: Canvas dimensions:', canvas.width, 'x', canvas.height);
+                            console.log('User: Agent fixed dimensions: 800x600');
                             
                             // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
