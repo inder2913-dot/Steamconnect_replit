@@ -259,31 +259,33 @@ export default function UserPortal() {
       if (socket && currentSession) {
         console.log('User: Joining socket session as guest with PIN:', currentSession.pin);
         
-        // Set up annotation listener BEFORE joining the session
-        const handleAnnotationDraw = (data: any) => {
-          console.log('🎯 User: ===== SESSION ANNOTATION RECEIVED =====');
-          console.log('🎯 User: Annotation data:', JSON.stringify(data, null, 2));
-          
-          // Store annotation for processing when canvas is ready
-          (window as any).pendingAnnotations = (window as any).pendingAnnotations || [];
-          (window as any).pendingAnnotations.push(data);
-          console.log('🎯 User: Stored annotation, total pending:', (window as any).pendingAnnotations.length);
-          
-          // Try to process immediately if canvas is ready
-          if ((window as any).processAnnotation) {
-            console.log('🎯 User: Canvas ready, processing annotation immediately');
-            (window as any).processAnnotation(data);
-          } else {
-            console.log('🎯 User: Canvas not ready, annotation stored for later processing');
-          }
-        };
-        
-        // Remove any existing listeners to avoid conflicts
+        // Simple, direct annotation listener
         socket.off('annotation-draw');
-        
-        // Add session-specific listener
-        socket.on('annotation-draw', handleAnnotationDraw);
-        console.log('🔗 User: Added session annotation listener');
+        socket.on('annotation-draw', (data: any) => {
+          console.log('🔴 ANNOTATION RECEIVED:', data.type, data);
+          
+          // Find canvas directly 
+          const canvas = document.querySelector('canvas');
+          if (!canvas) {
+            console.log('🔴 NO CANVAS FOUND');
+            return;
+          }
+          
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            console.log('🔴 NO CONTEXT');
+            return;
+          }
+          
+          // Just draw a red test circle every time we get an annotation
+          console.log('🔴 DRAWING TEST CIRCLE');
+          ctx.strokeStyle = 'red';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(100, 100, 30, 0, 2 * Math.PI);
+          ctx.stroke();
+        });
+        console.log('🔗 User: Simple annotation listener ready');
         
         // Listen for agent video dimensions to improve coordinate mapping
         socket.on('video-dimensions', (data: any) => {
