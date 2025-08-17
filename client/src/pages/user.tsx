@@ -154,39 +154,28 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
-    // ULTRA-SIMPLE annotation system - no scaling, direct 1:1 mapping
-    socket.on('annotation-draw', (data) => {
-      console.log('🎯 SIMPLE ANNOTATION:', data.type);
+    // Handle WebSocket messages including annotations - WORKING SYSTEM FROM ATTACHED VERSION
+    socket.on('message', (message) => {
+      console.log('User: Received message:', message.type);
       
-      const canvas = document.querySelector('canvas');
-      if (!canvas) {
-        console.error('❌ No canvas found');
-        return;
-      }
-      
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      
-      // NO SCALING - Use coordinates directly as percentages of canvas size
-      const rect = canvas.getBoundingClientRect();
-      
-      ctx.strokeStyle = data.color || '#EF4444';
-      ctx.lineWidth = 3;
-      
-      if (data.type === 'circle' && data.center) {
-        // Convert agent coordinates to percentage, then to user canvas position
-        const xPercent = data.center.x / 400; // Agent canvas width
-        const yPercent = data.center.y / 600; // Agent canvas height
+      switch (message.type) {
+        case 'annotation':
+          // Draw annotation on canvas using global function
+          if ((window as any).drawAnnotation) {
+            console.log('🎯 Drawing annotation via global function:', message.data);
+            (window as any).drawAnnotation(message.data);
+          } else {
+            console.error('❌ Global drawAnnotation function not available');
+          }
+          break;
         
-        const x = xPercent * rect.width;
-        const y = yPercent * rect.height;
-        const radius = 20; // Fixed radius
-        
-        console.log(`Circle: ${data.center.x},${data.center.y} → ${xPercent.toFixed(2)},${yPercent.toFixed(2)} → ${x.toFixed(0)},${y.toFixed(0)}`);
-        
-        ctx.beginPath();
-        ctx.arc(x, y, radius, 0, 2 * Math.PI);
-        ctx.stroke();
+        case 'clear-annotations':
+          // Clear annotations canvas
+          if ((window as any).drawAnnotation) {
+            console.log('🧹 Clearing annotations via global function');
+            (window as any).drawAnnotation({ type: 'clear', color: '', size: 0 });
+          }
+          break;
       }
     });
 

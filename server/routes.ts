@@ -341,9 +341,12 @@ export function registerRoutes(app: Express): Server {
       const roomSize = room ? room.size : 0;
       console.log(`Room ${roomName} has ${roomSize} members`);
       
-      // Broadcast to all users in the session room (especially guests)
-      io.to(roomName).emit('annotation-draw', annotationData);
-      console.log(`Annotation sent to room: ${roomName} with ${roomSize} members`);
+      // Broadcast using 'message' event format that matches working user.tsx expectations
+      io.to(roomName).emit('message', {
+        type: 'annotation',
+        data: annotationData
+      });
+      console.log(`Annotation message sent to room: ${roomName} with ${roomSize} members`);
       
       // Also log which sockets are in the room
       if (room) {
@@ -364,9 +367,11 @@ export function registerRoutes(app: Express): Server {
       const { sessionId } = data;
       console.log(`Clear-annotations request for session ${sessionId}`);
       
-      // Broadcast to all clients in the session to clear their canvases
-      io.to(`session-${sessionId}`).emit('clear-annotations');
-      console.log(`Clear-annotations broadcast sent to room: session-${sessionId}`);
+      // Broadcast using 'message' event format that matches working user.tsx expectations
+      io.to(`session-${sessionId}`).emit('message', {
+        type: 'clear-annotations'
+      });
+      console.log(`Clear-annotations message sent to room: session-${sessionId}`);
     });
 
     // Test connection handler

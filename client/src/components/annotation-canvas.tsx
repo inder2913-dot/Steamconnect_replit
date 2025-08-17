@@ -332,6 +332,94 @@ export function AnnotationCanvas({
     });
   }, [storedAnnotations, drawArrowPreview]);
 
+  // Global drawAnnotation function for receiving annotations from server
+  const drawAnnotation = useCallback((data: AnnotationData) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Helper function to draw an arrow
+    const drawArrow = (ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }) => {
+      const arrowLength = 15;
+      const arrowAngle = Math.PI / 6;
+      
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
+      
+      const angle = Math.atan2(end.y - start.y, end.x - start.x);
+      
+      ctx.beginPath();
+      ctx.moveTo(end.x, end.y);
+      ctx.lineTo(
+        end.x - arrowLength * Math.cos(angle - arrowAngle),
+        end.y - arrowLength * Math.sin(angle - arrowAngle)
+      );
+      ctx.moveTo(end.x, end.y);
+      ctx.lineTo(
+        end.x - arrowLength * Math.cos(angle + arrowAngle),
+        end.y - arrowLength * Math.sin(angle + arrowAngle)
+      );
+      ctx.stroke();
+    };
+
+    // Helper function to draw a circle
+    const drawCircle = (ctx: CanvasRenderingContext2D, center: { x: number; y: number }, radius: number) => {
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, radius, 0, 2 * Math.PI);
+      ctx.stroke();
+    };
+
+    ctx.globalAlpha = data.type === 'highlighter' ? 0.5 : 1;
+    ctx.strokeStyle = data.color;
+    ctx.lineWidth = data.size;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    switch (data.type) {
+      case 'pen':
+      case 'highlighter':
+        if (data.points && data.points.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(data.points[0].x, data.points[0].y);
+          for (let i = 1; i < data.points.length; i++) {
+            ctx.lineTo(data.points[i].x, data.points[i].y);
+          }
+          ctx.stroke();
+        }
+        break;
+      
+      case 'arrow':
+        if (data.startPoint && data.endPoint) {
+          drawArrow(ctx, data.startPoint, data.endPoint);
+        }
+        break;
+      
+      case 'circle':
+        if (data.center && data.radius) {
+          drawCircle(ctx, data.center, data.radius);
+        }
+        break;
+      
+      case 'clear':
+        if (canvas) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        break;
+    }
+
+    ctx.globalAlpha = 1;
+  }, []);
+
+  // Expose drawAnnotation method for external use
+  useEffect(() => {
+    (window as any).drawAnnotation = drawAnnotation;
+    console.log('✅ Global drawAnnotation function set for user canvas');
+  }, [drawAnnotation]);
+
   // Get canvas coordinates from mouse/touch event
   const getCanvasCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
