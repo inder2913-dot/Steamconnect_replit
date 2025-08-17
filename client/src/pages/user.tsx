@@ -643,20 +643,37 @@ export default function UserPortal() {
                               console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
                               console.log('🎯 USER: Annotation data:', JSON.stringify(data, null, 2));
                               
+                              // IMMEDIATE VISUAL TEST - Draw a simple red circle to verify canvas works
+                              const ctx = canvas.getContext('2d');
+                              if (ctx) {
+                                console.log('🔴 USER: DRAWING TEST CIRCLE');
+                                ctx.strokeStyle = 'red';
+                                ctx.lineWidth = 3;
+                                ctx.beginPath();
+                                ctx.arc(50, 50, 20, 0, 2 * Math.PI);
+                                ctx.stroke();
+                                console.log('🔴 USER: TEST CIRCLE DRAWN AT (50,50) with radius 20');
+                              }
+                              
                               if (data.type === 'clear') {
                                 console.log('User: Clearing canvas from annotation data');
-                                const ctx = canvas.getContext('2d');
                                 if (ctx) {
                                   ctx.clearRect(0, 0, canvas.width, canvas.height);
                                 }
                                 return;
                               }
                               
-                              // Call the drawAnnotation function directly
-                              if ((window as any).drawAnnotation) {
-                                (window as any).drawAnnotation(data);
-                              } else {
-                                console.error('🚨 USER: drawAnnotation function not available!');
+                              // Try to draw the actual annotation
+                              if (data.type === 'circle' && data.center && data.radius) {
+                                console.log('🔵 USER: Drawing actual circle at', data.center, 'radius', data.radius);
+                                if (ctx) {
+                                  ctx.strokeStyle = data.color || 'blue';
+                                  ctx.lineWidth = 2;
+                                  ctx.beginPath();
+                                  ctx.arc(data.center.x, data.center.y, data.radius, 0, 2 * Math.PI);
+                                  ctx.stroke();
+                                  console.log('🔵 USER: ACTUAL CIRCLE DRAWN');
+                                }
                               }
                             });
                           }
