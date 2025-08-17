@@ -286,7 +286,7 @@ export default function AdminPortal() {
           x: Math.max(0, Math.min(180, data.center.x)),
           y: Math.max(0, Math.min(320, data.center.y))
         };
-        clampedData.radius = Math.max(0, Math.min(50, data.radius || 0)); // Limit radius too
+        clampedData.radius = Math.max(0, Math.min(15, data.radius || 0)); // Limit radius to 15px max
         console.log('Agent: Clamped circle:', data.center, '→', clampedData.center);
       } else if (data.type === 'pen' && data.points) {
         clampedData.points = data.points.map((point: any) => ({
