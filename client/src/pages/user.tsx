@@ -532,29 +532,10 @@ export default function UserPortal() {
                           canvas.width = rect.width;
                           canvas.height = rect.height;
                           
-                          // Use device pixel ratio for sharp rendering
-                          const pixelRatio = window.devicePixelRatio || 1;
-                          const actualWidth = rect.width * pixelRatio;
-                          const actualHeight = rect.height * pixelRatio;
-                          
-                          canvas.width = actualWidth;
-                          canvas.height = actualHeight;
-                          
-                          // Scale back down for CSS
-                          canvas.style.width = rect.width + 'px';
-                          canvas.style.height = rect.height + 'px';
-                          
-                          // Scale the drawing context
-                          const ctx = canvas.getContext('2d');
-                          if (ctx) {
-                            ctx.scale(pixelRatio, pixelRatio);
-                          }
-                          
                           console.log('User: Setting up annotation canvas');
-                          console.log('User: Display size:', rect.width, 'x', rect.height);
-                          console.log('User: Actual canvas size:', canvas.width, 'x', canvas.height);
+                          console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
                           console.log('User: Agent size: 800x600');
-                          console.log('User: Scale factors - scaleX:', rect.width/800, 'scaleY:', rect.height/600);
+                          console.log('User: Scale factors - scaleX:', canvas.width/800, 'scaleY:', canvas.height/600);
                           
                           // Global clear function
                           (window as any).clearAnnotations = () => {
@@ -568,7 +549,10 @@ export default function UserPortal() {
                           (window as any).drawAnnotation = (data: any) => {
                             console.log('User: Drawing annotation received:', data);
                             const ctx = canvas.getContext('2d');
-                            if (!ctx) return;
+                            if (!ctx) {
+                              console.error('User: No canvas context available');
+                              return;
+                            }
                             
                             if (data.type === 'clear') {
                               console.log('User: Clearing canvas from annotation data');
@@ -576,10 +560,12 @@ export default function UserPortal() {
                               return;
                             }
                             
-                            // Calculate scaling factors from agent canvas (800x600) to user display size
-                            const rect = canvas.getBoundingClientRect();
-                            const scaleX = rect.width / 800;
-                            const scaleY = rect.height / 600;
+                            // Calculate scaling factors from agent canvas (800x600) to user canvas
+                            const scaleX = canvas.width / 800;
+                            const scaleY = canvas.height / 600;
+                            
+                            console.log('User: Drawing with scale factors:', scaleX, scaleY);
+                            console.log('User: Canvas dimensions:', canvas.width, 'x', canvas.height);
                             
                             // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
@@ -589,9 +575,8 @@ export default function UserPortal() {
                             
                             // Handle different annotation types
                             if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
-                              const rect = canvas.getBoundingClientRect();
-                              const scaleX = rect.width / 800;
-                              const scaleY = rect.height / 600;
+                              const scaleX = canvas.width / 800;
+                              const scaleY = canvas.height / 600;
                               ctx.beginPath();
                               data.points.forEach((point: any, i: number) => {
                                 const x = point.x * scaleX;
@@ -602,10 +587,9 @@ export default function UserPortal() {
                               ctx.stroke();
                               console.log('User: Drew pen/highlighter with', data.points.length, 'points');
                             } else if (data.type === 'circle' && data.center && data.radius) {
-                              // Calculate proper scaling from agent's 800x600 canvas to user's display size
-                              const rect = canvas.getBoundingClientRect();
-                              const scaleX = rect.width / 800;
-                              const scaleY = rect.height / 600;
+                              // Calculate proper scaling from agent's 800x600 canvas to user canvas
+                              const scaleX = canvas.width / 800;
+                              const scaleY = canvas.height / 600;
                               
                               // Map coordinates from agent canvas to user canvas
                               const centerX = data.center.x * scaleX;
@@ -620,11 +604,10 @@ export default function UserPortal() {
                               console.log('User: Drew circle - Original:', data.center.x, data.center.y, data.radius);
                               console.log('User: Drew circle - Scaled:', centerX, centerY, radius);
                               console.log('User: Scale factors:', scaleX, scaleY);
-                              console.log('User: Display size:', rect.width, 'x', rect.height);
+                              console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-                              const rect = canvas.getBoundingClientRect();
-                              const scaleX = rect.width / 800;
-                              const scaleY = rect.height / 600;
+                              const scaleX = canvas.width / 800;
+                              const scaleY = canvas.height / 600;
                               const startX = data.startPoint.x * scaleX;
                               const startY = data.startPoint.y * scaleY;
                               const width = data.width * scaleX;
@@ -634,9 +617,8 @@ export default function UserPortal() {
                               ctx.stroke();
                               console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
                             } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
-                              const rect = canvas.getBoundingClientRect();
-                              const scaleX = rect.width / 800;
-                              const scaleY = rect.height / 600;
+                              const scaleX = canvas.width / 800;
+                              const scaleY = canvas.height / 600;
                               const startX = data.startPoint.x * scaleX;
                               const startY = data.startPoint.y * scaleY;
                               const endX = data.endPoint.x * scaleX;
