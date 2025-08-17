@@ -28,8 +28,8 @@ interface AnnotationCanvasProps {
   className?: string;
   toolsOnly?: boolean;
   // Props for shared state between tools panel and drawing canvas
-  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move';
-  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move') => void;
+  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text';
+  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text') => void;
   currentColor?: string;
   onColorChange?: (color: string) => void;
   brushSize?: number;
@@ -701,16 +701,7 @@ export function AnnotationCanvas({
           >
             📝
           </Button>
-          <Button
-            variant={currentTool === 'move' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setCurrentTool('move')}
-            className="flex items-center justify-center"
-            title="Move Tool"
-            style={{ cursor: currentTool === 'move' ? 'move' : 'pointer' }}
-          >
-            ↔️
-          </Button>
+
         </div>
       </div>
 
@@ -820,7 +811,7 @@ export function AnnotationCanvas({
         className
       )}
       style={{
-        cursor: currentTool === 'move' ? 'move' : 'crosshair',
+        cursor: 'crosshair',
         zIndex: 10
       }}
       onMouseDown={startDrawing}
