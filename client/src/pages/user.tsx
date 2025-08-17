@@ -149,6 +149,10 @@ export default function UserPortal() {
     // Test socket connection
     console.log('User: Testing socket connection...');
     socket.emit('test-connection', { message: 'User socket test' });
+    
+    socket.on('test-response', (data) => {
+      console.log('User: Received test response from server:', data);
+    });
 
     return () => {
       console.log('User: Cleaning up socket event listeners');
@@ -245,6 +249,43 @@ export default function UserPortal() {
       // Join session via Socket
       if (socket && currentSession) {
         console.log('User: Joining socket session as guest with PIN:', currentSession.pin);
+        
+        // Set up annotation listener BEFORE joining the session
+        const handleAnnotationDraw = (data: any) => {
+          console.log('User: ===== SOCKET ANNOTATION RECEIVED =====');
+          console.log('User: Annotation data:', JSON.stringify(data, null, 2));
+          
+          // Handle different annotation types
+          if (data.type === 'freeze') {
+            setIsFrozen(true);
+            const video = (window as any).userVideoElement;
+            if (video) video.pause();
+            return;
+          } else if (data.type === 'unfreeze') {
+            setIsFrozen(false);
+            const video = (window as any).userVideoElement;
+            if (video && video.paused) video.play();
+            return;
+          } else if (data.type === 'clear') {
+            if ((window as any).clearAnnotations) {
+              (window as any).clearAnnotations();
+            }
+            return;
+          }
+          
+          // Regular annotation drawing
+          if ((window as any).drawAnnotation) {
+            (window as any).drawAnnotation(data);
+          }
+        };
+        
+        // Remove any existing listeners first
+        socket.off('annotation-draw');
+        
+        // Add fresh listener
+        socket.on('annotation-draw', handleAnnotationDraw);
+        console.log('User: Added annotation listener before joining session');
+        
         socket.emit('join-session', {
           sessionId: currentSession.pin,
           role: 'guest',

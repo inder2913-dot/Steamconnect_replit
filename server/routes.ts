@@ -360,6 +360,12 @@ export function registerRoutes(app: Express): Server {
       console.log(`Clear-annotations broadcast sent to room: session-${sessionId}`);
     });
 
+    // Test connection handler
+    socket.on('test-connection', (data) => {
+      console.log('Server: Received test connection from socket:', socket.id, data);
+      socket.emit('test-response', { message: 'Socket connection working!', socketId: socket.id });
+    });
+
     socket.on('annotation-add', (annotation) => {
       const sessionPin = socket.data.sessionPin;
       if (sessionPin && activeSessions.has(sessionPin)) {
