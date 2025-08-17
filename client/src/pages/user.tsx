@@ -154,65 +154,39 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
-    // Global annotation listener with canvas targeting
+    // ULTRA-SIMPLE annotation system - no scaling, direct 1:1 mapping
     socket.on('annotation-draw', (data) => {
-      console.log('🎯 GLOBAL ANNOTATION RECEIVED:', data.type, data);
+      console.log('🎯 SIMPLE ANNOTATION:', data.type);
       
-      // Find the canvas element (it should exist after camera permission is granted)
-      const canvas = document.getElementById('user-video-canvas') || 
-                     document.querySelector('canvas') || 
-                     document.querySelector('#video-container canvas');
-      
-      console.log('🎨 Canvas search results:', {
-        byId: !!document.getElementById('user-video-canvas'),
-        byQuery: !!document.querySelector('canvas'),
-        byContainer: !!document.querySelector('#video-container canvas'),
-        found: !!canvas
-      });
-      
+      const canvas = document.querySelector('canvas');
       if (!canvas) {
-        console.error('❌ GLOBAL LISTENER: No canvas found for annotation drawing');
-        console.error('Available elements:', document.querySelectorAll('*').length, 'total elements');
+        console.error('❌ No canvas found');
         return;
       }
       
       const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        console.error('❌ GLOBAL LISTENER: Could not get 2D context');
-        return;
-      }
+      if (!ctx) return;
       
-      // Dynamic coordinate mapping based on agent's actual display dimensions
+      // NO SCALING - Use coordinates directly as percentages of canvas size
       const rect = canvas.getBoundingClientRect();
-      // Use dimensions received from agent via video-dimensions socket event
-      const agentWidth = (window as any).agentVideoWidth || rect.width;
-      const agentHeight = (window as any).agentVideoHeight || rect.height;
-      const scaleX = rect.width / agentWidth;
-      const scaleY = rect.height / agentHeight;
-      
-      console.log('✅ GLOBAL DRAWING:', {
-        userCanvasSize: `${rect.width}x${rect.height}`,
-        agentDimensions: `${agentWidth}x${agentHeight}`,
-        scaleFactors: `${scaleX.toFixed(2)}x${scaleY.toFixed(2)}`,
-        incomingCoords: data.type === 'circle' ? `(${data.center.x}, ${data.center.y})` : 'other'
-      });
       
       ctx.strokeStyle = data.color || '#EF4444';
-      ctx.lineWidth = (data.size || 3);
+      ctx.lineWidth = 3;
       
-      if (data.type === 'circle') {
-        const x = data.center.x * scaleX;
-        const y = data.center.y * scaleY;
-        const radius = (data.radius || 15) * Math.min(scaleX, scaleY);
+      if (data.type === 'circle' && data.center) {
+        // Convert agent coordinates to percentage, then to user canvas position
+        const xPercent = data.center.x / 400; // Agent canvas width
+        const yPercent = data.center.y / 600; // Agent canvas height
+        
+        const x = xPercent * rect.width;
+        const y = yPercent * rect.height;
+        const radius = 20; // Fixed radius
+        
+        console.log(`Circle: ${data.center.x},${data.center.y} → ${xPercent.toFixed(2)},${yPercent.toFixed(2)} → ${x.toFixed(0)},${y.toFixed(0)}`);
         
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, 2 * Math.PI);
         ctx.stroke();
-        
-        // Add coordinate labels
-        ctx.fillStyle = 'red';
-        ctx.font = '14px Arial';
-        ctx.fillText(`${data.center.x.toFixed(0)},${data.center.y.toFixed(0)}`, x + 20, y);
       }
     });
 

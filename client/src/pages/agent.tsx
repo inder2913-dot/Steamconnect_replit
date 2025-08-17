@@ -760,10 +760,10 @@ export default function AdminPortal() {
                               }}
                             />
                             
-                            {/* Annotation Canvas Overlay - Dynamic sizing to match video */}
+                            {/* Annotation Canvas Overlay - Fixed dimensions for consistent mapping */}
                             <AnnotationCanvas
-                              width={(window as any).agentDisplayWidth || 400}
-                              height={(window as any).agentDisplayHeight || 600}
+                              width={400}
+                              height={600}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
