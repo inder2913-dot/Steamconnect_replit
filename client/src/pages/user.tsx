@@ -648,6 +648,7 @@ export default function UserPortal() {
                             console.log('User: Agent canvas: 1920x1440 (fixed)');
                             console.log('User: User canvas:', canvas.width, 'x', canvas.height);
                             console.log('User: Scale factors: scaleX =', scaleX, ', scaleY =', scaleY);
+                            console.log('User: Raw annotation data:', JSON.stringify(data, null, 2));
                             
                             // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
@@ -689,6 +690,9 @@ export default function UserPortal() {
                               console.log('User: Transform: (' + data.center.x + ' * ' + scaleX + ', ' + data.center.y + ' * ' + scaleY + ')');
                               console.log('User: Canvas bounds: 0,0 to', canvas.width, canvas.height);
                               console.log('User: Circle within bounds?', centerX >= 0 && centerX <= canvas.width && centerY >= 0 && centerY <= canvas.height);
+                              const videoEl = (window as any).userVideoElement;
+                              console.log('User: Video element dimensions:', videoEl?.videoWidth, 'x', videoEl?.videoHeight);
+                              console.log('User: Video display size:', videoEl?.offsetWidth, 'x', videoEl?.offsetHeight);
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
                               const scaleX = canvas.width / 1920;
                               const scaleY = canvas.height / 1440;
