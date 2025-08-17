@@ -471,8 +471,8 @@ export default function UserPortal() {
                   {/* Annotation overlay - agent annotations appear here */}
                   <div className="absolute inset-0 pointer-events-none">
                     <canvas 
-                      width={1920}
-                      height={1080}
+                      width={800}
+                      height={600}
                       className="w-full h-full"
                       style={{ zIndex: 10 }}
                       ref={(canvas) => {

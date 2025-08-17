@@ -604,8 +604,8 @@ export default function AdminPortal() {
                         
                         {/* Annotation Canvas Overlay */}
                         <AnnotationCanvas
-                          width={1920}
-                          height={1080}
+                          width={800}
+                          height={600}
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
@@ -678,6 +678,15 @@ export default function AdminPortal() {
                                       container.style.width = `${calculatedWidth}px`;
                                       video.style.width = `${calculatedWidth}px`;
                                       video.style.height = `${maxHeight}px`;
+                                      
+                                      // Update annotation canvas to match video dimensions
+                                      const canvas = container.querySelector('canvas');
+                                      if (canvas) {
+                                        canvas.width = calculatedWidth;
+                                        canvas.height = maxHeight;
+                                        canvas.style.width = `${calculatedWidth}px`;
+                                        canvas.style.height = `${maxHeight}px`;
+                                      }
                                     }
                                   };
 
@@ -697,8 +706,8 @@ export default function AdminPortal() {
                             
                             {/* Annotation Canvas Overlay */}
                             <AnnotationCanvas
-                              width={1920}
-                              height={1080}
+                              width={800}
+                              height={600}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
@@ -734,8 +743,8 @@ export default function AdminPortal() {
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (
                         <AnnotationCanvas
-                          width={1920}
-                          height={1080}
+                          width={800}
+                          height={600}
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           toolsOnly={true}
