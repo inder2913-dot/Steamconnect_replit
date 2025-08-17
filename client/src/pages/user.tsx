@@ -259,31 +259,69 @@ export default function UserPortal() {
       if (socket && currentSession) {
         console.log('User: Joining socket session as guest with PIN:', currentSession.pin);
         
-        // Simple, direct annotation listener
+        // Working annotation listener - keep it simple!
         socket.off('annotation-draw');
         socket.on('annotation-draw', (data: any) => {
-          console.log('🔴 ANNOTATION RECEIVED:', data.type, data);
+          console.log('🎯 ANNOTATION:', data.type, data);
           
-          // Find canvas directly 
           const canvas = document.querySelector('canvas');
-          if (!canvas) {
-            console.log('🔴 NO CANVAS FOUND');
+          const ctx = canvas?.getContext('2d');
+          if (!ctx) return;
+          
+          // Handle clear
+          if (data.type === 'clear') {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
             return;
           }
           
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            console.log('🔴 NO CONTEXT');
+          // Handle freeze/unfreeze  
+          if (data.type === 'freeze') {
+            setIsFrozen(true);
+            const video = (window as any).userVideoElement;
+            if (video) video.pause();
+            return;
+          } else if (data.type === 'unfreeze') {
+            setIsFrozen(false);
+            const video = (window as any).userVideoElement;
+            if (video && video.paused) video.play();
             return;
           }
           
-          // Just draw a red test circle every time we get an annotation
-          console.log('🔴 DRAWING TEST CIRCLE');
-          ctx.strokeStyle = 'red';
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.arc(100, 100, 30, 0, 2 * Math.PI);
-          ctx.stroke();
+          // Scale from agent 180x320 to user canvas size
+          const rect = canvas.getBoundingClientRect();
+          const scaleX = rect.width / 180;
+          const scaleY = rect.height / 320;
+          
+          ctx.strokeStyle = data.color || '#EF4444';
+          ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
+          
+          if (data.type === 'circle') {
+            const x = data.center.x * scaleX;
+            const y = data.center.y * scaleY;
+            const radius = data.radius * Math.min(scaleX, scaleY);
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, 2 * Math.PI);
+            ctx.stroke();
+          } else if (data.type === 'pen' && data.points) {
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            data.points.forEach((point: any, i: number) => {
+              const x = point.x * scaleX;
+              const y = point.y * scaleY;
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          } else if (data.type === 'square') {
+            const x = data.startPoint.x * scaleX;
+            const y = data.startPoint.y * scaleY;
+            const w = (data.width || 0) * scaleX;
+            const h = (data.height || 0) * scaleY;
+            ctx.beginPath();
+            ctx.rect(x, y, w, h);
+            ctx.stroke();
+          }
         });
         console.log('🔗 User: Simple annotation listener ready');
         
@@ -623,104 +661,7 @@ export default function UserPortal() {
                             }
                           };
                           
-                          // Set up annotation processing function now that canvas is ready
-                          const processAnnotation = (data: any) => {
-                            console.log('🔥 USER: ===== PROCESSING ANNOTATION =====');
-                            console.log('🔥 USER: Data:', JSON.stringify(data, null, 2));
-                            
-                            const ctx = canvas.getContext('2d');
-                            if (!ctx) {
-                              console.error('🚨 USER: No canvas context available!');
-                              return;
-                            }
-                            
-                            // Handle clear
-                            if (data.type === 'clear') {
-                              console.log('🔥 USER: Clearing canvas');
-                              ctx.clearRect(0, 0, canvas.width, canvas.height);
-                              return;
-                            }
-                            
-                            // Handle freeze/unfreeze
-                            if (data.type === 'freeze') {
-                              setIsFrozen(true);
-                              const video = (window as any).userVideoElement;
-                              if (video) video.pause();
-                              return;
-                            } else if (data.type === 'unfreeze') {
-                              setIsFrozen(false);
-                              const video = (window as any).userVideoElement;
-                              if (video && video.paused) video.play();
-                              return;
-                            }
-                            
-                            // Get scaling factors - canvas size vs agent video size
-                            const rect = canvas.getBoundingClientRect();
-                            const scaleX = rect.width / 180;
-                            const scaleY = rect.height / 320;
-                            
-                            console.log('🔢 USER: Canvas size:', rect.width, 'x', rect.height);
-                            console.log('🔢 USER: Scale factors X:', scaleX.toFixed(3), 'Y:', scaleY.toFixed(3));
-                            
-                            // Draw annotation based on type
-                            if (data.type === 'circle' && data.center && data.radius) {
-                              const centerX = data.center.x * scaleX;
-                              const centerY = data.center.y * scaleY;
-                              const radius = data.radius * Math.min(scaleX, scaleY);
-                              
-                              console.log('🔵 USER: Drawing circle at', centerX.toFixed(1), centerY.toFixed(1), 'radius', radius.toFixed(1));
-                              
-                              ctx.strokeStyle = data.color || '#EF4444';
-                              ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
-                              ctx.beginPath();
-                              ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-                              ctx.stroke();
-                              
-                            } else if (data.type === 'pen' && data.points && data.points.length > 0) {
-                              console.log('✏️ USER: Drawing pen with', data.points.length, 'points');
-                              
-                              ctx.strokeStyle = data.color || '#EF4444';
-                              ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
-                              ctx.lineCap = 'round';
-                              ctx.lineJoin = 'round';
-                              ctx.beginPath();
-                              
-                              data.points.forEach((point: any, i: number) => {
-                                const x = point.x * scaleX;
-                                const y = point.y * scaleY;
-                                if (i === 0) ctx.moveTo(x, y);
-                                else ctx.lineTo(x, y);
-                              });
-                              ctx.stroke();
-                              
-                            } else if (data.type === 'square' && data.startPoint) {
-                              const startX = data.startPoint.x * scaleX;
-                              const startY = data.startPoint.y * scaleY;
-                              const width = (data.width || 0) * scaleX;
-                              const height = (data.height || 0) * scaleY;
-                              
-                              console.log('🔲 USER: Drawing square at', startX.toFixed(1), startY.toFixed(1), 'size', width.toFixed(1), 'x', height.toFixed(1));
-                              
-                              ctx.strokeStyle = data.color || '#EF4444';
-                              ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
-                              ctx.beginPath();
-                              ctx.rect(startX, startY, width, height);
-                              ctx.stroke();
-                            }
-                          };
-                          
-                          // Make processing function globally available
-                          (window as any).processAnnotation = processAnnotation;
-                          console.log('🔗 USER: Annotation processing function ready');
-                          
-                          // Process any pending annotations
-                          if ((window as any).pendingAnnotations && (window as any).pendingAnnotations.length > 0) {
-                            console.log('🔗 USER: Processing', (window as any).pendingAnnotations.length, 'pending annotations');
-                            (window as any).pendingAnnotations.forEach((annotation: any) => {
-                              processAnnotation(annotation);
-                            });
-                            (window as any).pendingAnnotations = []; // Clear processed annotations
-                          }
+                          // Canvas is ready - no complex setup needed since socket listener handles everything
                           
                           (window as any).drawAnnotation = (data: any) => {
                             console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
