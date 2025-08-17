@@ -341,12 +341,9 @@ export function registerRoutes(app: Express): Server {
       const roomSize = room ? room.size : 0;
       console.log(`Room ${roomName} has ${roomSize} members`);
       
-      // Broadcast using 'message' event format that matches working user.tsx expectations
-      io.to(roomName).emit('message', {
-        type: 'annotation',
-        data: annotationData
-      });
-      console.log(`Annotation message sent to room: ${roomName} with ${roomSize} members`);
+      // Broadcast directly to annotation-draw event (SIMPLE DIRECT APPROACH)
+      io.to(roomName).emit('annotation-draw', annotationData);
+      console.log(`Annotation sent directly to room: ${roomName} with ${roomSize} members`);
       
       // Also log which sockets are in the room
       if (room) {

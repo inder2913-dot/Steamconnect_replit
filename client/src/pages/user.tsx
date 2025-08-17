@@ -154,28 +154,31 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
-    // Handle WebSocket messages including annotations - WORKING SYSTEM FROM ATTACHED VERSION
-    socket.on('message', (message) => {
-      console.log('User: Received message:', message.type);
+    // ULTRA SIMPLE annotation system - direct socket listener
+    socket.on('annotation-draw', (data) => {
+      console.log('🎯 DIRECT ANNOTATION:', data);
       
-      switch (message.type) {
-        case 'annotation':
-          // Draw annotation on canvas using global function
-          if ((window as any).drawAnnotation) {
-            console.log('🎯 Drawing annotation via global function:', message.data);
-            (window as any).drawAnnotation(message.data);
-          } else {
-            console.error('❌ Global drawAnnotation function not available');
-          }
-          break;
-        
-        case 'clear-annotations':
-          // Clear annotations canvas
-          if ((window as any).drawAnnotation) {
-            console.log('🧹 Clearing annotations via global function');
-            (window as any).drawAnnotation({ type: 'clear', color: '', size: 0 });
-          }
-          break;
+      // Find any canvas on the page
+      const canvas = document.querySelector('canvas') as HTMLCanvasElement;
+      if (!canvas) {
+        console.error('❌ No canvas found');
+        return;
+      }
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      console.log('✅ Drawing directly on canvas:', data.type);
+      
+      // Draw directly without any scaling
+      ctx.strokeStyle = data.color || '#EF4444';
+      ctx.lineWidth = 3;
+      
+      if (data.type === 'circle' && data.center) {
+        ctx.beginPath();
+        ctx.arc(data.center.x, data.center.y, data.radius || 20, 0, 2 * Math.PI);
+        ctx.stroke();
+        console.log('✅ Circle drawn at:', data.center.x, data.center.y);
       }
     });
 
