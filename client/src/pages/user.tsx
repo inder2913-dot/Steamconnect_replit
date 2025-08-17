@@ -292,6 +292,9 @@ export default function UserPortal() {
           const scaleX = rect.width / 180;
           const scaleY = rect.height / 320;
           
+          console.log('🔢 Canvas rect:', rect.width, 'x', rect.height);
+          console.log('🔢 Scale factors:', scaleX.toFixed(3), 'x', scaleY.toFixed(3));
+          
           ctx.strokeStyle = data.color || '#EF4444';
           ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
           
