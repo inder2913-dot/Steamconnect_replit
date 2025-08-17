@@ -635,6 +635,32 @@ export default function UserPortal() {
                             }
                           };
                           
+                          // Set up socket listener for annotations AFTER canvas is ready
+                          if (socket) {
+                            console.log('🔗 USER: Setting up annotation listener after canvas ready');
+                            socket.off('annotation-draw'); // Remove any existing listeners
+                            socket.on('annotation-draw', (data: any) => {
+                              console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
+                              console.log('🎯 USER: Annotation data:', JSON.stringify(data, null, 2));
+                              
+                              if (data.type === 'clear') {
+                                console.log('User: Clearing canvas from annotation data');
+                                const ctx = canvas.getContext('2d');
+                                if (ctx) {
+                                  ctx.clearRect(0, 0, canvas.width, canvas.height);
+                                }
+                                return;
+                              }
+                              
+                              // Call the drawAnnotation function directly
+                              if ((window as any).drawAnnotation) {
+                                (window as any).drawAnnotation(data);
+                              } else {
+                                console.error('🚨 USER: drawAnnotation function not available!');
+                              }
+                            });
+                          }
+                          
                           (window as any).drawAnnotation = (data: any) => {
                             console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
                             console.log('🎯 USER: Annotation type:', data.type);
@@ -692,6 +718,7 @@ export default function UserPortal() {
                               ctx.stroke();
                               console.log('User: Drew pen/highlighter with', data.points.length, 'points');
                             } else if (data.type === 'circle' && data.center && data.radius) {
+                              console.log('🔴 USER: Drawing circle at', data.center, 'with radius', data.radius);
                               // Map coordinates using field of view calculation
                               const centerX = data.center.x * scaleX + offsetX;
                               const centerY = data.center.y * scaleY + offsetY;
