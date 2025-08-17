@@ -232,6 +232,7 @@ export default function UserPortal() {
       
       // Join session via Socket
       if (socket && currentSession) {
+        console.log('User: Joining socket session as guest with PIN:', currentSession.pin);
         socket.emit('join-session', {
           sessionId: currentSession.pin,
           role: 'guest',

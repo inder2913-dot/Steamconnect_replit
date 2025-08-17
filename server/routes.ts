@@ -253,6 +253,7 @@ export function registerRoutes(app: Express): Server {
       
       const roomName = `session-${sessionId}`;
       socket.join(roomName);
+      console.log(`User ${userId} with role ${role} joined room ${roomName}`);
       
       if (role === 'host') {
         // Store or update session
@@ -325,9 +326,20 @@ export function registerRoutes(app: Express): Server {
       const { sessionId, ...annotationData } = data;
       console.log(`Relaying annotation-draw to session ${sessionId}:`, annotationData);
       
+      // Get room info for debugging
+      const roomName = `session-${sessionId}`;
+      const room = io.sockets.adapter.rooms.get(roomName);
+      const roomSize = room ? room.size : 0;
+      console.log(`Room ${roomName} has ${roomSize} members`);
+      
       // Broadcast to all users in the session room (especially guests)
-      io.to(`session-${sessionId}`).emit('annotation-draw', annotationData);
-      console.log(`Annotation sent to room: session-${sessionId}`);
+      io.to(roomName).emit('annotation-draw', annotationData);
+      console.log(`Annotation sent to room: ${roomName} with ${roomSize} members`);
+      
+      // Also log which sockets are in the room
+      if (room) {
+        console.log('Room members:', Array.from(room));
+      }
     });
 
     socket.on('annotation-clear', (data) => {
