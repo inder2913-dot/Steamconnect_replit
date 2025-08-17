@@ -299,6 +299,13 @@ export default function UserPortal() {
         socket.on('annotation-draw', handleAnnotationDraw);
         console.log('User: Added session annotation listener, removed debug listener');
         
+        // Listen for agent video dimensions to improve coordinate mapping
+        socket.on('video-dimensions', (data: any) => {
+          console.log('🎥 User: Received agent video dimensions:', data.width, 'x', data.height);
+          (window as any).agentVideoWidth = data.width;
+          (window as any).agentVideoHeight = data.height;
+        });
+        
 
         
         socket.emit('join-session', {
@@ -648,12 +655,17 @@ export default function UserPortal() {
                             
                             const videoEl = (window as any).userVideoElement;
                             console.log('🔢 USER: ===== COORDINATE MAPPING =====');
-                            console.log('🔢 USER: Agent canvas: 1920x1440');
+                            
+                            // Use actual video dimensions from agent if available
+                            const agentVideoWidth = (window as any).agentVideoWidth || 1920;
+                            const agentVideoHeight = (window as any).agentVideoHeight || 1440;
+                            
+                            console.log('🔢 USER: Agent video:', agentVideoWidth, 'x', agentVideoHeight);
                             console.log('🔢 USER: User canvas:', canvas.width, 'x', canvas.height);
                             
-                            // Direct proportion mapping
-                            const simpleScaleX = canvas.width / 1920;
-                            const simpleScaleY = canvas.height / 1440;
+                            // Direct proportion mapping using actual video dimensions
+                            const simpleScaleX = canvas.width / agentVideoWidth;
+                            const simpleScaleY = canvas.height / agentVideoHeight;
                             
                             console.log('🔢 USER: Scale X =', simpleScaleX.toFixed(4));
                             console.log('🔢 USER: Scale Y =', simpleScaleY.toFixed(4));

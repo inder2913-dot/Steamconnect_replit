@@ -692,6 +692,18 @@ export default function AdminPortal() {
                                   };
 
                                   video.addEventListener('loadedmetadata', updateVideoDimensions, { once: true });
+                                  
+                                  // Also send video dimensions to user for coordinate mapping
+                                  video.addEventListener('loadedmetadata', () => {
+                                    if (socket && currentSession) {
+                                      console.log('Agent: Sending video dimensions to user:', video.videoWidth, 'x', video.videoHeight);
+                                      socket.emit('video-dimensions', {
+                                        sessionId: currentSession.pin,
+                                        width: video.videoWidth,
+                                        height: video.videoHeight
+                                      });
+                                    }
+                                  }, { once: true });
                                 }
                               }}
                               autoPlay

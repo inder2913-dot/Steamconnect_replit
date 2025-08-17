@@ -302,6 +302,15 @@ export function registerRoutes(app: Express): Server {
       socket.broadcast.emit('ice-candidate', candidate);
     });
 
+    // Handle video dimensions sharing for better coordinate mapping
+    socket.on('video-dimensions', (data: { sessionId: string, width: number, height: number }) => {
+      console.log(`Agent sharing video dimensions for session ${data.sessionId}: ${data.width}x${data.height}`);
+      socket.to(`session-${data.sessionId}`).emit('video-dimensions', { 
+        width: data.width, 
+        height: data.height 
+      });
+    });
+
     // Return stream signaling (agent sends annotated video back to user)
     socket.on('return-offer', (data) => {
       const { sessionId, offer } = data;
