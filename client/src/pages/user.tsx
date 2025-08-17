@@ -182,15 +182,19 @@ export default function UserPortal() {
         return;
       }
       
-      // Simple coordinate mapping
+      // Dynamic coordinate mapping based on agent's landscape dimensions
       const rect = canvas.getBoundingClientRect();
-      const scaleX = rect.width / 180;
-      const scaleY = rect.height / 320;
+      // Agent now uses landscape dimensions (711x400) instead of portrait (180x320)
+      const agentWidth = (window as any).agentVideoWidth || 711;
+      const agentHeight = (window as any).agentVideoHeight || 400;
+      const scaleX = rect.width / agentWidth;
+      const scaleY = rect.height / agentHeight;
       
       console.log('✅ GLOBAL DRAWING:', {
-        canvasSize: `${rect.width}x${rect.height}`,
-        scale: `${scaleX.toFixed(2)}x${scaleY.toFixed(2)}`,
-        coords: data.type === 'circle' ? `(${data.center.x}, ${data.center.y})` : 'other'
+        userCanvasSize: `${rect.width}x${rect.height}`,
+        agentDimensions: `${agentWidth}x${agentHeight}`,
+        scaleFactors: `${scaleX.toFixed(2)}x${scaleY.toFixed(2)}`,
+        incomingCoords: data.type === 'circle' ? `(${data.center.x}, ${data.center.y})` : 'other'
       });
       
       ctx.strokeStyle = data.color || '#EF4444';
