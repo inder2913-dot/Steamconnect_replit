@@ -653,20 +653,25 @@ export default function UserPortal() {
                               return;
                             }
                             
-                            // DIRECT 1:1 COORDINATE MAPPING - NO SCALING NEEDED
-                            // Both agent and user canvases are 180x320 pixels internally
+                            // DEBUG: Let's trace the exact coordinate mapping issue
+                            console.log('🔢 USER: ===== COORDINATE DEBUG =====');
                             
-                            console.log('🔢 USER: ===== DIRECT 1:1 MAPPING =====');
-                            console.log('🔢 USER: Agent canvas: 180x320 (internal)');
-                            console.log('🔢 USER: User canvas: 180x320 (internal)');
-                            console.log('🔢 USER: Coordinate mapping: Direct copy (no transformation)');
-                            console.log('🔢 USER: Raw annotation data:', JSON.stringify(data, null, 2));
+                            // Get the actual display dimensions 
+                            const rect = canvas.getBoundingClientRect();
+                            console.log('🔢 USER: Canvas internal:', canvas.width, 'x', canvas.height);
+                            console.log('🔢 USER: Canvas display:', rect.width, 'x', rect.height);
+                            console.log('🔢 USER: Agent reports: 180x320');
+                            console.log('🔢 USER: Annotation data:', data);
                             
-                            // No scaling needed - direct coordinate copy
-                            const scaleX = 1;
-                            const scaleY = 1;
+                            // Try the ORIGINAL approach that briefly worked
+                            // During the error state, maybe the agent was using different dimensions
+                            // Let's scale to the display dimensions like the original code
+                            const scaleX = rect.width / 180;
+                            const scaleY = rect.height / 320;
                             const offsetX = 0;
                             const offsetY = 0;
+                            
+                            console.log('🔢 USER: Using display scaling - X:', scaleX.toFixed(3), 'Y:', scaleY.toFixed(3));
                             
                             // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
