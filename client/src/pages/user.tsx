@@ -270,7 +270,7 @@ export default function UserPortal() {
           
           // Handle clear
           if (data.type === 'clear') {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.clearRect(0, 0, canvas?.width || 0, canvas?.height || 0);
             return;
           }
           
@@ -288,22 +288,21 @@ export default function UserPortal() {
           }
           
           // Get dimensions from both actual video element and canvas
-          const videoElement = canvas.parentElement?.querySelector('video');
-          const canvasRect = canvas.getBoundingClientRect();
+          const videoElement = canvas?.parentElement?.querySelector('video');
+          const canvasRect = canvas?.getBoundingClientRect();
+          if (!canvasRect) return;
           
-          // Use agent's actual video dimensions from server (window globals)
-          const agentVideoWidth = (window as any).agentVideoWidth || 180;
-          const agentVideoHeight = (window as any).agentVideoHeight || 320;
+          // COORDINATE MAPPING DEBUG SYSTEM
+          console.log('📐 === COORDINATE MAPPING DEBUG ===');
+          console.log('🎨 User canvas size:', Math.round(canvasRect.width), 'x', Math.round(canvasRect.height));
+          console.log('🤖 Agent coordinate space: 180x320 (fixed)');
+          console.log('📍 Incoming agent coords:', data.type === 'circle' ? `(${data.center.x.toFixed(1)}, ${data.center.y.toFixed(1)})` : 'pen/square');
           
-          console.log('🎥 Agent natural video:', agentVideoWidth + 'x' + agentVideoHeight);
-          console.log('🎨 User canvas:', canvasRect.width + 'x' + canvasRect.height);
-          
-          // Agent coordinates are squeezed to fit 180x320 container
-          // We need to map those squeezed coordinates to user's actual canvas
+          // Simple direct scaling from agent's 180x320 to user's canvas
           const scaleX = canvasRect.width / 180;
           const scaleY = canvasRect.height / 320;
           
-          console.log('🔢 Direct scale factors: X=' + scaleX.toFixed(3) + ', Y=' + scaleY.toFixed(3));
+          console.log('🔢 Scale factors: scaleX=' + scaleX.toFixed(3) + ', scaleY=' + scaleY.toFixed(3));
           
           ctx.strokeStyle = data.color || '#EF4444';
           ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
@@ -312,14 +311,36 @@ export default function UserPortal() {
             const x = data.center.x * scaleX;
             const y = data.center.y * scaleY;
             const radius = data.radius * Math.min(scaleX, scaleY);
-            console.log('🔵 Circle: agent(' + data.center.x + ',' + data.center.y + ') → user(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
+            
+            // DETAILED DEBUG FOR COORDINATE MAPPING
+            console.log(`🎯 CIRCLE MAPPING:`);
+            console.log(`   Agent: (${data.center.x.toFixed(1)}, ${data.center.y.toFixed(1)})`);
+            console.log(`   User:  (${x.toFixed(1)}, ${y.toFixed(1)})`);
+            console.log(`   Expected: Agent(0,0)→User(0,0), Agent(180,320)→User(${canvasRect.width.toFixed(1)},${canvasRect.height.toFixed(1)})`);
+            
+            // TEST COORDINATE EXPECTATIONS
+            if (data.center.x < 90) {
+              console.log(`   🔍 LEFT SIDE: Agent X=${data.center.x.toFixed(1)} should appear on LEFT half of user screen`);
+            } else {
+              console.log(`   🔍 RIGHT SIDE: Agent X=${data.center.x.toFixed(1)} should appear on RIGHT half of user screen`);
+            }
+            
             ctx.beginPath();
             ctx.arc(x, y, radius, 0, 2 * Math.PI);
             ctx.stroke();
+            
+            // Visual debug marker
+            ctx.fillStyle = 'red';
+            ctx.font = '12px Arial';
+            ctx.fillText(`${data.center.x.toFixed(0)},${data.center.y.toFixed(0)}`, x + 20, y);
+            
           } else if (data.type === 'pen' && data.points) {
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.beginPath();
+            let firstPoint = data.points[0];
+            console.log(`🖊️ PEN MAPPING: First point Agent(${firstPoint.x.toFixed(1)}, ${firstPoint.y.toFixed(1)}) → User(${(firstPoint.x * scaleX).toFixed(1)}, ${(firstPoint.y * scaleY).toFixed(1)})`);
+            
             data.points.forEach((point: any, i: number) => {
               const x = point.x * scaleX;
               const y = point.y * scaleY;
@@ -336,6 +357,8 @@ export default function UserPortal() {
             ctx.rect(x, y, w, h);
             ctx.stroke();
           }
+          
+          console.log('📐 === END COORDINATE DEBUG ===');
         });
         console.log('🔗 User: Simple annotation listener ready');
         
