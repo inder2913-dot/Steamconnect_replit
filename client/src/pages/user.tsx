@@ -287,24 +287,37 @@ export default function UserPortal() {
             return;
           }
           
-          // Get user canvas dimensions
-          const rect = canvas.getBoundingClientRect();
-          console.log('🔢 Canvas rect:', rect.width, 'x', rect.height);
+          // Get actual video element dimensions instead of canvas
+          const videoElement = canvas.parentElement?.querySelector('video');
+          let videoRect = { width: 180, height: 320 }; // fallback
           
-          // Simple direct scaling - no complex aspect ratio handling
-          const scaleX = rect.width / 180;
-          const scaleY = rect.height / 320;
+          if (videoElement) {
+            videoRect = videoElement.getBoundingClientRect();
+            console.log('📹 Video element rect:', videoRect.width, 'x', videoRect.height);
+          }
           
-          console.log('🔢 Direct scale factors: X=' + scaleX.toFixed(3) + ', Y=' + scaleY.toFixed(3));
+          const canvasRect = canvas.getBoundingClientRect();
+          console.log('🎨 Canvas rect:', canvasRect.width, 'x', canvasRect.height);
+          
+          // Scale to match the actual video display size
+          const scaleX = videoRect.width / 180;
+          const scaleY = videoRect.height / 320;
+          
+          console.log('🔢 Video-based scale factors: X=' + scaleX.toFixed(3) + ', Y=' + scaleY.toFixed(3));
+          
+          // Calculate offset to center video within canvas
+          const offsetX = (canvasRect.width - videoRect.width) / 2;
+          const offsetY = (canvasRect.height - videoRect.height) / 2;
+          console.log('📍 Offsets: X=' + offsetX.toFixed(1) + ', Y=' + offsetY.toFixed(1));
           
           ctx.strokeStyle = data.color || '#EF4444';
           ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
           
           if (data.type === 'circle') {
-            const x = data.center.x * scaleX;
-            const y = data.center.y * scaleY;
+            const x = (data.center.x * scaleX) + offsetX;
+            const y = (data.center.y * scaleY) + offsetY;
             const radius = data.radius * Math.min(scaleX, scaleY);
-            console.log('🔵 Circle: agent', data.center.x, data.center.y, '→ user', x.toFixed(1), y.toFixed(1));
+            console.log('🔵 Circle: agent(' + data.center.x + ',' + data.center.y + ') → user(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
             ctx.beginPath();
             ctx.arc(x, y, radius, 0, 2 * Math.PI);
             ctx.stroke();
@@ -313,15 +326,15 @@ export default function UserPortal() {
             ctx.lineJoin = 'round';
             ctx.beginPath();
             data.points.forEach((point: any, i: number) => {
-              const x = point.x * scaleX;
-              const y = point.y * scaleY;
+              const x = (point.x * scaleX) + offsetX;
+              const y = (point.y * scaleY) + offsetY;
               if (i === 0) ctx.moveTo(x, y);
               else ctx.lineTo(x, y);
             });
             ctx.stroke();
           } else if (data.type === 'square') {
-            const x = data.startPoint.x * scaleX;
-            const y = data.startPoint.y * scaleY;
+            const x = (data.startPoint.x * scaleX) + offsetX;
+            const y = (data.startPoint.y * scaleY) + offsetY;
             const w = (data.width || 0) * scaleX;
             const h = (data.height || 0) * scaleY;
             ctx.beginPath();
