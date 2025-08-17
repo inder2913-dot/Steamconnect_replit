@@ -52,8 +52,9 @@ export default function UserPortal() {
 
     socket.on('annotation-draw', (data) => {
       console.log('User: ===== SOCKET ANNOTATION RECEIVED =====');
-      console.log('User: Annotation data:', data);
+      console.log('User: Annotation data:', JSON.stringify(data, null, 2));
       console.log('User: Annotation type:', data.type);
+      console.log('User: Current timestamp:', Date.now());
       
       // Handle freeze/unfreeze commands
       if (data.type === 'freeze') {
