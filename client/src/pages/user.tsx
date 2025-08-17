@@ -48,9 +48,14 @@ export default function UserPortal() {
 
   // Handle socket messages
   useEffect(() => {
-    if (!socket) return;
+    if (!socket) {
+      console.log('User: No socket available for event listeners');
+      return;
+    }
 
-    socket.on('annotation-draw', (data) => {
+    console.log('User: Setting up socket event listeners');
+
+    const handleAnnotationDraw = (data: any) => {
       console.log('User: ===== SOCKET ANNOTATION RECEIVED =====');
       console.log('User: Annotation data:', JSON.stringify(data, null, 2));
       console.log('User: Annotation type:', data.type);
@@ -95,7 +100,9 @@ export default function UserPortal() {
       } else {
         console.error('User: drawAnnotation function not available!');
       }
-    });
+    };
+
+    socket.on('annotation-draw', handleAnnotationDraw);
 
     socket.on('annotation-clear', () => {
       console.log('User: Clearing annotations from agent (legacy)');
@@ -139,8 +146,13 @@ export default function UserPortal() {
       });
     });
 
+    // Test socket connection
+    console.log('User: Testing socket connection...');
+    socket.emit('test-connection', { message: 'User socket test' });
+
     return () => {
-      socket.off('annotation-draw');
+      console.log('User: Cleaning up socket event listeners');
+      socket.off('annotation-draw', handleAnnotationDraw);
       socket.off('annotation-clear');
       socket.off('clear-annotations');
       socket.off('session-ended');
