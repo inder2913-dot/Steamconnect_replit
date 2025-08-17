@@ -702,6 +702,9 @@ export default function AdminPortal() {
                                         width: video.videoWidth,
                                         height: video.videoHeight
                                       });
+                                      
+                                      // Force re-render the annotation canvas with new dimensions
+                                      setRemoteStream(prevStream => prevStream);
                                     }
                                   }, { once: true });
                                 }
@@ -719,8 +722,10 @@ export default function AdminPortal() {
                             
                             {/* Annotation Canvas Overlay */}
                             <AnnotationCanvas
-                              width={1920}
-                              height={1440}
+                              width={remoteStream ? 
+                                ((window as any).agentVideoElement?.videoWidth || 1920) : 1920}
+                              height={remoteStream ? 
+                                ((window as any).agentVideoElement?.videoHeight || 1440) : 1440}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
