@@ -643,37 +643,60 @@ export default function UserPortal() {
                               console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
                               console.log('🎯 USER: Annotation data:', JSON.stringify(data, null, 2));
                               
-                              // IMMEDIATE VISUAL TEST - Draw a simple red circle to verify canvas works
                               const ctx = canvas.getContext('2d');
-                              if (ctx) {
-                                console.log('🔴 USER: DRAWING TEST CIRCLE');
-                                ctx.strokeStyle = 'red';
-                                ctx.lineWidth = 3;
-                                ctx.beginPath();
-                                ctx.arc(50, 50, 20, 0, 2 * Math.PI);
-                                ctx.stroke();
-                                console.log('🔴 USER: TEST CIRCLE DRAWN AT (50,50) with radius 20');
-                              }
+                              if (!ctx) return;
                               
                               if (data.type === 'clear') {
                                 console.log('User: Clearing canvas from annotation data');
-                                if (ctx) {
-                                  ctx.clearRect(0, 0, canvas.width, canvas.height);
-                                }
+                                ctx.clearRect(0, 0, canvas.width, canvas.height);
                                 return;
                               }
                               
-                              // Try to draw the actual annotation
+                              // Get scaling factors for coordinate mapping
+                              const rect = canvas.getBoundingClientRect();
+                              const scaleX = rect.width / 180;
+                              const scaleY = rect.height / 320;
+                              
+                              console.log('🔢 USER: Scale factors X:', scaleX.toFixed(3), 'Y:', scaleY.toFixed(3));
+                              
+                              // Draw different annotation types
                               if (data.type === 'circle' && data.center && data.radius) {
-                                console.log('🔵 USER: Drawing actual circle at', data.center, 'radius', data.radius);
-                                if (ctx) {
-                                  ctx.strokeStyle = data.color || 'blue';
-                                  ctx.lineWidth = 2;
-                                  ctx.beginPath();
-                                  ctx.arc(data.center.x, data.center.y, data.radius, 0, 2 * Math.PI);
-                                  ctx.stroke();
-                                  console.log('🔵 USER: ACTUAL CIRCLE DRAWN');
-                                }
+                                const centerX = data.center.x * scaleX;
+                                const centerY = data.center.y * scaleY;
+                                const radius = data.radius * Math.min(scaleX, scaleY);
+                                
+                                console.log('🔵 USER: Circle - Agent:', data.center.x, data.center.y, 'radius', data.radius);
+                                console.log('🔵 USER: Circle - User:', centerX.toFixed(1), centerY.toFixed(1), 'radius', radius.toFixed(1));
+                                
+                                ctx.strokeStyle = data.color || '#EF4444';
+                                ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
+                                ctx.beginPath();
+                                ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                                ctx.stroke();
+                              } else if (data.type === 'pen' && data.points) {
+                                ctx.strokeStyle = data.color || '#EF4444';
+                                ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
+                                ctx.lineCap = 'round';
+                                ctx.lineJoin = 'round';
+                                ctx.beginPath();
+                                data.points.forEach((point: any, i: number) => {
+                                  const x = point.x * scaleX;
+                                  const y = point.y * scaleY;
+                                  if (i === 0) ctx.moveTo(x, y);
+                                  else ctx.lineTo(x, y);
+                                });
+                                ctx.stroke();
+                              } else if (data.type === 'square' && data.startPoint) {
+                                const startX = data.startPoint.x * scaleX;
+                                const startY = data.startPoint.y * scaleY;
+                                const width = (data.width || 0) * scaleX;
+                                const height = (data.height || 0) * scaleY;
+                                
+                                ctx.strokeStyle = data.color || '#EF4444';
+                                ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
+                                ctx.beginPath();
+                                ctx.rect(startX, startY, width, height);
+                                ctx.stroke();
                               }
                             });
                           }
