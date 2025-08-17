@@ -605,10 +605,9 @@ export default function UserPortal() {
                   {/* Annotation overlay - agent annotations appear here */}
                   <div className="absolute inset-0 pointer-events-none">
                     <canvas 
+                      className="w-full h-full"
                       style={{ 
                         zIndex: 10,
-                        width: '180px',
-                        height: '320px',
                         position: 'absolute',
                         top: 0,
                         left: 0
