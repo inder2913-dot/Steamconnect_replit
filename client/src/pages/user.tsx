@@ -154,6 +154,14 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
+    // Simple annotation debugging
+    socket.on('annotation-draw', (data) => {
+      console.log('User: ===== ANNOTATION EVENT CAPTURED IN GLOBAL LISTENER =====');
+      console.log('User: Global annotation data:', data);
+    });
+
+
+
     return () => {
       console.log('User: Cleaning up socket event listeners');
       socket.off('annotation-draw', handleAnnotationDraw);
@@ -285,6 +293,8 @@ export default function UserPortal() {
         // Add fresh listener
         socket.on('annotation-draw', handleAnnotationDraw);
         console.log('User: Added annotation listener before joining session');
+        
+
         
         socket.emit('join-session', {
           sessionId: currentSession.pin,
