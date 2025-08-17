@@ -653,36 +653,20 @@ export default function UserPortal() {
                               return;
                             }
                             
-                            // FIELD OF VIEW MAPPING CALCULATION
-                            // Agent draws on 1920x1440 (4:3 ratio) but user has different camera aspect ratio
+                            // DIRECT 1:1 COORDINATE MAPPING - NO SCALING NEEDED
+                            // Both agent and user canvases are 180x320 pixels internally
                             
-                            const videoEl = (window as any).userVideoElement;
-                            console.log('🔢 USER: ===== COORDINATE MAPPING =====');
+                            console.log('🔢 USER: ===== DIRECT 1:1 MAPPING =====');
+                            console.log('🔢 USER: Agent canvas: 180x320 (internal)');
+                            console.log('🔢 USER: User canvas: 180x320 (internal)');
+                            console.log('🔢 USER: Coordinate mapping: Direct copy (no transformation)');
+                            console.log('🔢 USER: Raw annotation data:', JSON.stringify(data, null, 2));
                             
-                            // Use fixed coordinate system dimensions for stable mapping
-                            const agentVideoWidth = 180;
-                            const agentVideoHeight = 320;
-                            
-                            console.log('🔢 USER: Agent video:', agentVideoWidth, 'x', agentVideoHeight);
-                            console.log('🔢 USER: User canvas:', canvas.width, 'x', canvas.height);
-                            
-                            // Direct proportion mapping using actual video dimensions
-                            const simpleScaleX = canvas.width / agentVideoWidth;
-                            const simpleScaleY = canvas.height / agentVideoHeight;
-                            
-                            console.log('🔢 USER: Scale X =', simpleScaleX.toFixed(4));
-                            console.log('🔢 USER: Scale Y =', simpleScaleY.toFixed(4));
-                            console.log('🔢 USER: Test: Agent X=100 → User X=', (100 * simpleScaleX).toFixed(1));
-                            console.log('🔢 USER: Test: Agent Y=100 → User Y=', (100 * simpleScaleY).toFixed(1));
-                            
-                            // Use simple direct mapping first - let's see if this works
-                            const scaleX = simpleScaleX;
-                            const scaleY = simpleScaleY;
+                            // No scaling needed - direct coordinate copy
+                            const scaleX = 1;
+                            const scaleY = 1;
                             const offsetX = 0;
                             const offsetY = 0;
-                            
-                            console.log('User: Using direct scale mapping - no offsets');
-                            console.log('User: Raw annotation data:', JSON.stringify(data, null, 2));
                             
                             // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
