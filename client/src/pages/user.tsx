@@ -51,7 +51,9 @@ export default function UserPortal() {
     if (!socket) return;
 
     socket.on('annotation-draw', (data) => {
-      console.log('User: Received annotation from agent', data);
+      console.log('User: ===== SOCKET ANNOTATION RECEIVED =====');
+      console.log('User: Annotation data:', data);
+      console.log('User: Annotation type:', data.type);
       
       // Handle freeze/unfreeze commands
       if (data.type === 'freeze') {
@@ -85,8 +87,12 @@ export default function UserPortal() {
       }
       
       // Regular annotation drawing
+      console.log('User: Calling drawAnnotation function');
+      console.log('User: drawAnnotation exists?', !!((window as any).drawAnnotation));
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation(data);
+      } else {
+        console.error('User: drawAnnotation function not available!');
       }
     });
 
