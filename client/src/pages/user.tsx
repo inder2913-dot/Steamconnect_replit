@@ -626,9 +626,10 @@ export default function UserPortal() {
                           };
                           
                           (window as any).drawAnnotation = (data: any) => {
-                            console.log('User: ===== ANNOTATION RECEIVED =====');
-                            console.log('User: Annotation data:', data);
-                            console.log('User: Canvas actual size:', canvas.width, 'x', canvas.height);
+                            console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
+                            console.log('🎯 USER: Annotation type:', data.type);
+                            console.log('🎯 USER: Canvas actual size:', canvas.width, 'x', canvas.height);
+                            console.log('🎯 USER: Full annotation data:', JSON.stringify(data, null, 2));
                             
                             const ctx = canvas.getContext('2d');
                             if (!ctx) {
@@ -646,18 +647,18 @@ export default function UserPortal() {
                             // Agent draws on 1920x1440 (4:3 ratio) but user has different camera aspect ratio
                             
                             const videoEl = (window as any).userVideoElement;
-                            console.log('User: ===== SIMPLE COORDINATE MAPPING =====');
-                            console.log('User: Agent canvas: 1920x1440');
-                            console.log('User: User canvas:', canvas.width, 'x', canvas.height);
+                            console.log('🔢 USER: ===== COORDINATE MAPPING =====');
+                            console.log('🔢 USER: Agent canvas: 1920x1440');
+                            console.log('🔢 USER: User canvas:', canvas.width, 'x', canvas.height);
                             
-                            // SIMPLE APPROACH: Direct proportion mapping
-                            // Agent draws on 1920x1440, user displays on canvas.width x canvas.height
+                            // Direct proportion mapping
                             const simpleScaleX = canvas.width / 1920;
                             const simpleScaleY = canvas.height / 1440;
                             
-                            console.log('User: Simple scale factors: X =', simpleScaleX, ', Y =', simpleScaleY);
-                            console.log('User: Agent coordinate 100 maps to user X:', 100 * simpleScaleX);
-                            console.log('User: Agent coordinate 100 maps to user Y:', 100 * simpleScaleY);
+                            console.log('🔢 USER: Scale X =', simpleScaleX.toFixed(4));
+                            console.log('🔢 USER: Scale Y =', simpleScaleY.toFixed(4));
+                            console.log('🔢 USER: Test: Agent X=100 → User X=', (100 * simpleScaleX).toFixed(1));
+                            console.log('🔢 USER: Test: Agent Y=100 → User Y=', (100 * simpleScaleY).toFixed(1));
                             
                             // Use simple direct mapping first - let's see if this works
                             const scaleX = simpleScaleX;
@@ -697,12 +698,11 @@ export default function UserPortal() {
                               ctx.beginPath();
                               ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
                               ctx.stroke();
-                              console.log('User: ===== CIRCLE DRAWING =====');
-                              console.log('User: Agent drew circle at:', data.center.x, ',', data.center.y, 'with radius:', data.radius);
-                              console.log('User: Mapping to user coords:', centerX, ',', centerY, 'with radius:', radius);
-                              console.log('User: Scale calculation: center (' + data.center.x + ' * ' + scaleX + ', ' + data.center.y + ' * ' + scaleY + ')');
-                              console.log('User: Radius calculation:', data.radius + ' * ' + Math.min(scaleX, scaleY) + ' = ' + radius);
-                              console.log('User: Drawing circle at user coordinates:', centerX, centerY, radius);
+                              console.log('⭕ USER: ===== DRAWING CIRCLE =====');
+                              console.log('⭕ USER: Agent circle: center(' + data.center.x.toFixed(1) + ',' + data.center.y.toFixed(1) + ') radius=' + data.radius.toFixed(1));
+                              console.log('⭕ USER: User circle: center(' + centerX.toFixed(1) + ',' + centerY.toFixed(1) + ') radius=' + radius.toFixed(1));
+                              console.log('⭕ USER: Transform: ' + data.center.x.toFixed(1) + '*' + scaleX.toFixed(3) + '=' + centerX.toFixed(1));
+                              console.log('⭕ USER: ✅ CIRCLE DRAWN ON CANVAS');
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
                               const startX = data.startPoint.x * scaleX + offsetX;
                               const startY = data.startPoint.y * scaleY + offsetY;
