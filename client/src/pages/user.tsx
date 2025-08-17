@@ -154,10 +154,11 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
-    // Simple annotation debugging
+    // Simple annotation debugging - just logs, no drawing
     socket.on('annotation-draw', (data) => {
-      console.log('User: ===== ANNOTATION EVENT CAPTURED IN GLOBAL LISTENER =====');
+      console.log('User: ===== ANNOTATION EVENT CAPTURED IN GLOBAL DEBUG LISTENER =====');
       console.log('User: Global annotation data:', data);
+      console.log('User: This listener is for debugging only - actual drawing happens in session listener');
     });
 
 
@@ -260,7 +261,7 @@ export default function UserPortal() {
         
         // Set up annotation listener BEFORE joining the session
         const handleAnnotationDraw = (data: any) => {
-          console.log('User: ===== SOCKET ANNOTATION RECEIVED =====');
+          console.log('User: ===== SESSION ANNOTATION RECEIVED =====');
           console.log('User: Annotation data:', JSON.stringify(data, null, 2));
           
           // Handle different annotation types
@@ -282,17 +283,21 @@ export default function UserPortal() {
           }
           
           // Regular annotation drawing
+          console.log('User: About to call drawAnnotation function');
           if ((window as any).drawAnnotation) {
+            console.log('User: drawAnnotation function exists, calling it now');
             (window as any).drawAnnotation(data);
+          } else {
+            console.error('User: drawAnnotation function NOT AVAILABLE!');
           }
         };
         
-        // Remove any existing listeners first
+        // Remove global debug listener to avoid conflicts
         socket.off('annotation-draw');
         
-        // Add fresh listener
+        // Add session-specific listener
         socket.on('annotation-draw', handleAnnotationDraw);
-        console.log('User: Added annotation listener before joining session');
+        console.log('User: Added session annotation listener, removed debug listener');
         
 
         
