@@ -695,32 +695,33 @@ export default function AdminPortal() {
                                   const updateVideoDimensions = () => {
                                     const container = video.parentElement;
                                     if (container) {
-                                      // Force landscape aspect ratio to match user (16:9 or similar)
-                                      const maxHeight = Math.min(window.innerHeight * 0.6, 400);
-                                      const landscapeWidth = maxHeight * (16/9); // Standard landscape ratio
+                                      // Use actual video dimensions to show full feed without cropping
+                                      const videoAspectRatio = video.videoWidth / video.videoHeight;
+                                      const maxHeight = Math.min(window.innerHeight * 0.8, 600);
+                                      const calculatedWidth = maxHeight * videoAspectRatio;
                                       
                                       container.style.height = `${maxHeight}px`;
-                                      container.style.width = `${landscapeWidth}px`;
-                                      video.style.width = `${landscapeWidth}px`;
+                                      container.style.width = `${calculatedWidth}px`;
+                                      video.style.width = `${calculatedWidth}px`;
                                       video.style.height = `${maxHeight}px`;
                                       
-                                      // Force landscape object fit to crop portrait video to landscape
-                                      video.style.objectFit = 'cover';
+                                      // Use contain to show full video without cropping
+                                      video.style.objectFit = 'contain';
                                       video.style.objectPosition = 'center';
                                       
-                                      console.log(`Agent: Forced landscape video dimensions: ${landscapeWidth}x${maxHeight}`);
+                                      console.log(`Agent: Full video dimensions: ${calculatedWidth}x${maxHeight} (aspect ratio: ${videoAspectRatio})`);
                                       
-                                      // Update annotation canvas to match forced landscape dimensions
+                                      // Update annotation canvas to match actual display dimensions
                                       const canvas = container.querySelector('canvas');
                                       if (canvas) {
-                                        canvas.width = landscapeWidth;
+                                        canvas.width = calculatedWidth;
                                         canvas.height = maxHeight;
-                                        canvas.style.width = `${landscapeWidth}px`;
+                                        canvas.style.width = `${calculatedWidth}px`;
                                         canvas.style.height = `${maxHeight}px`;
                                       }
                                       
-                                      // Store the display dimensions globally for coordinate mapping
-                                      (window as any).agentDisplayWidth = landscapeWidth;
+                                      // Store the actual display dimensions for coordinate mapping
+                                      (window as any).agentDisplayWidth = calculatedWidth;
                                       (window as any).agentDisplayHeight = maxHeight;
                                     }
                                   };
@@ -730,18 +731,20 @@ export default function AdminPortal() {
                                   // Also send video dimensions to user for coordinate mapping
                                   video.addEventListener('loadedmetadata', () => {
                                     if (socket && currentSession) {
-                                      // Use dynamic landscape dimensions that match agent's display
-                                      const displayWidth = (window as any).agentDisplayWidth || 711; // 400 * 16/9 = 711
-                                      const displayHeight = (window as any).agentDisplayHeight || 400;
-                                      
-                                      console.log('Agent: Sending landscape video dimensions to user:', displayWidth, 'x', displayHeight);
-                                      socket.emit('video-dimensions', {
-                                        sessionId: currentSession.pin,
-                                        width: displayWidth,
-                                        height: displayHeight
-                                      });
-                                      
-                                      console.log('Agent: Using dynamic landscape coordinate system for matching aspect ratios');
+                                      // Wait for dimensions to be calculated, then send to user
+                                      setTimeout(() => {
+                                        const displayWidth = (window as any).agentDisplayWidth || video.videoWidth;
+                                        const displayHeight = (window as any).agentDisplayHeight || video.videoHeight;
+                                        
+                                        console.log('Agent: Sending actual video dimensions to user:', displayWidth, 'x', displayHeight);
+                                        socket.emit('video-dimensions', {
+                                          sessionId: currentSession.pin,
+                                          width: displayWidth,
+                                          height: displayHeight
+                                        });
+                                        
+                                        console.log('Agent: Using actual video coordinate system for precise mapping');
+                                      }, 100); // Small delay to ensure dimensions are calculated
                                     }
                                   }, { once: true });
                                 }
@@ -757,10 +760,10 @@ export default function AdminPortal() {
                               }}
                             />
                             
-                            {/* Annotation Canvas Overlay */}
+                            {/* Annotation Canvas Overlay - Dynamic sizing to match video */}
                             <AnnotationCanvas
-                              width={711}
-                              height={400}
+                              width={(window as any).agentDisplayWidth || 400}
+                              height={(window as any).agentDisplayHeight || 600}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"

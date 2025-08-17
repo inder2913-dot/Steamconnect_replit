@@ -182,11 +182,11 @@ export default function UserPortal() {
         return;
       }
       
-      // Dynamic coordinate mapping based on agent's landscape dimensions
+      // Dynamic coordinate mapping based on agent's actual display dimensions
       const rect = canvas.getBoundingClientRect();
-      // Agent now uses landscape dimensions (711x400) instead of portrait (180x320)
-      const agentWidth = (window as any).agentVideoWidth || 711;
-      const agentHeight = (window as any).agentVideoHeight || 400;
+      // Use dimensions received from agent via video-dimensions socket event
+      const agentWidth = (window as any).agentVideoWidth || rect.width;
+      const agentHeight = (window as any).agentVideoHeight || rect.height;
       const scaleX = rect.width / agentWidth;
       const scaleY = rect.height / agentHeight;
       
