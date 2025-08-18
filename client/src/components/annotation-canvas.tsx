@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import { Pen, Highlighter, ArrowRight, Circle, Square, Type, Move, Plus, RotateCcw, Snowflake, Unlock } from 'lucide-react';
+import { PenTool, ArrowRight, Circle, Square, Move, RotateCcw, Snowflake, Unlock } from 'lucide-react';
 
 // Video layout information for coordinate transformations
 interface VideoLayout {
@@ -1298,6 +1298,19 @@ export function AnnotationCanvas({
     setStartPoint(null);
   }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, onAnnotation, getCanvasCoordinates, isDragging, selectedAnnotation, dragOffset, moveAnnotation, storedAnnotations, generateId]);
 
+  // Custom numbered arrow icon component - matches your design
+  const NumberedArrowIcon = () => (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      {/* Arrow pointing right */}
+      <path d="M12 10L8 6V8H4V12H8V14L12 10Z" fill="currentColor"/>
+      {/* Blue circle with number */}
+      <circle cx="15" cy="6" r="3" fill="#1E40AF"/>
+      <text x="15" y="8.5" textAnchor="middle" fill="white" fontSize="6" fontWeight="bold">
+        {String(numberedArrowCounter).padStart(2, '0')}
+      </text>
+    </svg>
+  );
+
   // Tools Panel Component
   const ToolsPanel = () => (
     <div className="space-y-4">
@@ -1306,38 +1319,26 @@ export function AnnotationCanvas({
       {/* Drawing Tools */}
       <div>
         <p className="text-sm font-medium text-gray-700 mb-2">Drawing Tools</p>
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <button
             onClick={() => setCurrentTool('pen')}
             className={cn(
               "w-12 h-12 rounded-full flex items-center justify-center transition-all",
               currentTool === 'pen' 
-                ? 'bg-hexaware-blue text-white shadow-lg' 
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
+                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
             )}
             title="Pen"
           >
-            <Pen size={18} />
-          </button>
-          <button
-            onClick={() => setCurrentTool('highlighter')}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
-              currentTool === 'highlighter' 
-                ? 'bg-hexaware-blue text-white shadow-lg' 
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            )}
-            title="Highlighter"
-          >
-            <Highlighter size={18} />
+            <PenTool size={18} fill="currentColor" />
           </button>
           <button
             onClick={() => setCurrentTool('arrow')}
             className={cn(
               "w-12 h-12 rounded-full flex items-center justify-center transition-all",
               currentTool === 'arrow' 
-                ? 'bg-hexaware-blue text-white shadow-lg' 
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
+                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
             )}
             title="Arrow"
           >
@@ -1346,25 +1347,22 @@ export function AnnotationCanvas({
           <button
             onClick={() => setCurrentTool('numbered-arrow')}
             className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all relative",
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
               currentTool === 'numbered-arrow' 
-                ? 'bg-hexaware-blue text-white shadow-lg' 
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
+                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
             )}
             title={`Numbered Arrow (${numberedArrowCounter})`}
           >
-            <ArrowRight size={18} />
-            <span className="absolute -top-1 -right-1 w-5 h-5 bg-yellow-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
-              {numberedArrowCounter}
-            </span>
+            <NumberedArrowIcon />
           </button>
           <button
             onClick={() => setCurrentTool('circle')}
             className={cn(
               "w-12 h-12 rounded-full flex items-center justify-center transition-all",
               currentTool === 'circle' 
-                ? 'bg-hexaware-blue text-white shadow-lg' 
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
+                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
             )}
             title="Circle"
           >
@@ -1375,32 +1373,20 @@ export function AnnotationCanvas({
             className={cn(
               "w-12 h-12 rounded-full flex items-center justify-center transition-all",
               currentTool === 'square' 
-                ? 'bg-hexaware-blue text-white shadow-lg' 
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
+                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
             )}
             title="Square"
           >
             <Square size={18} />
           </button>
           <button
-            onClick={() => setCurrentTool('text')}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
-              currentTool === 'text' 
-                ? 'bg-hexaware-blue text-white shadow-lg' 
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            )}
-            title="Text"
-          >
-            <Type size={18} />
-          </button>
-          <button
             onClick={() => setCurrentTool('move')}
             className={cn(
               "w-12 h-12 rounded-full flex items-center justify-center transition-all",
               currentTool === 'move' 
-                ? 'bg-hexaware-blue text-white shadow-lg' 
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
+                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
             )}
             title="Move Tool"
           >
