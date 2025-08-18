@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +30,9 @@ export default function AdminPortal() {
 
   // WebRTC connection using our working hook
   const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate, cleanup } = useWebRTC();
+  
+  // Video element reference for coordinate transformations
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   // Initialize socket connection
   useEffect(() => {
@@ -687,6 +690,11 @@ export default function AdminPortal() {
                             
                             <video 
                               ref={(video) => {
+                                // Set the videoRef for coordinate transformations
+                                if (videoRef.current !== video) {
+                                  (videoRef as any).current = video;
+                                }
+                                
                                 if (video && remoteStream && video.srcObject !== remoteStream) {
                                   video.srcObject = remoteStream;
                                   // Store video reference globally for freeze control
@@ -759,6 +767,7 @@ export default function AdminPortal() {
                               onBrushSizeChange={setBrushSize}
                               onClearCanvas={handleClearAnnotations}
                               isFrozen={isFrozen}
+                              videoRef={videoRef}
                             />
                           </div>
                         </div>
@@ -796,6 +805,7 @@ export default function AdminPortal() {
                           onBrushSizeChange={setBrushSize}
                           onClearCanvas={handleClearAnnotations}
                           isFrozen={isFrozen}
+                          videoRef={videoRef}
                         />
                       ) : (
                         <div className="text-center text-gray-500 py-4">

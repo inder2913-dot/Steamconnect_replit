@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,6 +9,8 @@ import { PinInput } from '@/components/pin-input';
 import { apiRequest } from '@/lib/queryClient';
 import { useWebRTC } from '@/hooks/use-webrtc.ts';
 import { io, Socket } from 'socket.io-client';
+import { VideoAnnotationCanvas } from '@/components/video-annotation-canvas';
+import { AnnotationData } from '@/components/annotation-canvas';
 
 type UserScreenState = 'pin-entry' | 'camera-permission' | 'active-session' | 'session-complete';
 
@@ -23,6 +25,10 @@ export default function UserPortal() {
   const [isFrozen, setIsFrozen] = useState(false);
   const [currentCamera, setCurrentCamera] = useState<'front' | 'back'>('front'); // Default to front camera
   const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
+  const [annotations, setAnnotations] = useState<AnnotationData[]>([]);
+  
+  // Video element reference for coordinate transformations
+  const videoRef = useRef<HTMLVideoElement>(null);
   
   // Force reset to pin-entry on mount
   useEffect(() => {
@@ -276,20 +282,17 @@ export default function UserPortal() {
             if (video && video.paused) video.play();
             return;
           } else if (data.type === 'clear') {
-            if ((window as any).clearAnnotations) {
-              (window as any).clearAnnotations();
-            }
+            setAnnotations([]);
             return;
           }
           
-          // Regular annotation drawing
-          console.log('User: About to call drawAnnotation function');
-          if ((window as any).drawAnnotation) {
-            console.log('User: drawAnnotation function exists, calling it now');
-            (window as any).drawAnnotation(data);
-          } else {
-            console.error('User: drawAnnotation function NOT AVAILABLE!');
-          }
+          // Add annotation to state (enhanced VideoAnnotationCanvas will handle rendering)
+          console.log('User: Adding annotation to state for enhanced rendering');
+          const annotationData: AnnotationData = {
+            ...data,
+            id: data.id || `user-annotation-${Date.now()}`
+          };
+          setAnnotations(prev => [...prev, annotationData]);
         };
         
         // Remove global debug listener to avoid conflicts
@@ -567,6 +570,11 @@ export default function UserPortal() {
                 <div className="relative w-full h-full">
                   <video 
                     ref={(video) => {
+                      // Set the videoRef for coordinate transformations
+                      if (videoRef.current !== video) {
+                        (videoRef as any).current = video;
+                      }
+                      
                       if (video && localStream && video.srcObject !== localStream) {
                         console.log('🎥 User: Setting video srcObject:', localStream);
                         video.srcObject = localStream;
@@ -602,160 +610,12 @@ export default function UserPortal() {
                     }}
                   />
                   
-                  {/* Annotation overlay - agent annotations appear here */}
-                  <div className="absolute inset-0 pointer-events-none">
-                    <canvas 
-                      className="w-full h-full"
-                      style={{ 
-                        zIndex: 10,
-                        position: 'absolute',
-                        top: 0,
-                        left: 0
-                      }}
-                      ref={(canvas) => {
-                        if (canvas) {
-                          // Set canvas to EXACT same dimensions as agent for perfect 1:1 coordinate mapping
-                          canvas.width = 180;
-                          canvas.height = 320;
-                          
-                          console.log('User: Setting canvas to exact agent dimensions for 1:1 mapping');
-                          console.log('User: Canvas size set to:', canvas.width, 'x', canvas.height);
-                          console.log('User: Agent canvas: 180x320 (portrait)');
-                          console.log('User: Coordinate mapping: 1:1 (no scaling required)');
-                          
-                          // Store canvas reference for coordinate mapping
-                          (window as any).userCanvasElement = canvas;
-                          
-                          // Global clear function
-                          (window as any).clearAnnotations = () => {
-                            console.log('User: Clearing all annotations');
-                            const ctx = canvas.getContext('2d');
-                            if (ctx) {
-                              ctx.clearRect(0, 0, canvas.width, canvas.height);
-                            }
-                          };
-                          
-                          (window as any).drawAnnotation = (data: any) => {
-                            console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
-                            console.log('🎯 USER: Annotation type:', data.type);
-                            console.log('🎯 USER: Canvas actual size:', canvas.width, 'x', canvas.height);
-                            console.log('🎯 USER: Full annotation data:', JSON.stringify(data, null, 2));
-                            
-                            const ctx = canvas.getContext('2d');
-                            if (!ctx) {
-                              console.error('User: No canvas context available');
-                              return;
-                            }
-                            
-                            if (data.type === 'clear') {
-                              console.log('User: Clearing canvas from annotation data');
-                              ctx.clearRect(0, 0, canvas.width, canvas.height);
-                              return;
-                            }
-                            
-                            // FIELD OF VIEW MAPPING CALCULATION
-                            // Agent draws on 1920x1440 (4:3 ratio) but user has different camera aspect ratio
-                            
-                            const videoEl = (window as any).userVideoElement;
-                            console.log('🔢 USER: ===== COORDINATE MAPPING =====');
-                            
-                            // Use fixed coordinate system dimensions for stable mapping
-                            const agentVideoWidth = 180;
-                            const agentVideoHeight = 320;
-                            
-                            console.log('🔢 USER: Agent video:', agentVideoWidth, 'x', agentVideoHeight);
-                            console.log('🔢 USER: User canvas:', canvas.width, 'x', canvas.height);
-                            
-                            // Direct proportion mapping using actual video dimensions
-                            const simpleScaleX = canvas.width / agentVideoWidth;
-                            const simpleScaleY = canvas.height / agentVideoHeight;
-                            
-                            console.log('🔢 USER: Scale X =', simpleScaleX.toFixed(4));
-                            console.log('🔢 USER: Scale Y =', simpleScaleY.toFixed(4));
-                            console.log('🔢 USER: Test: Agent X=100 → User X=', (100 * simpleScaleX).toFixed(1));
-                            console.log('🔢 USER: Test: Agent Y=100 → User Y=', (100 * simpleScaleY).toFixed(1));
-                            
-                            // Use simple direct mapping first - let's see if this works
-                            const scaleX = simpleScaleX;
-                            const scaleY = simpleScaleY;
-                            const offsetX = 0;
-                            const offsetY = 0;
-                            
-                            console.log('User: Using direct scale mapping - no offsets');
-                            console.log('User: Raw annotation data:', JSON.stringify(data, null, 2));
-                            
-                            // Draw annotations from agent with scaling
-                            ctx.strokeStyle = data.color || '#ff0000';
-                            ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
-                            ctx.lineCap = 'round';
-                            ctx.lineJoin = 'round';
-                            
-                            // Handle different annotation types
-                            if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
-                              // Use calculated scale and offset values
-                              ctx.beginPath();
-                              data.points.forEach((point: any, i: number) => {
-                                const x = point.x * scaleX + offsetX;
-                                const y = point.y * scaleY + offsetY;
-                                if (i === 0) ctx.moveTo(x, y);
-                                else ctx.lineTo(x, y);
-                              });
-                              ctx.stroke();
-                              console.log('User: Drew pen/highlighter with', data.points.length, 'points');
-                            } else if (data.type === 'circle' && data.center && data.radius) {
-                              // Map coordinates using field of view calculation
-                              const centerX = data.center.x * scaleX + offsetX;
-                              const centerY = data.center.y * scaleY + offsetY;
-                              
-                              // Use uniform scaling for radius to maintain perfect circle shape
-                              const radius = data.radius * Math.min(scaleX, scaleY);
-                              
-                              ctx.beginPath();
-                              ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-                              ctx.stroke();
-                              console.log('⭕ USER: ===== DRAWING CIRCLE =====');
-                              console.log('⭕ USER: Agent circle: center(' + data.center.x.toFixed(1) + ',' + data.center.y.toFixed(1) + ') radius=' + data.radius.toFixed(1));
-                              console.log('⭕ USER: User circle: center(' + centerX.toFixed(1) + ',' + centerY.toFixed(1) + ') radius=' + radius.toFixed(1));
-                              console.log('⭕ USER: Transform: ' + data.center.x.toFixed(1) + '*' + scaleX.toFixed(3) + '=' + centerX.toFixed(1));
-                              console.log('⭕ USER: ✅ CIRCLE DRAWN ON CANVAS');
-                            } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-                              const startX = data.startPoint.x * scaleX + offsetX;
-                              const startY = data.startPoint.y * scaleY + offsetY;
-                              const width = data.width * scaleX;
-                              const height = data.height * scaleY;
-                              ctx.beginPath();
-                              ctx.rect(startX, startY, width, height);
-                              ctx.stroke();
-                              console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
-                            } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
-                              const startX = data.startPoint.x * scaleX + offsetX;
-                              const startY = data.startPoint.y * scaleY + offsetY;
-                              const endX = data.endPoint.x * scaleX + offsetX;
-                              const endY = data.endPoint.y * scaleY + offsetY;
-                              
-                              // Draw arrow line
-                              ctx.beginPath();
-                              ctx.moveTo(startX, startY);
-                              ctx.lineTo(endX, endY);
-                              ctx.stroke();
-                              
-                              // Draw arrowhead
-                              const angle = Math.atan2(endY - startY, endX - startX);
-                              const headLength = 20 * Math.min(scaleX, scaleY);
-                              
-                              ctx.beginPath();
-                              ctx.moveTo(endX, endY);
-                              ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
-                              ctx.moveTo(endX, endY);
-                              ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
-                              ctx.stroke();
-                              console.log('User: Drew arrow from', startX, startY, 'to', endX, endY);
-                            }
-                          };
-                        }
-                      }}
-                    />
-                  </div>
+                  {/* Enhanced annotation overlay with proper coordinate transformations */}
+                  <VideoAnnotationCanvas
+                    videoRef={videoRef}
+                    annotations={annotations}
+                    className="z-10"
+                  />
                   
                   {/* Top Status Bar - iOS Style */}
                   <div className="absolute top-0 left-0 right-0 z-20 bg-gradient-to-b from-black/60 to-transparent">

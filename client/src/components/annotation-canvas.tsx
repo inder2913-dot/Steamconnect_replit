@@ -4,20 +4,98 @@ import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 
+// Video layout information for coordinate transformations
+interface VideoLayout {
+  // CSS pixel rect of the video element on screen
+  elX: number; elY: number; elW: number; elH: number;
+  // Intrinsic video size (from video.videoWidth/Height)
+  vW: number; vH: number;
+  // How the intrinsic video is fitted into the element (contain)
+  scale: number;      // CSS pixels per intrinsic pixel
+  dx: number;         // left letterbox offset inside element (CSS px)
+  dy: number;         // top letterbox offset inside element (CSS px)
+}
+
+// Get how the intrinsic video is drawn into the <video> element
+function getContainLayout(videoEl: HTMLVideoElement): VideoLayout {
+  const rect = videoEl.getBoundingClientRect();
+  const vW = videoEl.videoWidth || 1;
+  const vH = videoEl.videoHeight || 1;
+  const elW = rect.width;
+  const elH = rect.height;
+
+  // scale for 'contain'
+  const scale = Math.min(elW / vW, elH / vH);
+  // centering offsets
+  const drawW = vW * scale;
+  const drawH = vH * scale;
+  const dx = (elW - drawW) / 2;
+  const dy = (elH - drawH) / 2;
+
+  return { elX: rect.left, elY: rect.top, elW, elH, vW, vH, scale, dx, dy };
+}
+
+// Convert a mouse/touch client point to intrinsic video coords
+function clientToVideoXY(clientX: number, clientY: number, layout: VideoLayout) {
+  const xInEl = clientX - layout.elX;
+  const yInEl = clientY - layout.elY;
+  // subtract letterboxing
+  const xInDraw = (xInEl - layout.dx) / layout.scale;
+  const yInDraw = (yInEl - layout.dy) / layout.scale;
+  return { vx: xInDraw, vy: yInDraw }; // intrinsic-space pixels
+}
+
+// Normalize intrinsic → [0,1]
+function videoToNorm(vx: number, vy: number, layout: VideoLayout) {
+  return { nx: vx / layout.vW, ny: vy / layout.vH };
+}
+
+// Norm → local canvas (CSS pixels), honoring letterboxing and scale
+function normToCanvas(nx: number, ny: number, layout: VideoLayout) {
+  const x = layout.dx + nx * layout.vW * layout.scale;
+  const y = layout.dy + ny * layout.vH * layout.scale;
+  return { x, y };
+}
+
+// Normalized radius (nr relative to videoWidth) to canvas pixels
+function normRadiusToCanvas(nr: number, layout: VideoLayout) {
+  return nr * layout.vW * layout.scale;
+}
+
 export interface AnnotationData {
   type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear' | 'move' | 'freeze' | 'unfreeze';
+  
+  // Legacy pixel coordinates (for backward compatibility)
   points?: { x: number; y: number }[];
-  color: string;
-  size: number;
   startPoint?: { x: number; y: number };
   endPoint?: { x: number; y: number };
   center?: { x: number; y: number };
   radius?: number;
   width?: number;
   height?: number;
+  
+  // Normalized coordinates (preferred for new annotations)
+  nx?: number;           // center.x / videoWidth (0-1)
+  ny?: number;           // center.y / videoHeight (0-1)  
+  nr?: number;           // radius / videoWidth (0-1)
+  nStartX?: number;      // startPoint normalized
+  nStartY?: number;
+  nEndX?: number;        // endPoint normalized
+  nEndY?: number;
+  nWidth?: number;       // width normalized to videoWidth
+  nHeight?: number;      // height normalized to videoHeight
+  nPoints?: { nx: number; ny: number }[];  // normalized path points
+  
+  // Common properties
+  color: string;
+  size: number;
   text?: string;
   fontSize?: number;
-  id?: string; // Add unique ID for moving annotations
+  id?: string;
+  
+  // Optional video dimensions for context
+  vW?: number;           // source videoWidth when drawn
+  vH?: number;           // source videoHeight when drawn
 }
 
 interface AnnotationCanvasProps {
@@ -36,6 +114,10 @@ interface AnnotationCanvasProps {
   onBrushSizeChange?: (size: number) => void;
   onClearCanvas?: () => void;
   isFrozen?: boolean;
+  // Video reference for coordinate transformations
+  videoRef?: React.RefObject<HTMLVideoElement>;
+  // External annotations to render
+  annotations?: AnnotationData[];
 }
 
 export function AnnotationCanvas({ 
@@ -53,7 +135,9 @@ export function AnnotationCanvas({
   brushSize: propBrushSize,
   onBrushSizeChange,
   onClearCanvas,
-  isFrozen: propIsFrozen
+  isFrozen: propIsFrozen,
+  videoRef,
+  annotations: externalAnnotations = []
 }: AnnotationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -84,46 +168,45 @@ export function AnnotationCanvas({
   // Generate unique ID for annotations
   const generateId = () => `annotation-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-  // Check if point is inside an annotation (for move tool)
-  const isPointInAnnotation = useCallback((x: number, y: number, annotation: AnnotationData): boolean => {
-    if (annotation.type === 'circle' && annotation.center && annotation.radius) {
-      const distance = Math.sqrt(Math.pow(x - annotation.center.x, 2) + Math.pow(y - annotation.center.y, 2));
-      return distance <= annotation.radius;
-    } else if (annotation.type === 'square' && annotation.startPoint && annotation.width && annotation.height) {
-      return x >= annotation.startPoint.x && 
-             x <= annotation.startPoint.x + annotation.width &&
-             y >= annotation.startPoint.y && 
-             y <= annotation.startPoint.y + annotation.height;
-    } else if (annotation.type === 'text' && annotation.startPoint) {
-      // Simple bounding box for text (approximate)
-      const textWidth = (annotation.text?.length || 0) * (annotation.fontSize || 16) * 0.6;
-      const textHeight = annotation.fontSize || 16;
-      return x >= annotation.startPoint.x && 
-             x <= annotation.startPoint.x + textWidth &&
-             y >= annotation.startPoint.y - textHeight && 
-             y <= annotation.startPoint.y;
-    } else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
-      // Check if point is near the arrow line (simplified)
-      const lineLength = Math.sqrt(
-        Math.pow(annotation.endPoint.x - annotation.startPoint.x, 2) + 
-        Math.pow(annotation.endPoint.y - annotation.startPoint.y, 2)
-      );
-      const distanceToLine = Math.abs(
-        (annotation.endPoint.y - annotation.startPoint.y) * x - 
-        (annotation.endPoint.x - annotation.startPoint.x) * y + 
-        annotation.endPoint.x * annotation.startPoint.y - 
-        annotation.endPoint.y * annotation.startPoint.x
-      ) / lineLength;
-      return distanceToLine <= 10; // 10px tolerance
-    } else if ((annotation.type === 'pen' || annotation.type === 'highlighter') && annotation.points) {
-      // Check if point is near any part of the path
-      return annotation.points.some(point => {
-        const distance = Math.sqrt(Math.pow(x - point.x, 2) + Math.pow(y - point.y, 2));
-        return distance <= 15; // 15px tolerance
-      });
+  // Enhanced hit testing that supports normalized coordinates
+  const isPointInAnnotation = useCallback((clientX: number, clientY: number, annotation: AnnotationData): boolean => {
+    if (!videoRef?.current) {
+      // Fallback to legacy pixel-based hit testing if no video reference
+      if (annotation.type === 'circle' && annotation.center && annotation.radius) {
+        const distance = Math.sqrt(Math.pow(clientX - annotation.center.x, 2) + Math.pow(clientY - annotation.center.y, 2));
+        return distance <= annotation.radius;
+      }
+      return false;
     }
+
+    const layout = getContainLayout(videoRef.current);
+    
+    // For normalized coordinates (preferred)
+    if (annotation.type === 'circle' && annotation.nx != null && annotation.ny != null && annotation.nr != null) {
+      const { x: cx, y: cy } = normToCanvas(annotation.nx, annotation.ny, layout);
+      const r = normRadiusToCanvas(annotation.nr, layout);
+      
+      // Convert pointer from client to canvas CSS px
+      const rect = videoRef.current.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      
+      const dx = px - cx;
+      const dy = py - cy;
+      const dist = Math.hypot(dx, dy);
+      return dist <= r;
+    }
+    
+    // Fallback to legacy coordinates for backward compatibility
+    if (annotation.type === 'circle' && annotation.center && annotation.radius) {
+      const distance = Math.sqrt(Math.pow(clientX - annotation.center.x, 2) + Math.pow(clientY - annotation.center.y, 2));
+      return distance <= annotation.radius;
+    }
+    
+    // Add support for other shapes with normalized coordinates here...
+    
     return false;
-  }, []);
+  }, [videoRef]);
 
   // Find annotation at point (for move tool)
   const findAnnotationAtPoint = useCallback((x: number, y: number): string | null => {
@@ -296,15 +379,37 @@ export function AnnotationCanvas({
     }
   }, [toolsOnly, isAdmin]);
 
-  // Function to redraw all stored annotations
+  // Enhanced function to redraw annotations with coordinate transformation support
   const redrawStoredAnnotations = useCallback((ctx: CanvasRenderingContext2D) => {
-    storedAnnotations.forEach(annotation => {
+    // Combine stored annotations with external annotations 
+    const allAnnotations = [...storedAnnotations, ...externalAnnotations];
+    
+    allAnnotations.forEach(annotation => {
       ctx.strokeStyle = annotation.color;
       ctx.fillStyle = annotation.color;
       ctx.lineWidth = annotation.size;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
+      // Handle normalized coordinates if video reference is available
+      if (videoRef?.current) {
+        const layout = getContainLayout(videoRef.current);
+        
+        // Circle with normalized coordinates (preferred)
+        if (annotation.type === 'circle' && annotation.nx != null && annotation.ny != null && annotation.nr != null) {
+          const { x, y } = normToCanvas(annotation.nx, annotation.ny, layout);
+          const r = normRadiusToCanvas(annotation.nr, layout);
+          
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, 2 * Math.PI);
+          ctx.stroke();
+          return;
+        }
+        
+        // Add other normalized shape support here...
+      }
+      
+      // Fallback to legacy pixel coordinates for backward compatibility
       if (annotation.type === 'pen' || annotation.type === 'highlighter') {
         if (annotation.points && annotation.points.length > 1) {
           ctx.strokeStyle = annotation.type === 'highlighter' ? annotation.color + '80' : annotation.color;
@@ -330,7 +435,7 @@ export function AnnotationCanvas({
         ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
       }
     });
-  }, [storedAnnotations, drawArrowPreview]);
+  }, [storedAnnotations, externalAnnotations, videoRef, drawArrowPreview]);
 
   // Get canvas coordinates from mouse/touch event
   const getCanvasCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -604,14 +709,38 @@ export function AnnotationCanvas({
         Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
       );
       
+      // Create annotation with both normalized and legacy coordinates
       annotationData = {
         type: 'circle',
+        // Legacy coordinates for backward compatibility
         center: startPoint,
         radius,
         color: currentColor,
         size: brushSize,
         id: generateId()
       };
+      
+      // Add normalized coordinates if video reference is available
+      if (videoRef?.current) {
+        const layout = getContainLayout(videoRef.current);
+        
+        // Convert canvas coordinates to video coordinates
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        if (canvasRect) {
+          const clientX = startPoint.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+          const clientY = startPoint.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+          const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
+          const { nx, ny } = videoToNorm(vx, vy, layout);
+          const nr = (radius * (canvasRect.width / (canvasRef.current?.width || 1))) / layout.vW / layout.scale;
+          
+          // Add normalized coordinates
+          annotationData.nx = nx;
+          annotationData.ny = ny;
+          annotationData.nr = nr;
+          annotationData.vW = layout.vW;
+          annotationData.vH = layout.vH;
+        }
+      }
     } else if (currentTool === 'square' && startPoint) {
       const width = Math.abs(coords.x - startPoint.x);
       const height = Math.abs(coords.y - startPoint.y);

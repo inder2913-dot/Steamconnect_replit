@@ -1,0 +1,294 @@
+You’re almost there—this is a classic coordinate transform bug. What’s happening is:
+
+The agent draws in one coordinate space (their canvas/video element as it’s displayed on their screen).
+
+The end user renders the annotation in a different coordinate space (their canvas/video element with different size, aspect ratio, devicePixelRatio, and possibly letterboxing due to object-fit: contain).
+
+Without a consistent transform, circles drift toward the center or edges.
+
+Below is a drop‑in approach that fixes this by normalizing all annotation coordinates to the source video’s intrinsic resolution and then mapping them to the local display (accounting for DPR, object-fit, and letterboxing/offsets). It also covers hit‑testing and socket payloads.
+
+1) Normalize coordinates in your payload
+
+Send/keep annotations in a normalized video space:
+
+// Use normalized coords relative to the captured stream's intrinsic size.
+// nx, ny in [0,1]; r normalized against videoWidth (or use min(videoW, videoH)).
+type AnnotationData = {
+  type: 'circle' | 'square' | 'arrow' | 'text' | 'pen' | 'highlighter';
+  // Normalized (video space)
+  nx?: number;           // center.x / videoWidth
+  ny?: number;           // center.y / videoHeight
+  nr?: number;           // radius / videoWidth  (or /min(W,H) if you prefer)
+  color: string;
+  size: number;          // stroke width in CSS pixels; you can normalize this too if desired
+  id: string;
+  sessionId?: string;
+
+  // (Optional) raw video dims to help sanity-check versions
+  vW?: number;           // original videoWidth when drawn
+  vH?: number;           // original videoHeight when drawn
+};
+
+
+When the agent draws, convert from the local display space → video intrinsic space → normalized before sending over Socket.IO.
+
+2) Correctly map between spaces (the heart of the fix)
+
+If your <video> uses object-fit: contain (typical), the video is letterboxed in its element. You must compute the scale and offset used to fit the intrinsic video into the displayed rectangle.
+
+// Utilities for consistent mapping and HiDPI-safe canvas sizing:
+
+type VideoLayout = {
+  // CSS pixel rect of the video element on screen
+  elX: number; elY: number; elW: number; elH: number;
+  // Intrinsic video size (from video.videoWidth/Height)
+  vW: number; vH: number;
+  // How the intrinsic video is fitted into the element (contain)
+  scale: number;      // CSS pixels per intrinsic pixel
+  dx: number;         // left letterbox offset inside element (CSS px)
+  dy: number;         // top letterbox offset inside element (CSS px)
+};
+
+// Get how the intrinsic video is drawn into the <video> element
+function getContainLayout(videoEl: HTMLVideoElement): VideoLayout {
+  const rect = videoEl.getBoundingClientRect();
+  const vW = videoEl.videoWidth || 1;
+  const vH = videoEl.videoHeight || 1;
+  const elW = rect.width;
+  const elH = rect.height;
+
+  // scale for 'contain'
+  const scale = Math.min(elW / vW, elH / vH);
+  // centering offsets
+  const drawW = vW * scale;
+  const drawH = vH * scale;
+  const dx = (elW - drawW) / 2;
+  const dy = (elH - drawH) / 2;
+
+  return { elX: rect.left, elY: rect.top, elW, elH, vW, vH, scale, dx, dy };
+}
+
+// Convert a mouse/touch client point to intrinsic video coords
+function clientToVideoXY(clientX: number, clientY: number, layout: VideoLayout) {
+  const xInEl = clientX - layout.elX;
+  const yInEl = clientY - layout.elY;
+  // subtract letterboxing
+  const xInDraw = (xInEl - layout.dx) / layout.scale;
+  const yInDraw = (yInEl - layout.dy) / layout.scale;
+  return { vx: xInDraw, vy: yInDraw }; // intrinsic-space pixels
+}
+
+// Normalize intrinsic → [0,1]
+function videoToNorm(vx: number, vy: number, layout: VideoLayout) {
+  return { nx: vx / layout.vW, ny: vy / layout.vH };
+}
+
+// Norm → local canvas (CSS pixels), honoring letterboxing and scale
+function normToCanvas(nx: number, ny: number, layout: VideoLayout) {
+  const x = layout.dx + nx * layout.vW * layout.scale;
+  const y = layout.dy + ny * layout.vH * layout.scale;
+  return { x, y };
+}
+
+// Normalized radius (nr relative to videoWidth) to canvas pixels
+function normRadiusToCanvas(nr: number, layout: VideoLayout) {
+  return nr * layout.vW * layout.scale;
+}
+
+3) Make your canvas HiDPI‑correct and co‑located
+
+If your canvas is overlaying the <video>, set its CSS size to match the video element and scale the backing store for DPR:
+
+// client/src/components/annotation-canvas.tsx (excerpt)
+import React, { useEffect, useRef } from 'react';
+
+export default function AnnotationCanvas({
+  videoRef,
+  annotations
+}: {
+  videoRef: React.RefObject<HTMLVideoElement>;
+  annotations: AnnotationData[];
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Keep canvas sized to the video element and DPR-safe
+  const resizeCanvas = () => {
+    const canvas = canvasRef.current!;
+    const video = videoRef.current!;
+    const rect = video.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+
+    // CSS size
+    canvas.style.width = `${rect.width}px`;
+    canvas.style.height = `${rect.height}px`;
+
+    // Backing store size
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+
+    const ctx = canvas.getContext('2d')!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(dpr, dpr); // all drawing now uses CSS pixels
+  };
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const onLoaded = () => {
+      resizeCanvas();
+      draw();
+    };
+
+    const onResize = () => {
+      resizeCanvas();
+      draw();
+    };
+
+    video.addEventListener('loadedmetadata', onLoaded);
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      video.removeEventListener('loadedmetadata', onLoaded);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [videoRef]);
+
+  const draw = () => {
+    const canvas = canvasRef.current!;
+    const video = videoRef.current!;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const layout = getContainLayout(video); // from earlier utility
+
+    // Draw every annotation by mapping normalized -> local canvas CSS px
+    annotations.forEach(a => {
+      if (a.type === 'circle' && a.nx != null && a.ny != null && a.nr != null) {
+        const { x, y } = normToCanvas(a.nx, a.ny, layout);
+        const r = normRadiusToCanvas(a.nr, layout);
+
+        ctx.beginPath();
+        ctx.lineWidth = a.size; // a.size is in CSS px
+        ctx.strokeStyle = a.color;
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // ...other shapes map similarly via normToCanvas(...)
+    });
+  };
+
+  // Re-draw whenever annotations change
+  useEffect(() => {
+    if (videoRef.current && canvasRef.current) draw();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [annotations]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none' // set to 'auto' if you need to capture interactions on the canvas
+      }}
+    />
+  );
+}
+
+
+Note: The important change from your original drawing code is not using raw annotation.center.x/y directly; instead, you map from normalized video space to the local canvas (normToCanvas) right before drawing.
+
+4) Capture input correctly (agent side)
+
+When the agent draws, you must capture the pointer in intrinsic video space, then normalize before sending:
+
+function handlePointerDown(ev: PointerEvent) {
+  const video = videoRef.current!;
+  const layout = getContainLayout(video);
+  const { vx, vy } = clientToVideoXY(ev.clientX, ev.clientY, layout); // intrinsic px
+
+  const { nx, ny } = videoToNorm(vx, vy, layout); // normalized
+  // keep temporary state to compute radius on move...
+}
+
+function handlePointerMove(ev: PointerEvent) {
+  if (!isDrawing) return;
+  const video = videoRef.current!;
+  const layout = getContainLayout(video);
+  const { vx, vy } = clientToVideoXY(ev.clientX, ev.clientY, layout);
+
+  const dx = vx - startVX;
+  const dy = vy - startVY;
+  const rIntrinsic = Math.sqrt(dx*dx + dy*dy);
+  const nr = rIntrinsic / layout.vW; // normalized radius
+
+  // Update preview annotation (nx, ny, nr) locally; on pointerup, broadcast.
+}
+
+5) Send normalized annotations over Socket.IO
+
+Backend stays the same (just forwards). On the client that emits:
+
+socket.emit('annotation-draw', {
+  sessionId,
+  annotation: {
+    id: generateId(),
+    type: 'circle',
+    nx, ny, nr,
+    color, size,
+    vW: video.videoWidth, // optional book-keeping
+    vH: video.videoHeight
+  }
+});
+
+
+On the client that receives, just add to annotations[] and your canvas draw function (above) will render correctly for its local layout.
+
+6) Update hit‑testing to use normalized → local mapping
+
+Your current hit detection uses raw pixels. Update it so interactions work no matter the display size:
+
+const isPointInAnnotation = (
+  clientX: number,
+  clientY: number,
+  annotation: AnnotationData,
+  videoEl: HTMLVideoElement
+): boolean => {
+  if (annotation.type !== 'circle' || annotation.nx == null || annotation.ny == null || annotation.nr == null) {
+    return false;
+  }
+  const layout = getContainLayout(videoEl);
+  const { x: cx, y: cy } = normToCanvas(annotation.nx, annotation.ny, layout);
+  const r = normRadiusToCanvas(annotation.nr, layout);
+
+  // Convert pointer from client to canvas CSS px:
+  const rect = videoEl.getBoundingClientRect();
+  const px = clientX - rect.left;
+  const py = clientY - rect.top;
+
+  const dx = px - cx;
+  const dy = py - cy;
+  const dist = Math.hypot(dx, dy);
+  return dist <= r;
+};
+
+7) Common gotchas this also fixes
+
+HiDPI blurriness / misalignment: Backing store scaled by devicePixelRatio, drawing in CSS pixels.
+
+Object-fit letterboxing: dx/dy offsets handled; no more “center shift”.
+
+Different aspect ratios / window resizing: Recompute layout on resize and loadedmetadata.
+
+Orientation changes: Using video.videoWidth/Height ensures portrait/landscape rotations are reflected; recompute on resize + loadedmetadata.
+
+Scrolling page: We use getBoundingClientRect() and clientX/Y, which are both viewport-relative, so scroll is handled.
+
+8) If you prefer matrix math (optional)
+
+You can maintain a single DOMMatrix for display↔video transforms. For most apps, the small helpers above are simpler and clear.
+
+9) Minimal change alternative (if you can’t change your data model now)
+
+If you must keep sending absolute pixels, at least send them in intrinsic video pixels (not in canvas CSS px). On receive, convert intrinsic → local via the same normToCanvas idea (just skip normalization by storing/using vW/vH). Normalization is more future‑proof, though.
