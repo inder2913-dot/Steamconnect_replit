@@ -506,38 +506,116 @@ export default function AdminPortal() {
               </CardContent>
             </Card>
 
-            {/* Active Sessions List */}
+            {/* Instructions Panel */}
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle>Active Sessions</CardTitle>
+                <CardTitle className="flex items-center space-x-2">
+                  <i className="fas fa-info-circle text-primary"></i>
+                  <span>How to Use AugVue</span>
+                </CardTitle>
               </CardHeader>
-              <CardContent>
-                {activeSessions.length === 0 ? (
-                  <p className="text-gray-500 text-center py-8">No active sessions</p>
-                ) : (
+              <CardContent className="space-y-6">
+                {/* Step-by-step instructions */}
+                <div>
+                  <h3 className="font-semibold text-lg mb-3 text-foreground">Getting Started</h3>
                   <div className="space-y-3">
-                    {activeSessions.map((session: any) => (
-                      <div key={session.pin} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border">
-                        <div>
-                          <span className="font-mono font-semibold text-lg">{session.pin}</span>
-                          <p className="text-sm text-gray-500">
-                            Created: {new Date(session.createdAt).toLocaleTimeString()}
-                          </p>
+                    <div className="flex items-start space-x-3">
+                      <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0 mt-0.5">1</div>
+                      <div>
+                        <p className="font-medium text-foreground">Generate a Session PIN</p>
+                        <p className="text-sm text-muted-foreground">Click "Generate PIN" to create a new support session. Share this PIN with the user who needs assistance.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start space-x-3">
+                      <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0 mt-0.5">2</div>
+                      <div>
+                        <p className="font-medium text-foreground">Wait for User Connection</p>
+                        <p className="text-sm text-muted-foreground">The user will enter the PIN on their device and connect their camera to start the session.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start space-x-3">
+                      <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0 mt-0.5">3</div>
+                      <div>
+                        <p className="font-medium text-foreground">Provide Remote Assistance</p>
+                        <p className="text-sm text-muted-foreground">Once connected, you'll see the user's camera feed and can use annotation tools to guide them.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t pt-6">
+                  <h3 className="font-semibold text-lg mb-3 text-foreground">Available Tools During Session</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900 rounded-lg flex items-center justify-center">
+                          <i className="fas fa-pen text-blue-600 dark:text-blue-400 text-sm"></i>
                         </div>
-                        <div className="flex items-center space-x-3">
-                          <Badge variant="outline">{session.status}</Badge>
-                          <Button
-                            onClick={() => setCurrentSession(session)}
-                            size="sm"
-                            variant="outline"
-                          >
-                            Join
-                          </Button>
+                        <div>
+                          <p className="font-medium text-foreground">Drawing Tools</p>
+                          <p className="text-xs text-muted-foreground">Pen, highlighter, shapes, arrows, and text</p>
                         </div>
                       </div>
-                    ))}
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-green-100 dark:bg-green-900 rounded-lg flex items-center justify-center">
+                          <i className="fas fa-pause text-green-600 dark:text-green-400 text-sm"></i>
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">Freeze Video</p>
+                          <p className="text-xs text-muted-foreground">Pause the video feed for precise annotations</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-orange-100 dark:bg-orange-900 rounded-lg flex items-center justify-center">
+                          <i className="fas fa-camera-rotate text-orange-600 dark:text-orange-400 text-sm"></i>
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">Switch Camera</p>
+                          <p className="text-xs text-muted-foreground">Toggle between front/back camera views</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-red-100 dark:bg-red-900 rounded-lg flex items-center justify-center">
+                          <i className="fas fa-eraser text-red-600 dark:text-red-400 text-sm"></i>
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">Clear Annotations</p>
+                          <p className="text-xs text-muted-foreground">Remove all drawings from the screen</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-purple-100 dark:bg-purple-900 rounded-lg flex items-center justify-center">
+                          <i className="fas fa-microphone text-purple-600 dark:text-purple-400 text-sm"></i>
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">Audio Controls</p>
+                          <p className="text-xs text-muted-foreground">Mute/unmute communication</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center">
+                          <i className="fas fa-times text-gray-600 dark:text-gray-400 text-sm"></i>
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">End Session</p>
+                          <p className="text-xs text-muted-foreground">Terminate the support session</p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                )}
+                </div>
+
+                <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                  <div className="flex items-start space-x-2">
+                    <i className="fas fa-lightbulb text-blue-600 dark:text-blue-400 text-sm mt-0.5"></i>
+                    <div>
+                      <p className="font-medium text-blue-900 dark:text-blue-100">Pro Tip</p>
+                      <p className="text-sm text-blue-800 dark:text-blue-200">Use the freeze function when you need to make precise annotations or when the user needs time to follow your instructions.</p>
+                    </div>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </div>
