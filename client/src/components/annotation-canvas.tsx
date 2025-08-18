@@ -1359,11 +1359,11 @@ export function AnnotationCanvas({
                   ? 'bg-blue-700 text-white shadow-lg' 
                   : 'bg-blue-600 text-white hover:bg-blue-700'
               )}
-              title="Number Arrow"
+              title="Numbered Arrow"
             >
               <NumberedArrowIcon />
             </button>
-            <span className="text-xs text-gray-600">Number Arrow</span>
+            <span className="text-xs text-gray-600 text-center">Numbered Arrow</span>
           </div>
           <div className="flex flex-col items-center gap-2">
             <button
