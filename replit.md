@@ -18,6 +18,7 @@ This is a CareAR-like remote assistance application that enables real-time video
 - **CLEAR ALL FIX (Aug 16, 2025)**: Fixed Clear All button to properly clear annotations from both agent and user screens by implementing direct DOM canvas clearing to handle multiple annotation canvas elements
 - **ANNOTATION PERSISTENCE FIX (Aug 17, 2025)**: Completely resolved annotation persistence issue where old annotations reappeared after clearing - implemented comprehensive clear-annotations socket system with proper storedAnnotations state management and multiple clearing handlers for complete annotation removal
 - **COORDINATE TRANSFORMATION FIX (Aug 18, 2025)**: Fixed coordinate transformation bugs causing annotation misalignment between agent and user views - implemented enhanced VideoAnnotationCanvas component with proper video layout scaling for pen, square, and arrow annotations while preserving perfect circle functionality with normalized coordinates (nx, ny, nr)
+- **SESSION PERSISTENCE FIX (Aug 18, 2025)**: Fixed critical issue where sessions continued showing as active after user disconnections - implemented real-time session status checking in GET /api/sessions endpoint and added automatic cleanup of inactive sessions every minute to ensure accurate session reporting
 
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera

@@ -25,6 +25,23 @@ setInterval(() => {
   });
 }, 5 * 60 * 1000); // Check every 5 minutes
 
+// Auto-cleanup inactive sessions (no connections) every minute
+let io: SocketServer; // Will be set after io is created
+setInterval(() => {
+  if (io) {
+    Array.from(activeSessions.keys()).forEach(pin => {
+      const roomName = `session-${pin}`;
+      const room = io.sockets.adapter.rooms.get(roomName);
+      
+      // If no room exists or room is empty, remove the session
+      if (!room || room.size === 0) {
+        console.log(`Auto-cleaning inactive session ${pin} (no connections)`);
+        activeSessions.delete(pin);
+      }
+    });
+  }
+}, 60 * 1000); // Run every minute
+
 // Rate limiting for PIN attempts
 const failedAttempts = new Map<string, { count: number; lastAttempt: Date }>();
 const MAX_ATTEMPTS = 5;
@@ -32,7 +49,7 @@ const LOCKOUT_TIME = 15 * 60 * 1000; // 15 minutes lockout
 
 export function registerRoutes(app: Express): Server {
   const httpServer = createServer(app);
-  const io = new SocketServer(httpServer, {
+  io = new SocketServer(httpServer, {
     cors: {
       origin: "*",
       methods: ["GET", "POST"]
@@ -164,11 +181,21 @@ export function registerRoutes(app: Express): Server {
 
   // API endpoint to get active sessions (GET /api/sessions)
   app.get('/api/sessions', (req, res) => {
-    const sessions = Array.from(activeSessions.entries()).map(([pin, data]) => ({
-      pin,
-      status: 'active',
-      createdAt: new Date().toISOString()
-    }));
+    const sessions = Array.from(activeSessions.entries()).map(([pin, data]) => {
+      // Check if session has active connections
+      const roomName = `session-${pin}`;
+      const room = io.sockets.adapter.rooms.get(roomName);
+      const hasActiveConnections = room && room.size > 0;
+      
+      return {
+        pin,
+        status: hasActiveConnections ? 'active' : 'inactive',
+        createdAt: data.createdAt.toISOString(),
+        sessionType: data.sessionType,
+        estimatedDuration: data.estimatedDuration,
+        lastActivity: data.lastActivity.toISOString()
+      };
+    }).filter(session => session.status === 'active'); // Only return active sessions
     
     res.json(sessions);
   });
@@ -466,6 +493,12 @@ export function registerRoutes(app: Express): Server {
           activeSessions.delete(sessionPin);
           // Emit session-ended to anyone still connected
           io.to(roomName).emit('session-ended');
+        } else {
+          // Update last activity even if session isn't empty
+          const sessionData = activeSessions.get(sessionPin);
+          if (sessionData) {
+            sessionData.lastActivity = new Date();
+          }
         }
       }
     });
