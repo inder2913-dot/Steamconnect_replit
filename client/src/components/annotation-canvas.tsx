@@ -172,50 +172,174 @@ export function AnnotationCanvas({
 
   // Enhanced hit testing that supports normalized coordinates
   const isPointInAnnotation = useCallback((clientX: number, clientY: number, annotation: AnnotationData): boolean => {
+    const hitTolerance = 15; // Increased for better mobile touch support
+    
     if (!videoRef?.current) {
       // Fallback to legacy pixel-based hit testing if no video reference
       if (annotation.type === 'circle' && annotation.center && annotation.radius) {
         const distance = Math.sqrt(Math.pow(clientX - annotation.center.x, 2) + Math.pow(clientY - annotation.center.y, 2));
-        return distance <= annotation.radius;
+        return distance <= annotation.radius + hitTolerance;
       }
       return false;
     }
 
     const layout = getContainLayout(videoRef.current);
+    const rect = videoRef.current.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
     
-    // For normalized coordinates (preferred)
+    // Circle with normalized coordinates
     if (annotation.type === 'circle' && annotation.nx != null && annotation.ny != null && annotation.nr != null) {
       const { x: cx, y: cy } = normToCanvas(annotation.nx, annotation.ny, layout);
       const r = normRadiusToCanvas(annotation.nr, layout);
-      
-      // Convert pointer from client to canvas CSS px
-      const rect = videoRef.current.getBoundingClientRect();
-      const px = clientX - rect.left;
-      const py = clientY - rect.top;
-      
       const dx = px - cx;
       const dy = py - cy;
       const dist = Math.hypot(dx, dy);
-      return dist <= r;
+      return dist <= r + hitTolerance;
+    }
+    
+    // Arrow (regular and numbered) with normalized coordinates
+    if ((annotation.type === 'arrow' || annotation.type === 'numbered-arrow') && 
+        annotation.nStartX != null && annotation.nStartY != null && 
+        annotation.nEndX != null && annotation.nEndY != null) {
+      const start = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+      const end = normToCanvas(annotation.nEndX, annotation.nEndY, layout);
+      
+      // Distance from point to line segment
+      const A = px - start.x;
+      const B = py - start.y;
+      const C = end.x - start.x;
+      const D = end.y - start.y;
+      
+      const dot = A * C + B * D;
+      const lenSq = C * C + D * D;
+      
+      if (lenSq === 0) return Math.hypot(A, B) <= hitTolerance;
+      
+      let param = dot / lenSq;
+      param = Math.max(0, Math.min(1, param));
+      
+      const xx = start.x + param * C;
+      const yy = start.y + param * D;
+      
+      return Math.hypot(px - xx, py - yy) <= hitTolerance;
+    }
+    
+    // Square with normalized coordinates
+    if (annotation.type === 'square' && 
+        annotation.nStartX != null && annotation.nStartY != null && 
+        annotation.nWidth != null && annotation.nHeight != null) {
+      const { x, y } = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+      const width = annotation.nWidth * layout.vW * layout.scale;
+      const height = annotation.nHeight * layout.vH * layout.scale;
+      
+      return px >= x - hitTolerance && px <= x + width + hitTolerance &&
+             py >= y - hitTolerance && py <= y + height + hitTolerance;
+    }
+    
+    // Pen/highlighter strokes with normalized coordinates
+    if ((annotation.type === 'pen' || annotation.type === 'highlighter') && annotation.points) {
+      for (let i = 0; i < annotation.points.length; i++) {
+        const point = annotation.points[i];
+        let pointX, pointY;
+        
+        // Check if point has normalized coordinates
+        if ((point as any).nx != null && (point as any).ny != null) {
+          const canvasPoint = normToCanvas((point as any).nx, (point as any).ny, layout);
+          pointX = canvasPoint.x;
+          pointY = canvasPoint.y;
+        } else {
+          // Fallback to legacy coordinates
+          pointX = point.x;
+          pointY = point.y;
+        }
+        
+        const dx = px - pointX;
+        const dy = py - pointY;
+        if (Math.hypot(dx, dy) <= hitTolerance) {
+          return true;
+        }
+      }
+      return false;
+    }
+    
+    // Text with normalized coordinates
+    if (annotation.type === 'text' && annotation.nStartX != null && annotation.nStartY != null) {
+      const { x, y } = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+      const fontSize = (annotation.fontSize || 16) * layout.scale;
+      const textWidth = (annotation.text?.length || 0) * fontSize * 0.6;
+      
+      return px >= x - hitTolerance && px <= x + textWidth + hitTolerance &&
+             py >= y - fontSize - hitTolerance && py <= y + hitTolerance;
     }
     
     // Fallback to legacy coordinates for backward compatibility
     if (annotation.type === 'circle' && annotation.center && annotation.radius) {
-      const distance = Math.sqrt(Math.pow(clientX - annotation.center.x, 2) + Math.pow(clientY - annotation.center.y, 2));
-      return distance <= annotation.radius;
+      const distance = Math.sqrt(Math.pow(px - annotation.center.x, 2) + Math.pow(py - annotation.center.y, 2));
+      return distance <= annotation.radius + hitTolerance;
     }
     
-    // Add support for other shapes with normalized coordinates here...
+    if ((annotation.type === 'arrow' || annotation.type === 'numbered-arrow') && annotation.startPoint && annotation.endPoint) {
+      // Legacy arrow hit detection
+      const A = px - annotation.startPoint.x;
+      const B = py - annotation.startPoint.y;
+      const C = annotation.endPoint.x - annotation.startPoint.x;
+      const D = annotation.endPoint.y - annotation.startPoint.y;
+      
+      const dot = A * C + B * D;
+      const lenSq = C * C + D * D;
+      
+      if (lenSq === 0) return Math.hypot(A, B) <= hitTolerance;
+      
+      let param = dot / lenSq;
+      param = Math.max(0, Math.min(1, param));
+      
+      const xx = annotation.startPoint.x + param * C;
+      const yy = annotation.startPoint.y + param * D;
+      
+      return Math.hypot(px - xx, py - yy) <= hitTolerance;
+    }
+    
+    if (annotation.type === 'square' && annotation.startPoint && annotation.width && annotation.height) {
+      return px >= annotation.startPoint.x - hitTolerance && 
+             px <= annotation.startPoint.x + annotation.width + hitTolerance &&
+             py >= annotation.startPoint.y - hitTolerance && 
+             py <= annotation.startPoint.y + annotation.height + hitTolerance;
+    }
+    
+    if ((annotation.type === 'pen' || annotation.type === 'highlighter') && annotation.points) {
+      for (const point of annotation.points) {
+        const dx = px - point.x;
+        const dy = py - point.y;
+        if (Math.hypot(dx, dy) <= hitTolerance) {
+          return true;
+        }
+      }
+    }
     
     return false;
   }, [videoRef]);
 
   // Find annotation at point (for move tool)
-  const findAnnotationAtPoint = useCallback((x: number, y: number): string | null => {
+  const findAnnotationAtPoint = useCallback((canvasX: number, canvasY: number): string | null => {
+    // Convert canvas coordinates to client coordinates for hit testing
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width / canvas.width;
+    const scaleY = rect.height / canvas.height;
+    
+    const clientX = rect.left + (canvasX * scaleX);
+    const clientY = rect.top + (canvasY * scaleY);
+    
+    console.log('🎯 MOVE TOOL: Checking hit at canvas:', canvasX, canvasY, 'client:', clientX, clientY);
+    
     // Check from top to bottom (last drawn first)
     for (let i = storedAnnotations.length - 1; i >= 0; i--) {
       const annotation = storedAnnotations[i];
-      if (annotation.id && isPointInAnnotation(x, y, annotation)) {
+      if (annotation.id && isPointInAnnotation(clientX, clientY, annotation)) {
+        console.log('🎯 MOVE TOOL: Hit annotation:', annotation.type, annotation.id);
         return annotation.id;
       }
     }
@@ -946,34 +1070,6 @@ export function AnnotationCanvas({
       
       // Increment the counter for the next numbered arrow
       setNumberedArrowCounter(prev => prev + 1);
-      
-      // Add normalized coordinates if video reference is available
-      if (videoRef?.current) {
-        const layout = getContainLayout(videoRef.current);
-        const canvasRect = canvasRef.current?.getBoundingClientRect();
-        
-        if (canvasRect) {
-          // Convert start point to normalized coordinates
-          const startClientX = startPoint.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
-          const startClientY = startPoint.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
-          const { vx: startVx, vy: startVy } = clientToVideoXY(startClientX, startClientY, layout);
-          const { nx: startNx, ny: startNy } = videoToNorm(startVx, startVy, layout);
-          
-          // Convert end point to normalized coordinates
-          const endClientX = coords.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
-          const endClientY = coords.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
-          const { vx: endVx, vy: endVy } = clientToVideoXY(endClientX, endClientY, layout);
-          const { nx: endNx, ny: endNy } = videoToNorm(endVx, endVy, layout);
-          
-          // Add normalized coordinates
-          annotationData.nStartX = startNx;
-          annotationData.nStartY = startNy;
-          annotationData.nEndX = endNx;
-          annotationData.nEndY = endNy;
-          annotationData.vW = layout.vW;
-          annotationData.vH = layout.vH;
-        }
-      }
     } else if (currentTool === 'circle' && startPoint) {
       const radius = Math.sqrt(
         Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
