@@ -434,11 +434,17 @@ export function registerRoutes(app: Express): Server {
     socket.on('end-session', (data) => {
       const sessionPin = data?.sessionId || socket.data.sessionPin;
       if (sessionPin && socket.data.role === 'host') {
-        // Notify all users in session
+        console.log(`Host ending session ${sessionPin}`);
+        
+        // Notify all users in session that it's ended
         io.to(`session-${sessionPin}`).emit('session-ended');
         
         // Clean up session from active sessions
         activeSessions.delete(sessionPin);
+        
+        // Notify all clients that sessions list has been updated
+        io.emit('sessions-updated');
+        
         console.log(`Session ${sessionPin} ended by host and removed from active sessions`);
       }
     });

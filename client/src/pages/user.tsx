@@ -131,22 +131,34 @@ export default function UserPortal() {
 
     // Handle session ended by agent
     socket.on('session-ended', () => {
-      console.log('User: Session was ended by agent, returning to PIN entry');
+      console.log('User: ✅ SESSION-ENDED EVENT RECEIVED - Agent terminated session');
       
       // Stop local camera stream if active
       if (localStream) {
         console.log('User: Stopping camera due to agent session end');
-        stopLocalStream();
+        const tracks = localStream.getTracks();
+        tracks.forEach(track => {
+          track.stop();
+          console.log(`User: Stopped ${track.kind} track`);
+        });
       }
       
-      // Cleanup WebRTC connections
+      // Also call the WebRTC cleanup
       cleanup();
       
-      // Reset to PIN entry state
+      // Force leave the session socket room if we're still in one
+      if (currentSession && socket) {
+        console.log('User: Leaving session room due to agent termination');
+        socket.emit('leave-session', { sessionId: currentSession.pin });
+      }
+      
+      // Reset all state to initial values
       setCurrentSession(null);
       setConnectionStatus('disconnected');
       setScreenState('pin-entry');
       setSessionTimer('00:00');
+      setAnnotations([]);
+      setIsFrozen(false);
       
       toast({
         title: 'Session Ended',
