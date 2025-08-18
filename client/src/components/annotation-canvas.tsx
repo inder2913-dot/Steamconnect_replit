@@ -282,8 +282,21 @@ export function AnnotationCanvas({
     ctx.stroke();
   }, [brushSize]);
 
-  const drawNumberedArrowPreview = useCallback((ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }, number: number) => {
+  const drawNumberedArrowPreview = useCallback((ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }, number: number, color?: string) => {
+    const arrowColor = color || currentColor || '#EF4444';
+    const lineWidth = ctx.lineWidth || brushSize || 3;
+    
+    // Save current context state
+    const originalStrokeStyle = ctx.strokeStyle;
+    const originalFillStyle = ctx.fillStyle;
+    const originalLineWidth = ctx.lineWidth;
+    const originalFont = ctx.font;
+    const originalTextAlign = ctx.textAlign;
+    const originalTextBaseline = ctx.textBaseline;
+    
     // Draw line
+    ctx.strokeStyle = arrowColor;
+    ctx.lineWidth = lineWidth;
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
     ctx.lineTo(end.x, end.y);
@@ -291,8 +304,9 @@ export function AnnotationCanvas({
 
     // Draw pointed arrowhead (filled triangle) at the tip
     const angle = Math.atan2(end.y - start.y, end.x - start.x);
-    const arrowLength = brushSize * 5;
+    const arrowLength = lineWidth * 5;
     
+    ctx.fillStyle = arrowColor;
     ctx.beginPath();
     ctx.moveTo(end.x, end.y);
     ctx.lineTo(
@@ -308,21 +322,29 @@ export function AnnotationCanvas({
     ctx.stroke();
 
     // Draw numbered circle at the start of the arrow (not the tip)
-    const circleRadius = brushSize * 6;
+    const circleRadius = lineWidth * 6;
     ctx.beginPath();
     ctx.arc(start.x, start.y, circleRadius, 0, 2 * Math.PI);
     ctx.fillStyle = '#FFD700'; // Gold background
     ctx.fill();
-    ctx.strokeStyle = currentColor;
+    ctx.strokeStyle = arrowColor;
     ctx.lineWidth = 2;
     ctx.stroke();
 
     // Draw the number in the circle at the start
     ctx.fillStyle = '#000000'; // Black text
-    ctx.font = `bold ${brushSize * 4}px Arial`;
+    ctx.font = `bold ${lineWidth * 4}px Arial`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(number.toString(), start.x, start.y);
+    
+    // Restore context state
+    ctx.strokeStyle = originalStrokeStyle;
+    ctx.fillStyle = originalFillStyle;
+    ctx.lineWidth = originalLineWidth;
+    ctx.font = originalFont;
+    ctx.textAlign = originalTextAlign;
+    ctx.textBaseline = originalTextBaseline;
   }, [brushSize, currentColor]);
 
   // Clear canvas function
@@ -438,6 +460,8 @@ export function AnnotationCanvas({
     // Combine stored annotations with external annotations 
     const allAnnotations = [...storedAnnotations, ...externalAnnotations];
     
+    console.log('🎯 REDRAWING ANNOTATIONS:', allAnnotations.map(a => ({ type: a.type, number: a.number })));
+    
     allAnnotations.forEach(annotation => {
       ctx.strokeStyle = annotation.color;
       ctx.fillStyle = annotation.color;
@@ -469,7 +493,7 @@ export function AnnotationCanvas({
           
           if (annotation.type === 'numbered-arrow' && annotation.number) {
             console.log('🎯 RENDERING NUMBERED ARROW:', annotation.number, startPos, endPos);
-            drawNumberedArrowPreview(ctx, startPos, endPos, annotation.number);
+            drawNumberedArrowPreview(ctx, startPos, endPos, annotation.number, annotation.color);
           } else {
             drawArrowPreview(ctx, startPos, endPos);
           }
@@ -527,7 +551,7 @@ export function AnnotationCanvas({
         drawArrowPreview(ctx, annotation.startPoint, annotation.endPoint);
       } else if (annotation.type === 'numbered-arrow' && annotation.startPoint && annotation.endPoint && annotation.number) {
         console.log('🎯 FALLBACK NUMBERED ARROW:', annotation.number, annotation.startPoint, annotation.endPoint);
-        drawNumberedArrowPreview(ctx, annotation.startPoint, annotation.endPoint, annotation.number);
+        drawNumberedArrowPreview(ctx, annotation.startPoint, annotation.endPoint, annotation.number, annotation.color);
       } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
         ctx.font = `${annotation.fontSize}px Arial`;
         ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
@@ -704,7 +728,7 @@ export function AnnotationCanvas({
         } else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
           drawArrowPreview(ctx, annotation.startPoint, annotation.endPoint);
         } else if (annotation.type === 'numbered-arrow' && annotation.startPoint && annotation.endPoint && annotation.number) {
-          drawNumberedArrowPreview(ctx, annotation.startPoint, annotation.endPoint, annotation.number);
+          drawNumberedArrowPreview(ctx, annotation.startPoint, annotation.endPoint, annotation.number, annotation.color);
         } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
           ctx.font = `${annotation.fontSize}px Arial`;
           ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
@@ -762,7 +786,7 @@ export function AnnotationCanvas({
         drawArrowPreview(ctx, startPoint, coords);
       } else if (currentTool === 'numbered-arrow') {
         // Draw preview numbered arrow
-        drawNumberedArrowPreview(ctx, startPoint, coords, numberedArrowCounter);
+        drawNumberedArrowPreview(ctx, startPoint, coords, numberedArrowCounter, currentColor);
       }
     }
   }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates, redrawStoredAnnotations, drawArrowPreview, isDragging, selectedAnnotation, dragOffset, storedAnnotations, moveAnnotation]);
