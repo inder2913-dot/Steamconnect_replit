@@ -6,7 +6,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useWebRTC } from '@/hooks/use-webrtc.ts';
-import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas';
+import { VideoAnnotationCanvas } from '@/components/video-annotation-canvas';
+import { AnnotationData } from '@/components/annotation-canvas';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { io, Socket } from 'socket.io-client';
 import { Maximize, Minimize } from 'lucide-react';
@@ -25,6 +26,7 @@ export default function AdminPortal() {
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
+  const [annotations, setAnnotations] = useState<AnnotationData[]>([]);
   
   const { toast } = useToast();
 
@@ -33,6 +35,43 @@ export default function AdminPortal() {
   
   // Video element reference for coordinate transformations
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Annotation handlers
+  const handleAnnotationAdd = (data: AnnotationData) => {
+    console.log('Agent: Annotation created with normalized coordinates:', data);
+    
+    if (!socket || !currentSession) {
+      console.error('Agent: No socket or session available for annotation');
+      return;
+    }
+    
+    // The VideoAnnotationCanvas already provides normalized coordinates (0-1 range)
+    const annotationData = {
+      ...data,
+      sessionId: currentSession.pin
+    };
+    
+    // Add to local annotation state
+    setAnnotations(prev => [...prev, annotationData]);
+    
+    console.log('Agent: Sending normalized annotation to session', currentSession.pin, annotationData);
+    socket.emit('annotation-draw', annotationData);
+  };
+
+  const handleClearAnnotations = () => {
+    if (socket && currentSession) {
+      setAnnotations([]);
+      socket.emit('annotation-draw', { type: 'clear', sessionId: currentSession.pin });
+    }
+  };
+
+  const handleFreezeToggle = () => {
+    if (socket && currentSession) {
+      const action = isFrozen ? 'unfreeze' : 'freeze';
+      setIsFrozen(!isFrozen);
+      socket.emit('annotation-draw', { type: action, sessionId: currentSession.pin });
+    }
+  };
 
   // Initialize socket connection
   useEffect(() => {
@@ -325,43 +364,7 @@ export default function AdminPortal() {
     }
   };
 
-  const handleClearAnnotations = () => {
-    console.log('Agent: Clear All button clicked - performing complete clear');
-    
-    // 1. Clear all canvases on the DOM immediately
-    const agentCanvases = document.querySelectorAll('canvas');
-    console.log(`Agent: Found ${agentCanvases.length} canvas elements to clear`);
-    agentCanvases.forEach((canvas, index) => {
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        console.log(`Agent: DOM cleared canvas ${index + 1}`);
-      }
-    });
-    
-    // 2. Force all annotation components to reset their stored annotations
-    // Clear all possible global handlers
-    if ((window as any).clearAgentAnnotationCanvas) {
-      (window as any).clearAgentAnnotationCanvas();
-      console.log('Agent: Called clearAgentAnnotationCanvas');
-    }
-    if ((window as any).handleAgentAnnotation) {
-      (window as any).handleAgentAnnotation({ type: 'clear' });
-      console.log('Agent: Called handleAgentAnnotation with clear');
-    }
-    if ((window as any).clearAnnotations) {
-      (window as any).clearAnnotations();
-      console.log('Agent: Called clearAnnotations');
-    }
-    
-    // 3. Send clear message to users
-    if (currentSession && socket) {
-      console.log('Agent: Sending clear-annotations message to session:', currentSession.pin);
-      socket.emit('clear-annotations', { sessionId: currentSession.pin });
-    }
-    
-    console.log('Agent: Complete clear operation finished');
-  };
+
 
   const handleEndSession = () => {
     console.log('Agent: Ending session and cleaning up...');
@@ -630,14 +633,16 @@ export default function AdminPortal() {
                           style={{ objectFit: 'contain', objectPosition: 'center' }}
                         />
                         
-                        {/* Annotation Canvas Overlay */}
-                        <AnnotationCanvas
-                          width={800}
-                          height={600}
-                          isAdmin={true}
-                          onAnnotation={handleAnnotation}
-                          className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
-
+                        {/* Enhanced annotation overlay with proper coordinate transformations */}
+                        <VideoAnnotationCanvas
+                          videoRef={videoRef}
+                          annotations={annotations}
+                          isInteractive={true}
+                          currentTool={currentTool}
+                          currentColor={currentColor}
+                          brushSize={brushSize}
+                          onAnnotationAdd={handleAnnotationAdd}
+                          className="z-20"
                         />
                       </div>
                     </div>
@@ -752,22 +757,16 @@ export default function AdminPortal() {
                               }}
                             />
                             
-                            {/* Annotation Canvas Overlay */}
-                            <AnnotationCanvas
-                              width={180}
-                              height={320}
-                              isAdmin={true}
-                              onAnnotation={handleAnnotation}
-                              className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
-                              currentTool={currentTool}
-                              onToolChange={setCurrentTool}
-                              currentColor={currentColor}
-                              onColorChange={setCurrentColor}
-                              brushSize={brushSize}
-                              onBrushSizeChange={setBrushSize}
-                              onClearCanvas={handleClearAnnotations}
-                              isFrozen={isFrozen}
+                            {/* Enhanced annotation overlay with proper coordinate transformations */}
+                            <VideoAnnotationCanvas
                               videoRef={videoRef}
+                              annotations={annotations}
+                              isInteractive={true}
+                              currentTool={currentTool}
+                              currentColor={currentColor}
+                              brushSize={brushSize}
+                              onAnnotationAdd={handleAnnotationAdd}
+                              className="z-20"
                             />
                           </div>
                         </div>
@@ -791,22 +790,74 @@ export default function AdminPortal() {
                     </CardHeader>
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (
-                        <AnnotationCanvas
-                          width={180}
-                          height={320}
-                          isAdmin={true}
-                          onAnnotation={handleAnnotation}
-                          toolsOnly={true}
-                          currentTool={currentTool}
-                          onToolChange={setCurrentTool}
-                          currentColor={currentColor}
-                          onColorChange={setCurrentColor}
-                          brushSize={brushSize}
-                          onBrushSizeChange={setBrushSize}
-                          onClearCanvas={handleClearAnnotations}
-                          isFrozen={isFrozen}
-                          videoRef={videoRef}
-                        />
+                        <div className="space-y-4">
+                          {/* Tool Selection */}
+                          <div className="space-y-2">
+                            <label className="text-sm font-medium">Tool</label>
+                            <Select value={currentTool} onValueChange={(value) => setCurrentTool(value as any)}>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="pen">✏️ Pen</SelectItem>
+                                <SelectItem value="highlighter">🖍️ Highlighter</SelectItem>
+                                <SelectItem value="arrow">↗️ Arrow</SelectItem>
+                                <SelectItem value="circle">⭕ Circle</SelectItem>
+                                <SelectItem value="square">⬜ Square</SelectItem>
+                                <SelectItem value="text">📝 Text</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          {/* Color Selection */}
+                          <div className="space-y-2">
+                            <label className="text-sm font-medium">Color</label>
+                            <div className="grid grid-cols-3 gap-2">
+                              {['#EF4444', '#22C55E', '#3B82F6', '#F59E0B', '#8B5CF6', '#EC4899'].map(color => (
+                                <button
+                                  key={color}
+                                  onClick={() => setCurrentColor(color)}
+                                  className={`w-8 h-8 rounded border-2 ${currentColor === color ? 'border-gray-800' : 'border-gray-300'}`}
+                                  style={{ backgroundColor: color }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Brush Size */}
+                          <div className="space-y-2">
+                            <label className="text-sm font-medium">Size: {brushSize}px</label>
+                            <input
+                              type="range"
+                              min="1"
+                              max="10"
+                              value={brushSize}
+                              onChange={(e) => setBrushSize(Number(e.target.value))}
+                              className="w-full"
+                            />
+                          </div>
+
+                          {/* Action Buttons */}
+                          <div className="space-y-2">
+                            <Button
+                              onClick={handleClearAnnotations}
+                              variant="outline"
+                              size="sm"
+                              className="w-full"
+                            >
+                              🗑️ Clear All
+                            </Button>
+                            
+                            <Button
+                              onClick={handleFreezeToggle}
+                              variant={isFrozen ? "default" : "outline"}
+                              size="sm"
+                              className="w-full"
+                            >
+                              {isFrozen ? '▶️ Unfreeze' : '❄️ Freeze'}
+                            </Button>
+                          </div>
+                        </div>
                       ) : (
                         <div className="text-center text-gray-500 py-4">
                           <p className="text-sm">Tools appear when user connects</p>

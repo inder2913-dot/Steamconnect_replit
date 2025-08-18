@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback, useState } from 'react';
 import { AnnotationData } from './annotation-canvas';
 
 // Video layout information for coordinate transformations
@@ -43,14 +43,85 @@ interface VideoAnnotationCanvasProps {
   videoRef: React.RefObject<HTMLVideoElement>;
   annotations: AnnotationData[];
   className?: string;
+  // Interactive mode props (for agent)
+  isInteractive?: boolean;
+  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move';
+  currentColor?: string;
+  brushSize?: number;
+  onAnnotationAdd?: (annotation: AnnotationData) => void;
 }
 
 export function VideoAnnotationCanvas({
   videoRef,
   annotations,
-  className = ""
+  className = "",
+  isInteractive = false,
+  currentTool = 'pen',
+  currentColor = '#ff0000',
+  brushSize = 3,
+  onAnnotationAdd
 }: VideoAnnotationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [currentPath, setCurrentPath] = useState<{x: number, y: number}[]>([]);
+
+  // Convert canvas coordinates to normalized coordinates (0-1)
+  const canvasToNormalized = useCallback((clientX: number, clientY: number): {x: number, y: number} => {
+    const canvas = canvasRef.current;
+    const video = videoRef.current;
+    if (!canvas || !video) return {x: 0, y: 0};
+
+    const layout = getContainLayout(video);
+    const rect = canvas.getBoundingClientRect();
+    
+    // Get coordinates relative to canvas
+    const canvasX = clientX - rect.left;
+    const canvasY = clientY - rect.top;
+    
+    // Convert to video coordinates, accounting for letterboxing
+    const videoX = (canvasX - layout.dx) / (layout.scale * layout.vW);
+    const videoY = (canvasY - layout.dy) / (layout.scale * layout.vH);
+    
+    // Clamp to [0, 1] range
+    return {
+      x: Math.max(0, Math.min(1, videoX)),
+      y: Math.max(0, Math.min(1, videoY))
+    };
+  }, [videoRef]);
+
+  // Handle mouse events for interactive annotation
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (!isInteractive || !onAnnotationAdd) return;
+    
+    setIsDrawing(true);
+    const point = canvasToNormalized(e.clientX, e.clientY);
+    setCurrentPath([point]);
+  }, [isInteractive, onAnnotationAdd, canvasToNormalized]);
+
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    if (!isDrawing || !isInteractive) return;
+    
+    const point = canvasToNormalized(e.clientX, e.clientY);
+    setCurrentPath(prev => [...prev, point]);
+  }, [isDrawing, isInteractive, canvasToNormalized]);
+
+  const handleMouseUp = useCallback(() => {
+    if (!isDrawing || !onAnnotationAdd || currentPath.length === 0) return;
+    
+    setIsDrawing(false);
+    
+    // Create annotation with normalized coordinates
+    const annotation: AnnotationData = {
+      id: `annotation-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      type: currentTool === 'pen' ? 'pen' : currentTool === 'highlighter' ? 'highlighter' : 'pen',
+      points: currentPath,
+      color: currentColor,
+      size: brushSize
+    };
+    
+    onAnnotationAdd(annotation);
+    setCurrentPath([]);
+  }, [isDrawing, onAnnotationAdd, currentPath, currentTool, currentColor, brushSize]);
 
   // Keep canvas sized to the video element and HiDPI-safe
   const resizeCanvas = useCallback(() => {
@@ -114,10 +185,26 @@ export function VideoAnnotationCanvas({
         }
         // Add support for other annotation types here...
       });
+
+      // Draw current path being drawn (real-time feedback)
+      if (currentPath.length > 1) {
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = brushSize * pixelRatio;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        
+        ctx.beginPath();
+        currentPath.forEach((point, i) => {
+          const { x, y } = normToCanvas(point.x, point.y, layout);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
     } catch (error) {
       console.warn('Error drawing annotations:', error);
     }
-  }, [videoRef, annotations]);
+  }, [videoRef, annotations, currentPath, currentColor, brushSize]);
 
   // Setup canvas and event listeners
   useEffect(() => {
@@ -148,23 +235,28 @@ export function VideoAnnotationCanvas({
     };
   }, [videoRef, resizeCanvas, draw]);
 
-  // Re-draw when annotations change
+  // Re-draw when annotations or current path change
   useEffect(() => {
     draw();
-  }, [annotations, draw]);
+  }, [annotations, currentPath, draw]);
 
   return (
     <canvas
       ref={canvasRef}
-      className={`absolute inset-0 pointer-events-none ${className}`}
+      className={`absolute inset-0 ${isInteractive ? 'pointer-events-auto' : 'pointer-events-none'} ${className}`}
       style={{
         position: 'absolute',
         top: 0,
         left: 0,
         right: 0,
         bottom: 0,
-        pointerEvents: 'none'
+        pointerEvents: isInteractive ? 'auto' : 'none',
+        cursor: isInteractive ? 'crosshair' : 'default'
       }}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
     />
   );
 }
