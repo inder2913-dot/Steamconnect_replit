@@ -154,111 +154,18 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
-    // Single annotation handler with proper coordinate scaling
+    // Simple annotation debugging - just logs, no drawing
     socket.on('annotation-draw', (data) => {
-      console.log('🎯 ANNOTATION RECEIVED:', data.type, data);
-      
-      // Find the user canvas
-      const canvas = (window as any).userCanvasElement;
-      if (!canvas) {
-        console.error('❌ User canvas not found');
-        return;
-      }
-      
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      
-      // Clear previous annotation if needed
-      if (data.type === 'clear') {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        return;
-      }
-      
-      // COORDINATE MAPPING: Fixed scale from Agent 180x320 to User 600x800
-      const AGENT_WIDTH = 180;
-      const AGENT_HEIGHT = 320;
-      const USER_WIDTH = 600;
-      const USER_HEIGHT = 800;
-      
-      const scaleX = USER_WIDTH / AGENT_WIDTH;   // 600/180 = 3.333
-      const scaleY = USER_HEIGHT / AGENT_HEIGHT; // 800/320 = 2.5
-      
-      console.log(`🔢 COORDINATE MAPPING: ${AGENT_WIDTH}x${AGENT_HEIGHT} → ${USER_WIDTH}x${USER_HEIGHT}`);
-      console.log(`🔢 Scale factors: X=${scaleX.toFixed(3)}, Y=${scaleY.toFixed(3)}`);
-      console.log(`🔢 Original data:`, data);
-      
-      // Set drawing style
-      ctx.strokeStyle = data.color || '#EF4444';
-      ctx.fillStyle = data.color || '#EF4444';
-      ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      
-      // Draw annotation with coordinate scaling
-      if (data.type === 'circle' && data.center) {
-        const centerX = data.center.x * scaleX;
-        const centerY = data.center.y * scaleY;
-        const radius = data.radius * Math.min(scaleX, scaleY);
-        
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-        ctx.stroke();
-        console.log(`✅ Circle: Agent(${data.center.x.toFixed(1)},${data.center.y.toFixed(1)}) → User(${centerX.toFixed(1)},${centerY.toFixed(1)})`);
-      } else if (data.type === 'smart-highlight' && data.startPoint && data.width && data.height) {
-        const startX = data.startPoint.x * scaleX;
-        const startY = data.startPoint.y * scaleY;
-        const width = data.width * scaleX;
-        const height = data.height * scaleY;
-        
-        // Smart Highlight
-        ctx.fillStyle = (data.color || '#EF4444') + '40';
-        ctx.fillRect(startX, startY, width, height);
-        ctx.strokeStyle = data.color || '#EF4444';
-        ctx.lineWidth = (data.size || 3) * 2 * Math.min(scaleX, scaleY);
-        ctx.shadowColor = data.color || '#EF4444';
-        ctx.shadowBlur = 15;
-        ctx.beginPath();
-        ctx.rect(startX, startY, width, height);
-        ctx.stroke();
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-        console.log(`✅ Smart Highlight: Agent(${data.startPoint.x.toFixed(1)},${data.startPoint.y.toFixed(1)}) → User(${startX.toFixed(1)},${startY.toFixed(1)})`);
-      } else if (data.type === 'zoom-area' && data.startPoint && data.width && data.height) {
-        const startX = data.startPoint.x * scaleX;
-        const startY = data.startPoint.y * scaleY;
-        const width = data.width * scaleX;
-        const height = data.height * scaleY;
-        
-        // Zoom Area
-        ctx.strokeStyle = data.color || '#EF4444';
-        ctx.lineWidth = data.size * Math.min(scaleX, scaleY);
-        ctx.setLineDash([5, 5]);
-        ctx.beginPath();
-        ctx.rect(startX, startY, width, height);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        console.log(`✅ Zoom Area: Agent(${data.startPoint.x.toFixed(1)},${data.startPoint.y.toFixed(1)}) → User(${startX.toFixed(1)},${startY.toFixed(1)})`);
-      } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-        const startX = data.startPoint.x * scaleX;
-        const startY = data.startPoint.y * scaleY;
-        const width = data.width * scaleX;
-        const height = data.height * scaleY;
-        
-        ctx.strokeStyle = data.color || '#EF4444';
-        ctx.lineWidth = data.size * Math.min(scaleX, scaleY);
-        ctx.beginPath();
-        ctx.rect(startX, startY, width, height);
-        ctx.stroke();
-        console.log(`✅ Square: Agent(${data.startPoint.x.toFixed(1)},${data.startPoint.y.toFixed(1)} ${data.width.toFixed(1)}x${data.height.toFixed(1)}) → User(${startX.toFixed(1)},${startY.toFixed(1)} ${width.toFixed(1)}x${height.toFixed(1)})`);
-      }
-      // Add other annotation types with scaling as needed...
+      console.log('User: ===== ANNOTATION EVENT CAPTURED IN GLOBAL DEBUG LISTENER =====');
+      console.log('User: Global annotation data:', data);
+      console.log('User: This listener is for debugging only - actual drawing happens in session listener');
     });
 
 
 
     return () => {
       console.log('User: Cleaning up socket event listeners');
-      socket.off('annotation-draw');
+      socket.off('annotation-draw', handleAnnotationDraw);
       socket.off('annotation-clear');
       socket.off('clear-annotations');
       socket.off('session-ended');
@@ -352,15 +259,45 @@ export default function UserPortal() {
       if (socket && currentSession) {
         console.log('User: Joining socket session as guest with PIN:', currentSession.pin);
         
-        // Note: Global annotation listener handles all drawing, no need for duplicate listener here
-        console.log('User: Camera started - annotations will be handled by global listener');
+        // Set up annotation listener BEFORE joining the session
+        const handleAnnotationDraw = (data: any) => {
+          console.log('User: ===== SESSION ANNOTATION RECEIVED =====');
+          console.log('User: Annotation data:', JSON.stringify(data, null, 2));
+          
+          // Handle different annotation types
+          if (data.type === 'freeze') {
+            setIsFrozen(true);
+            const video = (window as any).userVideoElement;
+            if (video) video.pause();
+            return;
+          } else if (data.type === 'unfreeze') {
+            setIsFrozen(false);
+            const video = (window as any).userVideoElement;
+            if (video && video.paused) video.play();
+            return;
+          } else if (data.type === 'clear') {
+            if ((window as any).clearAnnotations) {
+              (window as any).clearAnnotations();
+            }
+            return;
+          }
+          
+          // Regular annotation drawing
+          console.log('User: About to call drawAnnotation function');
+          if ((window as any).drawAnnotation) {
+            console.log('User: drawAnnotation function exists, calling it now');
+            (window as any).drawAnnotation(data);
+          } else {
+            console.error('User: drawAnnotation function NOT AVAILABLE!');
+          }
+        };
         
-        // Listen for agent video dimensions to improve coordinate mapping
-        socket.on('video-dimensions', (data: any) => {
-          console.log('🎥 User: Received agent video dimensions:', data.width, 'x', data.height);
-          (window as any).agentVideoWidth = data.width;
-          (window as any).agentVideoHeight = data.height;
-        });
+        // Remove global debug listener to avoid conflicts
+        socket.off('annotation-draw');
+        
+        // Add session-specific listener
+        socket.on('annotation-draw', handleAnnotationDraw);
+        console.log('User: Added session annotation listener, removed debug listener');
         
 
         
@@ -662,31 +599,19 @@ export default function UserPortal() {
                   <div className="absolute inset-0 pointer-events-none">
                     <canvas 
                       className="w-full h-full"
-                      style={{ 
-                        zIndex: 10,
-                        position: 'absolute',
-                        top: 0,
-                        left: 0
-                      }}
+                      style={{ zIndex: 10 }}
                       ref={(canvas) => {
                         if (canvas) {
-                          // Use fixed dimensions that match the working coordinate system
-                          canvas.width = 600;
-                          canvas.height = 800;
+                          // Set canvas dimensions to match the actual display size
+                          const rect = canvas.getBoundingClientRect();
+                          canvas.width = rect.width;
+                          canvas.height = rect.height;
                           
-                          console.log('User: Canvas setup with fixed dimensions for coordinate mapping');
-                          console.log('User: Canvas internal size:', canvas.width, 'x', canvas.height);
-                          console.log('User: Agent canvas size: 180x320');
-                          console.log('User: Scale factors: X=3.333, Y=2.5');
-                          
-                          // Store canvas reference and dimensions for coordinate mapping
-                          (window as any).userCanvasElement = canvas;
-                          (window as any).userCanvasDimensions = {
-                            width: 600,
-                            height: 800,
-                            agentWidth: 180,
-                            agentHeight: 320
-                          };
+                          console.log('User: Setting up annotation canvas');
+                          console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
+                          console.log('User: Canvas display rect:', rect.width, 'x', rect.height);
+                          console.log('User: Agent size: 1920x1440');
+                          console.log('User: Scale factors - scaleX:', canvas.width/1920, 'scaleY:', canvas.height/1440);
                           
                           // Global clear function
                           (window as any).clearAnnotations = () => {
@@ -697,8 +622,111 @@ export default function UserPortal() {
                             }
                           };
                           
-                          // Canvas setup complete - socket handler will draw annotations
-                          console.log('User: Canvas setup complete - ready for annotations');
+                          (window as any).drawAnnotation = (data: any) => {
+                            console.log('User: ===== ANNOTATION RECEIVED =====');
+                            console.log('User: Annotation data:', data);
+                            console.log('User: Canvas actual size:', canvas.width, 'x', canvas.height);
+                            
+                            const ctx = canvas.getContext('2d');
+                            if (!ctx) {
+                              console.error('User: No canvas context available');
+                              return;
+                            }
+                            
+                            if (data.type === 'clear') {
+                              console.log('User: Clearing canvas from annotation data');
+                              ctx.clearRect(0, 0, canvas.width, canvas.height);
+                              return;
+                            }
+                            
+                            // Calculate scaling factors from agent canvas (1920x1440) to user canvas
+                            // Agent canvas is fixed at 1920x1440, user canvas varies by screen size
+                            const scaleX = canvas.width / 1920;
+                            const scaleY = canvas.height / 1440;
+                            
+                            console.log('User: ===== COORDINATE TRANSFORMATION =====');
+                            console.log('User: Agent canvas: 1920x1440 (fixed)');
+                            console.log('User: User canvas:', canvas.width, 'x', canvas.height);
+                            console.log('User: Scale factors: scaleX =', scaleX, ', scaleY =', scaleY);
+                            
+                            // Draw annotations from agent with scaling
+                            ctx.strokeStyle = data.color || '#ff0000';
+                            ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
+                            ctx.lineCap = 'round';
+                            ctx.lineJoin = 'round';
+                            
+                            // Handle different annotation types
+                            if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
+                              const scaleX = canvas.width / 1920;
+                              const scaleY = canvas.height / 1440;
+                              ctx.beginPath();
+                              data.points.forEach((point: any, i: number) => {
+                                const x = point.x * scaleX;
+                                const y = point.y * scaleY;
+                                if (i === 0) ctx.moveTo(x, y);
+                                else ctx.lineTo(x, y);
+                              });
+                              ctx.stroke();
+                              console.log('User: Drew pen/highlighter with', data.points.length, 'points');
+                            } else if (data.type === 'circle' && data.center && data.radius) {
+                              // Calculate proper scaling from agent's 1920x1440 canvas to user canvas
+                              const scaleX = canvas.width / 1920;
+                              const scaleY = canvas.height / 1440;
+                              
+                              // Map coordinates from agent canvas to user canvas
+                              const centerX = data.center.x * scaleX;
+                              const centerY = data.center.y * scaleY;
+                              
+                              // Use uniform scaling for radius to maintain perfect circle shape
+                              const radius = data.radius * Math.min(scaleX, scaleY);
+                              
+                              ctx.beginPath();
+                              ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                              ctx.stroke();
+                              console.log('User: ===== CIRCLE DRAWING =====');
+                              console.log('User: Original agent coords:', data.center.x, data.center.y, 'radius:', data.radius);
+                              console.log('User: Calculated user coords:', centerX, centerY, 'radius:', radius);
+                              console.log('User: Transform: (' + data.center.x + ' * ' + scaleX + ', ' + data.center.y + ' * ' + scaleY + ')');
+                              console.log('User: Canvas bounds: 0,0 to', canvas.width, canvas.height);
+                              console.log('User: Circle within bounds?', centerX >= 0 && centerX <= canvas.width && centerY >= 0 && centerY <= canvas.height);
+                            } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
+                              const scaleX = canvas.width / 1920;
+                              const scaleY = canvas.height / 1440;
+                              const startX = data.startPoint.x * scaleX;
+                              const startY = data.startPoint.y * scaleY;
+                              const width = data.width * scaleX;
+                              const height = data.height * scaleY;
+                              ctx.beginPath();
+                              ctx.rect(startX, startY, width, height);
+                              ctx.stroke();
+                              console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
+                            } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
+                              const scaleX = canvas.width / 1920;
+                              const scaleY = canvas.height / 1440;
+                              const startX = data.startPoint.x * scaleX;
+                              const startY = data.startPoint.y * scaleY;
+                              const endX = data.endPoint.x * scaleX;
+                              const endY = data.endPoint.y * scaleY;
+                              
+                              // Draw arrow line
+                              ctx.beginPath();
+                              ctx.moveTo(startX, startY);
+                              ctx.lineTo(endX, endY);
+                              ctx.stroke();
+                              
+                              // Draw arrowhead
+                              const angle = Math.atan2(endY - startY, endX - startX);
+                              const headLength = 20 * Math.min(scaleX, scaleY);
+                              
+                              ctx.beginPath();
+                              ctx.moveTo(endX, endY);
+                              ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
+                              ctx.moveTo(endX, endY);
+                              ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
+                              ctx.stroke();
+                              console.log('User: Drew arrow from', startX, startY, 'to', endX, endY);
+                            }
+                          };
                         }
                       }}
                     />

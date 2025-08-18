@@ -5,7 +5,7 @@ import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 
 export interface AnnotationData {
-  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear' | 'move' | 'freeze' | 'unfreeze' | 'smart-highlight' | 'zoom-area';
+  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear' | 'move' | 'freeze' | 'unfreeze';
   points?: { x: number; y: number }[];
   color: string;
   size: number;
@@ -28,15 +28,14 @@ interface AnnotationCanvasProps {
   className?: string;
   toolsOnly?: boolean;
   // Props for shared state between tools panel and drawing canvas
-  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move' | 'smart-highlight' | 'zoom-area';
-  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move' | 'smart-highlight' | 'zoom-area') => void;
+  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move';
+  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move') => void;
   currentColor?: string;
   onColorChange?: (color: string) => void;
   brushSize?: number;
   onBrushSizeChange?: (size: number) => void;
   onClearCanvas?: () => void;
   isFrozen?: boolean;
-  onDrawingStateChange?: (isDrawing: boolean) => void;
 }
 
 export function AnnotationCanvas({ 
@@ -54,14 +53,13 @@ export function AnnotationCanvas({
   brushSize: propBrushSize,
   onBrushSizeChange,
   onClearCanvas,
-  isFrozen: propIsFrozen,
-  onDrawingStateChange
+  isFrozen: propIsFrozen
 }: AnnotationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   
   // Use props for shared state if provided, otherwise local state
-  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move' | 'smart-highlight' | 'zoom-area'>('pen');
+  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
   const [localCurrentColor, setLocalCurrentColor] = useState('#EF4444');
   const [localBrushSize, setLocalBrushSize] = useState(3);
   
@@ -75,13 +73,6 @@ export function AnnotationCanvas({
   const [selectedAnnotation, setSelectedAnnotation] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-
-  // Notify parent component when drawing state changes
-  useEffect(() => {
-    if (onDrawingStateChange) {
-      onDrawingStateChange(isDrawing);
-    }
-  }, [isDrawing, onDrawingStateChange]);
   const [localIsFrozen, setLocalIsFrozen] = useState(false);
   
   const isFrozen = propIsFrozen !== undefined ? propIsFrozen : localIsFrozen;
@@ -337,141 +328,9 @@ export function AnnotationCanvas({
       } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
         ctx.font = `${annotation.fontSize}px Arial`;
         ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
-      } else if (annotation.type === 'smart-highlight' && annotation.startPoint && annotation.width && annotation.height) {
-        // Smart Highlight - glowing rectangle with enhanced visibility
-        const { startPoint, width, height, color, size } = annotation;
-        
-        // Semi-transparent bright background
-        ctx.fillStyle = color + '40';
-        ctx.fillRect(startPoint.x, startPoint.y, width, height);
-        
-        // Glowing border effect
-        ctx.strokeStyle = color;
-        ctx.lineWidth = size * 2;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 15;
-        ctx.beginPath();
-        ctx.rect(startPoint.x, startPoint.y, width, height);
-        ctx.stroke();
-        
-        // Reset shadow
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-      } else if (annotation.type === 'zoom-area' && annotation.startPoint && annotation.width && annotation.height) {
-        // Zoom Area - dashed rectangle with magnifying glass effect
-        const { startPoint, width, height, color, size } = annotation;
-        
-        // Dashed border
-        ctx.strokeStyle = color;
-        ctx.lineWidth = size;
-        ctx.setLineDash([5, 5]);
-        ctx.beginPath();
-        ctx.rect(startPoint.x, startPoint.y, width, height);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        
-        // Add magnifying glass icon in corner
-        const iconSize = 20;
-        const iconX = startPoint.x + width - iconSize - 5;
-        const iconY = startPoint.y + 5;
-        ctx.beginPath();
-        ctx.arc(iconX, iconY + 8, 8, 0, 2 * Math.PI);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(iconX + 6, iconY + 14);
-        ctx.lineTo(iconX + 10, iconY + 18);
-        ctx.stroke();
       }
     });
   }, [storedAnnotations, drawArrowPreview]);
-
-  // Global drawAnnotation function for receiving annotations from server
-  const drawAnnotation = useCallback((data: AnnotationData) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Helper function to draw an arrow
-    const drawArrow = (ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }) => {
-      const arrowLength = 15;
-      const arrowAngle = Math.PI / 6;
-      
-      ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(end.x, end.y);
-      ctx.stroke();
-      
-      const angle = Math.atan2(end.y - start.y, end.x - start.x);
-      
-      ctx.beginPath();
-      ctx.moveTo(end.x, end.y);
-      ctx.lineTo(
-        end.x - arrowLength * Math.cos(angle - arrowAngle),
-        end.y - arrowLength * Math.sin(angle - arrowAngle)
-      );
-      ctx.moveTo(end.x, end.y);
-      ctx.lineTo(
-        end.x - arrowLength * Math.cos(angle + arrowAngle),
-        end.y - arrowLength * Math.sin(angle + arrowAngle)
-      );
-      ctx.stroke();
-    };
-
-    // Helper function to draw a circle
-    const drawCircle = (ctx: CanvasRenderingContext2D, center: { x: number; y: number }, radius: number) => {
-      ctx.beginPath();
-      ctx.arc(center.x, center.y, radius, 0, 2 * Math.PI);
-      ctx.stroke();
-    };
-
-    ctx.globalAlpha = data.type === 'highlighter' ? 0.5 : 1;
-    ctx.strokeStyle = data.color;
-    ctx.lineWidth = data.size;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    switch (data.type) {
-      case 'pen':
-      case 'highlighter':
-        if (data.points && data.points.length > 1) {
-          ctx.beginPath();
-          ctx.moveTo(data.points[0].x, data.points[0].y);
-          for (let i = 1; i < data.points.length; i++) {
-            ctx.lineTo(data.points[i].x, data.points[i].y);
-          }
-          ctx.stroke();
-        }
-        break;
-      
-      case 'arrow':
-        if (data.startPoint && data.endPoint) {
-          drawArrow(ctx, data.startPoint, data.endPoint);
-        }
-        break;
-      
-      case 'circle':
-        if (data.center && data.radius) {
-          drawCircle(ctx, data.center, data.radius);
-        }
-        break;
-      
-      case 'clear':
-        if (canvas) {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-        }
-        break;
-    }
-
-    ctx.globalAlpha = 1;
-  }, []);
-
-  // Expose drawAnnotation method for external use
-  useEffect(() => {
-    (window as any).drawAnnotation = drawAnnotation;
-    console.log('✅ Global drawAnnotation function set for user canvas');
-  }, [drawAnnotation]);
 
   // Get canvas coordinates from mouse/touch event
   const getCanvasCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -526,7 +385,7 @@ export function AnnotationCanvas({
     
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       setCurrentPath([coords]);
-    } else if (currentTool === 'arrow' || currentTool === 'circle' || currentTool === 'square' || currentTool === 'smart-highlight' || currentTool === 'zoom-area') {
+    } else if (currentTool === 'arrow' || currentTool === 'circle' || currentTool === 'square') {
       setStartPoint(coords);
     } else if (currentTool === 'text') {
       // For text tool, immediately create annotation
@@ -643,7 +502,7 @@ export function AnnotationCanvas({
         ctx.lineTo(coords.x, coords.y);
         ctx.stroke();
       }
-    } else if ((currentTool === 'circle' || currentTool === 'square' || currentTool === 'arrow' || currentTool === 'smart-highlight' || currentTool === 'zoom-area') && startPoint) {
+    } else if ((currentTool === 'circle' || currentTool === 'square' || currentTool === 'arrow') && startPoint) {
       // Clear canvas and redraw everything for shape preview
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
@@ -674,52 +533,6 @@ export function AnnotationCanvas({
       } else if (currentTool === 'arrow') {
         // Draw preview arrow
         drawArrowPreview(ctx, startPoint, coords);
-      } else if (currentTool === 'smart-highlight') {
-        // Draw Smart Highlight preview - glowing rectangle with enhanced visibility
-        const width = coords.x - startPoint.x;
-        const height = coords.y - startPoint.y;
-        
-        // Semi-transparent bright background
-        ctx.fillStyle = currentColor + '40';
-        ctx.fillRect(startPoint.x, startPoint.y, width, height);
-        
-        // Glowing border effect
-        ctx.strokeStyle = currentColor;
-        ctx.lineWidth = brushSize * 2;
-        ctx.shadowColor = currentColor;
-        ctx.shadowBlur = 15;
-        ctx.beginPath();
-        ctx.rect(startPoint.x, startPoint.y, width, height);
-        ctx.stroke();
-        
-        // Reset shadow
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-      } else if (currentTool === 'zoom-area') {
-        // Draw Zoom Area preview - dashed rectangle with magnifying glass effect
-        const width = coords.x - startPoint.x;
-        const height = coords.y - startPoint.y;
-        
-        // Dashed border
-        ctx.strokeStyle = currentColor;
-        ctx.lineWidth = brushSize;
-        ctx.setLineDash([5, 5]);
-        ctx.beginPath();
-        ctx.rect(startPoint.x, startPoint.y, width, height);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        
-        // Add magnifying glass icon in corner
-        const iconSize = 20;
-        const iconX = startPoint.x + width - iconSize - 5;
-        const iconY = startPoint.y + 5;
-        ctx.beginPath();
-        ctx.arc(iconX, iconY + 8, 8, 0, 2 * Math.PI);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(iconX + 6, iconY + 14);
-        ctx.lineTo(iconX + 10, iconY + 18);
-        ctx.stroke();
       }
     }
   }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates, redrawStoredAnnotations, drawArrowPreview, isDragging, selectedAnnotation, dragOffset, storedAnnotations, moveAnnotation]);
@@ -805,32 +618,6 @@ export function AnnotationCanvas({
       
       annotationData = {
         type: 'square',
-        startPoint,
-        width,
-        height,
-        color: currentColor,
-        size: brushSize,
-        id: generateId()
-      };
-    } else if (currentTool === 'smart-highlight' && startPoint) {
-      const width = coords.x - startPoint.x;
-      const height = coords.y - startPoint.y;
-      
-      annotationData = {
-        type: 'smart-highlight',
-        startPoint,
-        width,
-        height,
-        color: currentColor,
-        size: brushSize,
-        id: generateId()
-      };
-    } else if (currentTool === 'zoom-area' && startPoint) {
-      const width = coords.x - startPoint.x;
-      const height = coords.y - startPoint.y;
-      
-      annotationData = {
-        type: 'zoom-area',
         startPoint,
         width,
         height,
@@ -924,33 +711,6 @@ export function AnnotationCanvas({
             ↔️
           </Button>
 
-        </div>
-      </div>
-
-      <Separator />
-
-      {/* Advanced Tools */}
-      <div>
-        <p className="text-sm font-medium text-gray-700 mb-2">Advanced Tools</p>
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            variant={currentTool === 'smart-highlight' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setCurrentTool('smart-highlight')}
-            className="flex items-center justify-center"
-            title="Smart Highlight - Highlight and enhance specific areas"
-          >
-            🔦
-          </Button>
-          <Button
-            variant={currentTool === 'zoom-area' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setCurrentTool('zoom-area')}
-            className="flex items-center justify-center"
-            title="Zoom Area - Focus on specific regions"
-          >
-            🔍
-          </Button>
         </div>
       </div>
 

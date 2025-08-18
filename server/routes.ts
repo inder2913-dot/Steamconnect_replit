@@ -302,15 +302,6 @@ export function registerRoutes(app: Express): Server {
       socket.broadcast.emit('ice-candidate', candidate);
     });
 
-    // Handle video dimensions sharing for better coordinate mapping
-    socket.on('video-dimensions', (data: { sessionId: string, width: number, height: number }) => {
-      console.log(`Agent sharing video dimensions for session ${data.sessionId}: ${data.width}x${data.height}`);
-      socket.to(`session-${data.sessionId}`).emit('video-dimensions', { 
-        width: data.width, 
-        height: data.height 
-      });
-    });
-
     // Return stream signaling (agent sends annotated video back to user)
     socket.on('return-offer', (data) => {
       const { sessionId, offer } = data;
@@ -341,9 +332,9 @@ export function registerRoutes(app: Express): Server {
       const roomSize = room ? room.size : 0;
       console.log(`Room ${roomName} has ${roomSize} members`);
       
-      // Broadcast directly to annotation-draw event (SIMPLE DIRECT APPROACH)
+      // Broadcast to all users in the session room (especially guests)
       io.to(roomName).emit('annotation-draw', annotationData);
-      console.log(`Annotation sent directly to room: ${roomName} with ${roomSize} members`);
+      console.log(`Annotation sent to room: ${roomName} with ${roomSize} members`);
       
       // Also log which sockets are in the room
       if (room) {
@@ -364,11 +355,9 @@ export function registerRoutes(app: Express): Server {
       const { sessionId } = data;
       console.log(`Clear-annotations request for session ${sessionId}`);
       
-      // Broadcast using 'message' event format that matches working user.tsx expectations
-      io.to(`session-${sessionId}`).emit('message', {
-        type: 'clear-annotations'
-      });
-      console.log(`Clear-annotations message sent to room: session-${sessionId}`);
+      // Broadcast to all clients in the session to clear their canvases
+      io.to(`session-${sessionId}`).emit('clear-annotations');
+      console.log(`Clear-annotations broadcast sent to room: session-${sessionId}`);
     });
 
     // Test connection handler

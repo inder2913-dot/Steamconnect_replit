@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useWebRTC } from '@/hooks/use-webrtc.ts';
 import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas';
-import { DrawingAssistant, DrawingFeedback } from '@/components/drawing-assistant';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { io, Socket } from 'socket.io-client';
 import { Maximize, Minimize } from 'lucide-react';
@@ -22,15 +21,10 @@ export default function AdminPortal() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   
   // Shared annotation state between tools panel and drawing canvas
-  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move' | 'smart-highlight' | 'zoom-area'>('pen');
+  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
-  
-  // Drawing Assistant state
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [lastAnnotation, setLastAnnotation] = useState<any>(null);
-  const [drawingFeedback, setDrawingFeedback] = useState<DrawingFeedback[]>([]);
   
   const { toast } = useToast();
 
@@ -199,36 +193,6 @@ export default function AdminPortal() {
     };
   }, [socket, cleanup]);
 
-  // Drawing Assistant callbacks
-  const handleDrawingFeedback = (feedback: DrawingFeedback) => {
-    setDrawingFeedback(prev => [...prev, feedback]);
-    
-    // Show important feedback as toast
-    if (feedback.type === 'warning' || feedback.type === 'correction') {
-      toast({
-        title: feedback.type === 'warning' ? 'Drawing Tip' : 'Suggestion',
-        description: feedback.message,
-        variant: feedback.type === 'warning' ? 'destructive' : 'default',
-      });
-    }
-  };
-
-  const handleDrawingSuggestion = (suggestion: { tool?: string; color?: string; size?: number }) => {
-    if (suggestion.tool && suggestion.tool !== currentTool) {
-      setCurrentTool(suggestion.tool as any);
-      toast({
-        title: 'Tool Suggestion Applied',
-        description: `Switched to ${suggestion.tool}`,
-      });
-    }
-    if (suggestion.color && suggestion.color !== currentColor) {
-      setCurrentColor(suggestion.color);
-    }
-    if (suggestion.size && suggestion.size !== brushSize) {
-      setBrushSize(suggestion.size);
-    }
-  };
-
   // Session timer effect
   useEffect(() => {
     if (!currentSession || !isVideoSessionActive) return;
@@ -314,20 +278,12 @@ export default function AdminPortal() {
         }
       }
       
-      // NO CLAMPING - Use raw coordinates directly for proper mapping
-      let clampedData = { ...data };
-      
-      console.log('Agent: Using raw coordinates without clamping for proper mapping:', data);
-      
       const annotationData = {
-        ...clampedData,
+        ...data,
         sessionId: currentSession.pin
       };
-      console.log('Agent: Sending clamped annotation to session', currentSession.pin, annotationData);
+      console.log('Agent: Sending annotation to session', currentSession.pin, annotationData);
       socket.emit('annotation-draw', annotationData);
-      
-      // Update drawing assistant with the latest annotation
-      setLastAnnotation(clampedData);
       
       // If it's a clear command, also clear the agent's canvas
       if (data.type === 'clear') {
@@ -713,25 +669,18 @@ export default function AdminPortal() {
                                   (window as any).agentVideoElement = video;
                                   
                                   const updateVideoDimensions = () => {
+                                    const aspectRatio = video.videoWidth / video.videoHeight;
                                     const container = video.parentElement;
                                     if (container) {
-                                      // Use actual video dimensions to show full feed without cropping
-                                      const videoAspectRatio = video.videoWidth / video.videoHeight;
-                                      const maxHeight = Math.min(window.innerHeight * 0.8, 600);
-                                      const calculatedWidth = maxHeight * videoAspectRatio;
+                                      const maxHeight = Math.min(window.innerHeight * 0.8, 800);
+                                      const calculatedWidth = maxHeight * aspectRatio;
                                       
                                       container.style.height = `${maxHeight}px`;
                                       container.style.width = `${calculatedWidth}px`;
                                       video.style.width = `${calculatedWidth}px`;
                                       video.style.height = `${maxHeight}px`;
                                       
-                                      // Use contain to show full video without cropping
-                                      video.style.objectFit = 'contain';
-                                      video.style.objectPosition = 'center';
-                                      
-                                      console.log(`Agent: Full video dimensions: ${calculatedWidth}x${maxHeight} (aspect ratio: ${videoAspectRatio})`);
-                                      
-                                      // Update annotation canvas to match actual display dimensions
+                                      // Update annotation canvas to match video dimensions
                                       const canvas = container.querySelector('canvas');
                                       if (canvas) {
                                         canvas.width = calculatedWidth;
@@ -739,34 +688,10 @@ export default function AdminPortal() {
                                         canvas.style.width = `${calculatedWidth}px`;
                                         canvas.style.height = `${maxHeight}px`;
                                       }
-                                      
-                                      // Store the actual display dimensions for coordinate mapping
-                                      (window as any).agentDisplayWidth = calculatedWidth;
-                                      (window as any).agentDisplayHeight = maxHeight;
                                     }
                                   };
 
                                   video.addEventListener('loadedmetadata', updateVideoDimensions, { once: true });
-                                  
-                                  // Also send video dimensions to user for coordinate mapping
-                                  video.addEventListener('loadedmetadata', () => {
-                                    if (socket && currentSession) {
-                                      // Wait for dimensions to be calculated, then send to user
-                                      setTimeout(() => {
-                                        const displayWidth = (window as any).agentDisplayWidth || video.videoWidth;
-                                        const displayHeight = (window as any).agentDisplayHeight || video.videoHeight;
-                                        
-                                        console.log('Agent: Sending actual video dimensions to user:', displayWidth, 'x', displayHeight);
-                                        socket.emit('video-dimensions', {
-                                          sessionId: currentSession.pin,
-                                          width: displayWidth,
-                                          height: displayHeight
-                                        });
-                                        
-                                        console.log('Agent: Using actual video coordinate system for precise mapping');
-                                      }, 100); // Small delay to ensure dimensions are calculated
-                                    }
-                                  }, { once: true });
                                 }
                               }}
                               autoPlay
@@ -780,10 +705,10 @@ export default function AdminPortal() {
                               }}
                             />
                             
-                            {/* Annotation Canvas Overlay - Fixed dimensions for consistent mapping */}
+                            {/* Annotation Canvas Overlay */}
                             <AnnotationCanvas
-                              width={600}
-                              height={800}
+                              width={1920}
+                              height={1440}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
@@ -811,21 +736,7 @@ export default function AdminPortal() {
                 </div>
                 
                 {/* Annotation Tools Side Panel - Takes 1/4 width on large screens */}
-                <div className="lg:col-span-1 space-y-4">
-                  {/* Drawing Assistant */}
-                  {isVideoSessionActive && remoteStream && (
-                    <DrawingAssistant
-                      currentTool={currentTool}
-                      currentColor={currentColor}
-                      brushSize={brushSize}
-                      onFeedback={handleDrawingFeedback}
-                      onSuggestion={handleDrawingSuggestion}
-                      isDrawing={isDrawing}
-                      lastAnnotation={lastAnnotation}
-                    />
-                  )}
-                  
-                  {/* Annotation Tools Panel */}
+                <div className="lg:col-span-1">
                   <Card className="h-fit sticky top-4">
                     <CardHeader>
                       <CardTitle className="text-lg">Annotation Tools</CardTitle>
@@ -833,8 +744,8 @@ export default function AdminPortal() {
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (
                         <AnnotationCanvas
-                          width={180}
-                          height={320}
+                          width={1920}
+                          height={1440}
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           toolsOnly={true}
@@ -846,7 +757,6 @@ export default function AdminPortal() {
                           onBrushSizeChange={setBrushSize}
                           onClearCanvas={handleClearAnnotations}
                           isFrozen={isFrozen}
-                          onDrawingStateChange={setIsDrawing}
                         />
                       ) : (
                         <div className="text-center text-gray-500 py-4">
