@@ -106,34 +106,51 @@ export function VideoAnnotationCanvas({
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.stroke();
         }
-        // Pen and highlighter with coordinate scaling
+        // Pen and highlighter with normalized coordinates (preferred)
         else if ((annotation.type === 'pen' || annotation.type === 'highlighter') && annotation.points) {
           if (annotation.points.length > 0) {
             ctx.beginPath();
             annotation.points.forEach((point, i) => {
-              // Scale coordinates based on video layout
-              const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
-              const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
-              const x = layout.dx + (point.x * scaleX);
-              const y = layout.dy + (point.y * scaleY);
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
+              // Check if we have normalized coordinates
+              if ((point as any).nx != null && (point as any).ny != null) {
+                const { x, y } = normToCanvas((point as any).nx, (point as any).ny, layout);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+              } else {
+                // Fallback to legacy coordinate scaling
+                const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
+                const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
+                const x = layout.dx + (point.x * scaleX);
+                const y = layout.dy + (point.y * scaleY);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+              }
             });
             ctx.stroke();
           }
         }
-        // Square with coordinate scaling
+        // Square with normalized coordinates (preferred)
         else if (annotation.type === 'square' && annotation.startPoint && annotation.width != null && annotation.height != null) {
-          // Scale coordinates based on video layout
-          const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
-          const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
-          const x = layout.dx + (annotation.startPoint.x * scaleX);
-          const y = layout.dy + (annotation.startPoint.y * scaleY);
-          const width = annotation.width * scaleX;
-          const height = annotation.height * scaleY;
-          ctx.beginPath();
-          ctx.rect(x, y, width, height);
-          ctx.stroke();
+          // Check if we have normalized coordinates
+          if (annotation.nStartX != null && annotation.nStartY != null && annotation.nWidth != null && annotation.nHeight != null) {
+            const { x, y } = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+            const width = annotation.nWidth * layout.vW * layout.scale;
+            const height = annotation.nHeight * layout.vH * layout.scale;
+            ctx.beginPath();
+            ctx.rect(x, y, width, height);
+            ctx.stroke();
+          } else {
+            // Fallback to legacy coordinate scaling
+            const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
+            const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
+            const x = layout.dx + (annotation.startPoint.x * scaleX);
+            const y = layout.dy + (annotation.startPoint.y * scaleY);
+            const width = annotation.width * scaleX;
+            const height = annotation.height * scaleY;
+            ctx.beginPath();
+            ctx.rect(x, y, width, height);
+            ctx.stroke();
+          }
         }
         // Arrow with coordinate scaling
         else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {

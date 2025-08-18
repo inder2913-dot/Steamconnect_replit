@@ -695,6 +695,27 @@ export function AnnotationCanvas({
         size: brushSize,
         id: generateId()
       };
+      
+      // Add normalized coordinates if video reference is available
+      if (videoRef?.current) {
+        const layout = getContainLayout(videoRef.current);
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        
+        if (canvasRect) {
+          // Convert all points to normalized coordinates
+          const normalizedPoints = [...currentPath, coords].map(point => {
+            const clientX = point.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+            const clientY = point.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+            const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
+            const { nx, ny } = videoToNorm(vx, vy, layout);
+            return { x: point.x, y: point.y, nx, ny };
+          });
+          
+          annotationData.points = normalizedPoints;
+          annotationData.vW = layout.vW;
+          annotationData.vH = layout.vH;
+        }
+      }
     } else if (currentTool === 'arrow' && startPoint) {
       annotationData = {
         type: 'arrow',
@@ -754,6 +775,32 @@ export function AnnotationCanvas({
         size: brushSize,
         id: generateId()
       };
+      
+      // Add normalized coordinates if video reference is available
+      if (videoRef?.current) {
+        const layout = getContainLayout(videoRef.current);
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        
+        if (canvasRect) {
+          // Convert start point to normalized coordinates
+          const clientX = startPoint.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+          const clientY = startPoint.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+          const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
+          const { nx, ny } = videoToNorm(vx, vy, layout);
+          
+          // Convert dimensions to normalized size
+          const nWidth = (width * (canvasRect.width / (canvasRef.current?.width || 1))) / layout.vW / layout.scale;
+          const nHeight = (height * (canvasRect.height / (canvasRef.current?.height || 1))) / layout.vH / layout.scale;
+          
+          // Add normalized coordinates
+          annotationData.nStartX = nx;
+          annotationData.nStartY = ny;
+          annotationData.nWidth = nWidth;
+          annotationData.nHeight = nHeight;
+          annotationData.vW = layout.vW;
+          annotationData.vH = layout.vH;
+        }
+      }
     } else {
       return;
     }
