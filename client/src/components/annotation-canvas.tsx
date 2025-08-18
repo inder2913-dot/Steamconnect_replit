@@ -460,13 +460,53 @@ export function AnnotationCanvas({
           return;
         }
         
-        // Add other normalized shape support here...
+        // Arrow with normalized coordinates (preferred)
+        if ((annotation.type === 'arrow' || annotation.type === 'numbered-arrow') && 
+            annotation.nStartX != null && annotation.nStartY != null && 
+            annotation.nEndX != null && annotation.nEndY != null) {
+          const startPos = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+          const endPos = normToCanvas(annotation.nEndX, annotation.nEndY, layout);
+          
+          if (annotation.type === 'numbered-arrow' && annotation.number) {
+            drawNumberedArrowPreview(ctx, startPos, endPos, annotation.number);
+          } else {
+            drawArrowPreview(ctx, startPos, endPos);
+          }
+          return;
+        }
+        
+        // Square with normalized coordinates (preferred)
+        if (annotation.type === 'square' && 
+            annotation.nStartX != null && annotation.nStartY != null && 
+            annotation.nWidth != null && annotation.nHeight != null) {
+          const startPos = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+          const width = annotation.nWidth * layout.vW * layout.scale;
+          const height = annotation.nHeight * layout.vH * layout.scale;
+          
+          ctx.beginPath();
+          ctx.rect(startPos.x, startPos.y, width, height);
+          ctx.stroke();
+          return;
+        }
+        
+        // Text with normalized coordinates (preferred) 
+        if (annotation.type === 'text' && 
+            annotation.nStartX != null && annotation.nStartY != null && 
+            annotation.text && annotation.fontSize) {
+          const textPos = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+          
+          ctx.font = `${annotation.fontSize}px Arial`;
+          ctx.fillText(annotation.text, textPos.x, textPos.y);
+          return;
+        }
       }
       
       // Fallback to legacy pixel coordinates for backward compatibility
       if (annotation.type === 'pen' || annotation.type === 'highlighter') {
         if (annotation.points && annotation.points.length > 1) {
-          ctx.strokeStyle = annotation.type === 'highlighter' ? annotation.color + '80' : annotation.color;
+          // Check if this is actually a pen tool that was stored as highlighter for consistency
+          const isPenTool = annotation.color && !annotation.color.includes('80');
+          ctx.strokeStyle = annotation.type === 'highlighter' && !isPenTool ? annotation.color + '80' : annotation.color;
           ctx.beginPath();
           ctx.moveTo(annotation.points[0].x, annotation.points[0].y);
           for (let i = 1; i < annotation.points.length; i++) {
@@ -775,8 +815,7 @@ export function AnnotationCanvas({
         points: [...currentPath, coords],
         color: currentColor,
         size: brushSize,
-        id: generateId(),
-        originalTool: currentTool // Track original tool for rendering differences
+        id: generateId()
       };
       
       // Add normalized coordinates if video reference is available
@@ -810,6 +849,34 @@ export function AnnotationCanvas({
         size: brushSize,
         id: generateId()
       };
+      
+      // Add normalized coordinates if video reference is available
+      if (videoRef?.current) {
+        const layout = getContainLayout(videoRef.current);
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        
+        if (canvasRect) {
+          // Convert start point to normalized coordinates
+          const startClientX = startPoint.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+          const startClientY = startPoint.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+          const { vx: startVx, vy: startVy } = clientToVideoXY(startClientX, startClientY, layout);
+          const { nx: startNx, ny: startNy } = videoToNorm(startVx, startVy, layout);
+          
+          // Convert end point to normalized coordinates
+          const endClientX = coords.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+          const endClientY = coords.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+          const { vx: endVx, vy: endVy } = clientToVideoXY(endClientX, endClientY, layout);
+          const { nx: endNx, ny: endNy } = videoToNorm(endVx, endVy, layout);
+          
+          // Add normalized coordinates
+          annotationData.nStartX = startNx;
+          annotationData.nStartY = startNy;
+          annotationData.nEndX = endNx;
+          annotationData.nEndY = endNy;
+          annotationData.vW = layout.vW;
+          annotationData.vH = layout.vH;
+        }
+      }
     } else if (currentTool === 'numbered-arrow' && startPoint) {
       annotationData = {
         type: 'numbered-arrow',
