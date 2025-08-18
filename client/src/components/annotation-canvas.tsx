@@ -120,6 +120,10 @@ interface AnnotationCanvasProps {
   videoRef?: React.RefObject<HTMLVideoElement>;
   // External annotations to render
   annotations?: AnnotationData[];
+  
+  // Agent microphone controls
+  isAgentMicMuted?: boolean;
+  onToggleAgentMic?: () => void;
 }
 
 export function AnnotationCanvas({ 
@@ -139,7 +143,11 @@ export function AnnotationCanvas({
   onClearCanvas,
   isFrozen: propIsFrozen,
   videoRef,
-  annotations: externalAnnotations = []
+  annotations: externalAnnotations = [],
+  
+  // Agent microphone controls
+  isAgentMicMuted,
+  onToggleAgentMic
 }: AnnotationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -1455,7 +1463,7 @@ export function AnnotationCanvas({
       {/* Actions */}
       <div className="space-y-3">
         <p className="text-sm font-medium text-gray-700">Actions</p>
-        <div className="flex gap-4 justify-center">
+        <div className="flex gap-3 justify-center flex-wrap">
           <div className="flex flex-col items-center gap-2">
             <button
               onClick={() => {
@@ -1499,6 +1507,25 @@ export function AnnotationCanvas({
             </button>
             <span className="text-xs text-gray-600">{isFrozen ? 'Unfreeze' : 'Freeze'}</span>
           </div>
+          
+          {/* Agent Microphone Control - Only show if handler is provided */}
+          {onToggleAgentMic && (
+            <div className="flex flex-col items-center gap-2">
+              <button
+                onClick={onToggleAgentMic}
+                className={cn(
+                  "w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg",
+                  isAgentMicMuted 
+                    ? 'bg-red-600 hover:bg-red-700 text-white' 
+                    : 'bg-green-600 hover:bg-green-700 text-white'
+                )}
+                title={isAgentMicMuted ? 'Unmute Agent Mic' : 'Mute Agent Mic'}
+              >
+                <i className={`fas ${isAgentMicMuted ? 'fa-microphone-slash' : 'fa-microphone'} text-lg`}></i>
+              </button>
+              <span className="text-xs text-gray-600">{isAgentMicMuted ? 'Unmute Mic' : 'Mute Mic'}</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

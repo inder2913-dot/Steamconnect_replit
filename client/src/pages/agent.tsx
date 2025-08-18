@@ -74,12 +74,8 @@ export default function AdminPortal() {
         // Store agent's audio stream globally for the toggle function
         (window as any).agentAudioStream = agentStream;
         
-        // Add agent audio to the WebRTC connection so user can hear agent
-        const peerConnection = createPeerConnection();
-        agentStream.getTracks().forEach((track) => {
-          console.log('Agent: Adding agent audio track to peer connection:', track.kind);
-          peerConnection.addTrack(track, agentStream);
-        });
+        // Store reference to add to peer connection later when it's established
+        (window as any).agentAudioTrackToAdd = agentStream.getAudioTracks()[0];
       } catch (error) {
         console.error('Agent: Failed to get microphone access:', error);
         toast({
@@ -96,6 +92,19 @@ export default function AdminPortal() {
       console.log('Agent: Received WebRTC offer from user');
       try {
         await setRemoteDescription(offer);
+        
+        // Add agent's audio track to peer connection if available
+        const agentAudioTrack = (window as any).agentAudioTrackToAdd;
+        const peerConnection = (window as any).peerConnection;
+        if (agentAudioTrack && peerConnection) {
+          try {
+            peerConnection.addTrack(agentAudioTrack, (window as any).agentAudioStream);
+            console.log('Agent: Added agent audio track to peer connection');
+          } catch (error) {
+            console.log('Agent: Failed to add audio track:', error);
+          }
+        }
+        
         const answer = await createAnswer();
         socketConnection.emit('answer', answer);
         console.log('Agent: Sent WebRTC answer back to user');
@@ -920,6 +929,8 @@ export default function AdminPortal() {
                           onClearCanvas={handleClearAnnotations}
                           isFrozen={isFrozen}
                           videoRef={videoRef}
+                          isAgentMicMuted={isAgentMicMuted}
+                          onToggleAgentMic={toggleAgentMic}
                         />
                       ) : (
                         <div className="text-center text-gray-500 py-4">
@@ -951,18 +962,6 @@ export default function AdminPortal() {
                 </div>
                 
                 <div className="flex items-center space-x-3">
-                  {/* Agent Microphone Control */}
-                  <Button 
-                    onClick={toggleAgentMic}
-                    variant="secondary" 
-                    size="sm"
-                    className={`${isAgentMicMuted ? 'bg-red-500/20 text-red-600 border-red-500/30 hover:bg-red-500/30' : 'bg-green-500/20 text-green-600 border-green-500/30 hover:bg-green-500/30'}`}
-                    data-testid="button-agent-mic-toggle"
-                  >
-                    <i className={`fas ${isAgentMicMuted ? 'fa-microphone-slash' : 'fa-microphone'} mr-2`}></i>
-                    {isAgentMicMuted ? 'Unmute Mic' : 'Mute Mic'}
-                  </Button>
-                  
                   <Button onClick={handleEndSession} variant="destructive">
                     <i className="fas fa-stop mr-2"></i>
                     End Session
