@@ -174,7 +174,7 @@ export function AnnotationCanvas({
   const isPointInAnnotation = useCallback((clientX: number, clientY: number, annotation: AnnotationData): boolean => {
     const hitTolerance = 15; // Increased for better mobile touch support
     
-    if (!videoRef?.current) {
+    if (!videoRef?.current || !canvasRef.current) {
       // Fallback to legacy pixel-based hit testing if no video reference
       if (annotation.type === 'circle' && annotation.center && annotation.radius) {
         const distance = Math.sqrt(Math.pow(clientX - annotation.center.x, 2) + Math.pow(clientY - annotation.center.y, 2));
@@ -184,9 +184,10 @@ export function AnnotationCanvas({
     }
 
     const layout = getContainLayout(videoRef.current);
-    const rect = videoRef.current.getBoundingClientRect();
-    const px = clientX - rect.left;
-    const py = clientY - rect.top;
+    // Use canvas rect instead of video rect for proper coordinate mapping
+    const canvasRect = canvasRef.current.getBoundingClientRect();
+    const px = clientX - canvasRect.left;
+    const py = clientY - canvasRect.top;
     
     // Circle with normalized coordinates
     if (annotation.type === 'circle' && annotation.nx != null && annotation.ny != null && annotation.nr != null) {
@@ -195,7 +196,18 @@ export function AnnotationCanvas({
       const dx = px - cx;
       const dy = py - cy;
       const dist = Math.hypot(dx, dy);
-      return dist <= r + hitTolerance;
+      const hit = dist <= r + hitTolerance;
+      
+      console.log('🎯 HIT TEST CIRCLE:', {
+        clickPx: px, clickPy: py,
+        centerCx: cx, centerCy: cy,
+        radius: r, distance: dist,
+        threshold: r + hitTolerance,
+        hit: hit,
+        annotation: annotation.id
+      });
+      
+      return hit;
     }
     
     // Arrow (regular and numbered) with normalized coordinates
@@ -233,8 +245,21 @@ export function AnnotationCanvas({
       const width = annotation.nWidth * layout.vW * layout.scale;
       const height = annotation.nHeight * layout.vH * layout.scale;
       
-      return px >= x - hitTolerance && px <= x + width + hitTolerance &&
-             py >= y - hitTolerance && py <= y + height + hitTolerance;
+      const hit = px >= x - hitTolerance && px <= x + width + hitTolerance &&
+                  py >= y - hitTolerance && py <= y + height + hitTolerance;
+      
+      console.log('🎯 HIT TEST SQUARE:', {
+        clickPx: px, clickPy: py,
+        squareX: x, squareY: y,
+        width: width, height: height,
+        hitTolerance: hitTolerance,
+        bounds: { left: x - hitTolerance, right: x + width + hitTolerance, top: y - hitTolerance, bottom: y + height + hitTolerance },
+        hit: hit,
+        annotation: annotation.id,
+        normalizedCoords: { nStartX: annotation.nStartX, nStartY: annotation.nStartY, nWidth: annotation.nWidth, nHeight: annotation.nHeight }
+      });
+      
+      return hit;
     }
     
     // Pen/highlighter strokes with normalized coordinates
