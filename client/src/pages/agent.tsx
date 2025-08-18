@@ -805,7 +805,6 @@ export default function AdminPortal() {
                               }}
                               autoPlay
                               playsInline
-                              muted
                               className="rounded-lg"
                               style={{
                                 objectFit: 'cover',
