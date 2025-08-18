@@ -200,6 +200,31 @@ export function VideoAnnotationCanvas({
           ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
           ctx.stroke();
         }
+        // Text with normalized coordinates (preferred)
+        else if (annotation.type === 'text' && annotation.text) {
+          let x, y, fontSize;
+          
+          // Check if we have normalized coordinates
+          if (annotation.nStartX != null && annotation.nStartY != null) {
+            const pos = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+            x = pos.x;
+            y = pos.y;
+            // Scale font size based on video scaling
+            fontSize = (annotation.fontSize || 16) * layout.scale;
+          } else if (annotation.startPoint) {
+            // Fallback to legacy coordinate scaling
+            const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
+            const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
+            x = layout.dx + (annotation.startPoint.x * scaleX);
+            y = layout.dy + (annotation.startPoint.y * scaleY);
+            fontSize = annotation.fontSize || 16;
+          }
+          
+          if (x != null && y != null) {
+            ctx.font = `${fontSize}px Arial`;
+            ctx.fillText(annotation.text, x, y);
+          }
+        }
         // Fallback to legacy pixel coordinates for backward compatibility
         else if (annotation.type === 'circle' && annotation.center && annotation.radius) {
           ctx.beginPath();

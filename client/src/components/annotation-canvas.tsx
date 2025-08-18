@@ -514,6 +514,27 @@ export function AnnotationCanvas({
           fontSize: brushSize * 4,
           id: generateId()
         };
+        
+        // Add normalized coordinates if video reference is available
+        if (videoRef?.current) {
+          const layout = getContainLayout(videoRef.current);
+          const canvasRect = canvasRef.current?.getBoundingClientRect();
+          
+          if (canvasRect) {
+            // Convert text position to normalized coordinates
+            const clientX = coords.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+            const clientY = coords.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+            const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
+            const { nx, ny } = videoToNorm(vx, vy, layout);
+            
+            // Add normalized coordinates
+            annotationData.nStartX = nx;
+            annotationData.nStartY = ny;
+            annotationData.vW = layout.vW;
+            annotationData.vH = layout.vH;
+          }
+        }
+        
         onAnnotation?.(annotationData);
         setStoredAnnotations(prev => [...prev, annotationData]);
       }
