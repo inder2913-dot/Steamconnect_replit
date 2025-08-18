@@ -289,7 +289,7 @@ export function AnnotationCanvas({
     ctx.lineTo(end.x, end.y);
     ctx.stroke();
 
-    // Draw pointed arrowhead (filled triangle)
+    // Draw pointed arrowhead (filled triangle) at the tip
     const angle = Math.atan2(end.y - start.y, end.x - start.x);
     const arrowLength = brushSize * 5;
     
@@ -307,22 +307,22 @@ export function AnnotationCanvas({
     ctx.fill();
     ctx.stroke();
 
-    // Draw numbered circle at the end of the arrow
+    // Draw numbered circle at the start of the arrow (not the tip)
     const circleRadius = brushSize * 6;
     ctx.beginPath();
-    ctx.arc(end.x, end.y, circleRadius, 0, 2 * Math.PI);
+    ctx.arc(start.x, start.y, circleRadius, 0, 2 * Math.PI);
     ctx.fillStyle = '#FFD700'; // Gold background
     ctx.fill();
     ctx.strokeStyle = currentColor;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Draw the number in the circle
+    // Draw the number in the circle at the start
     ctx.fillStyle = '#000000'; // Black text
     ctx.font = `bold ${brushSize * 4}px Arial`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(number.toString(), end.x, end.y);
+    ctx.fillText(number.toString(), start.x, start.y);
   }, [brushSize, currentColor]);
 
   // Clear canvas function
