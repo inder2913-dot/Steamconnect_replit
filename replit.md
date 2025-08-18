@@ -19,6 +19,8 @@ This is a CareAR-like remote assistance application that enables real-time video
 - **ANNOTATION PERSISTENCE FIX (Aug 17, 2025)**: Completely resolved annotation persistence issue where old annotations reappeared after clearing - implemented comprehensive clear-annotations socket system with proper storedAnnotations state management and multiple clearing handlers for complete annotation removal
 - **SOCKET COMMUNICATION BREAKTHROUGH (Aug 17, 2025)**: Successfully confirmed socket communication works perfectly - annotations reach user browser and render on canvas, but coordinate mapping is severely misaligned (agent right side appears on user left side)
 - **COORDINATE MAPPING SUCCESS (Aug 17, 2025)**: Fixed major coordinate misalignment issue with proper aspect ratio handling - implemented uniform scaling and center offset to map agent's 180x320 portrait coordinates to user's landscape canvas. Annotations now appear in correct relative positions with agent right-side drawings appearing on user's right side
+- **COORDINATE SYSTEM OVERHAUL (Aug 18, 2025)**: Completely rebuilt coordinate mapping with dynamic canvas sizing - canvas now uses actual screen dimensions instead of hardcoded values, with proper scaling ratios calculated in real-time. Agent coordinates are precisely transformed using (User screen size ÷ Agent canvas size) formula
+- **ANNOTATION DRAWING ASSISTANT (Aug 18, 2025)**: Implementing intelligent drawing assistant with real-time feedback system to guide agents in creating effective annotations on user video feeds
 
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useWebRTC } from '@/hooks/use-webrtc.ts';
 import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas';
+import { DrawingAssistant, DrawingFeedback } from '@/components/drawing-assistant';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { io, Socket } from 'socket.io-client';
 import { Maximize, Minimize } from 'lucide-react';
@@ -25,6 +26,11 @@ export default function AdminPortal() {
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
+  
+  // Drawing Assistant state
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [lastAnnotation, setLastAnnotation] = useState<any>(null);
+  const [drawingFeedback, setDrawingFeedback] = useState<DrawingFeedback[]>([]);
   
   const { toast } = useToast();
 
@@ -193,6 +199,36 @@ export default function AdminPortal() {
     };
   }, [socket, cleanup]);
 
+  // Drawing Assistant callbacks
+  const handleDrawingFeedback = (feedback: DrawingFeedback) => {
+    setDrawingFeedback(prev => [...prev, feedback]);
+    
+    // Show important feedback as toast
+    if (feedback.type === 'warning' || feedback.type === 'correction') {
+      toast({
+        title: feedback.type === 'warning' ? 'Drawing Tip' : 'Suggestion',
+        description: feedback.message,
+        variant: feedback.type === 'warning' ? 'destructive' : 'default',
+      });
+    }
+  };
+
+  const handleDrawingSuggestion = (suggestion: { tool?: string; color?: string; size?: number }) => {
+    if (suggestion.tool && suggestion.tool !== currentTool) {
+      setCurrentTool(suggestion.tool as any);
+      toast({
+        title: 'Tool Suggestion Applied',
+        description: `Switched to ${suggestion.tool}`,
+      });
+    }
+    if (suggestion.color && suggestion.color !== currentColor) {
+      setCurrentColor(suggestion.color);
+    }
+    if (suggestion.size && suggestion.size !== brushSize) {
+      setBrushSize(suggestion.size);
+    }
+  };
+
   // Session timer effect
   useEffect(() => {
     if (!currentSession || !isVideoSessionActive) return;
@@ -308,6 +344,9 @@ export default function AdminPortal() {
       };
       console.log('Agent: Sending clamped annotation to session', currentSession.pin, annotationData);
       socket.emit('annotation-draw', annotationData);
+      
+      // Update drawing assistant with the latest annotation
+      setLastAnnotation(clampedData);
       
       // If it's a clear command, also clear the agent's canvas
       if (data.type === 'clear') {
@@ -791,7 +830,21 @@ export default function AdminPortal() {
                 </div>
                 
                 {/* Annotation Tools Side Panel - Takes 1/4 width on large screens */}
-                <div className="lg:col-span-1">
+                <div className="lg:col-span-1 space-y-4">
+                  {/* Drawing Assistant */}
+                  {isVideoSessionActive && remoteStream && (
+                    <DrawingAssistant
+                      currentTool={currentTool}
+                      currentColor={currentColor}
+                      brushSize={brushSize}
+                      onFeedback={handleDrawingFeedback}
+                      onSuggestion={handleDrawingSuggestion}
+                      isDrawing={isDrawing}
+                      lastAnnotation={lastAnnotation}
+                    />
+                  )}
+                  
+                  {/* Annotation Tools Panel */}
                   <Card className="h-fit sticky top-4">
                     <CardHeader>
                       <CardTitle className="text-lg">Annotation Tools</CardTitle>
@@ -812,6 +865,7 @@ export default function AdminPortal() {
                           onBrushSizeChange={setBrushSize}
                           onClearCanvas={handleClearAnnotations}
                           isFrozen={isFrozen}
+                          onDrawingStateChange={setIsDrawing}
                         />
                       ) : (
                         <div className="text-center text-gray-500 py-4">

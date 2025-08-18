@@ -36,6 +36,7 @@ interface AnnotationCanvasProps {
   onBrushSizeChange?: (size: number) => void;
   onClearCanvas?: () => void;
   isFrozen?: boolean;
+  onDrawingStateChange?: (isDrawing: boolean) => void;
 }
 
 export function AnnotationCanvas({ 
@@ -53,7 +54,8 @@ export function AnnotationCanvas({
   brushSize: propBrushSize,
   onBrushSizeChange,
   onClearCanvas,
-  isFrozen: propIsFrozen
+  isFrozen: propIsFrozen,
+  onDrawingStateChange
 }: AnnotationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -73,6 +75,13 @@ export function AnnotationCanvas({
   const [selectedAnnotation, setSelectedAnnotation] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  // Notify parent component when drawing state changes
+  useEffect(() => {
+    if (onDrawingStateChange) {
+      onDrawingStateChange(isDrawing);
+    }
+  }, [isDrawing, onDrawingStateChange]);
   const [localIsFrozen, setLocalIsFrozen] = useState(false);
   
   const isFrozen = propIsFrozen !== undefined ? propIsFrozen : localIsFrozen;
