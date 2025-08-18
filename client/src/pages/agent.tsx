@@ -21,7 +21,7 @@ export default function AdminPortal() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   
   // Shared annotation state between tools panel and drawing canvas
-  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
+  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text'>('pen');
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
@@ -123,10 +123,9 @@ export default function AdminPortal() {
         description: `Session PIN: ${session.pin}. Share this with the user.`
       });
       
-      // Join session via Socket as host
+      // Join session via Socket
       if (socket) {
-        console.log('Agent: Joining session as host with PIN:', session.pin);
-        socket.emit('join-as-host', session.pin);
+        socket.emit('host-session', session.pin);
       }
     },
     onError: (error: any) => {
@@ -672,7 +671,7 @@ export default function AdminPortal() {
                                     const aspectRatio = video.videoWidth / video.videoHeight;
                                     const container = video.parentElement;
                                     if (container) {
-                                      const maxHeight = Math.min(window.innerHeight * 0.8, 800);
+                                      const maxHeight = Math.min(window.innerHeight * 0.7, 600);
                                       const calculatedWidth = maxHeight * aspectRatio;
                                       
                                       container.style.height = `${maxHeight}px`;
@@ -707,8 +706,8 @@ export default function AdminPortal() {
                             
                             {/* Annotation Canvas Overlay */}
                             <AnnotationCanvas
-                              width={1920}
-                              height={1440}
+                              width={800}
+                              height={600}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
@@ -744,8 +743,8 @@ export default function AdminPortal() {
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (
                         <AnnotationCanvas
-                          width={1920}
-                          height={1440}
+                          width={800}
+                          height={600}
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           toolsOnly={true}
