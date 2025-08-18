@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
+import { Pen, Highlighter, ArrowRight, Circle, Square, Type, Move, Plus, RotateCcw, Snowflake, Unlock } from 'lucide-react';
 
 // Video layout information for coordinate transformations
 interface VideoLayout {
@@ -1305,79 +1306,106 @@ export function AnnotationCanvas({
       {/* Drawing Tools */}
       <div>
         <p className="text-sm font-medium text-gray-700 mb-2">Drawing Tools</p>
-        <div className="grid grid-cols-3 gap-2">
-          <Button
-            variant={currentTool === 'pen' ? 'default' : 'outline'}
-            size="sm"
+        <div className="grid grid-cols-4 gap-3">
+          <button
             onClick={() => setCurrentTool('pen')}
-            className="flex items-center justify-center"
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+              currentTool === 'pen' 
+                ? 'bg-hexaware-blue text-white shadow-lg' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            )}
             title="Pen"
           >
-            ✏️
-          </Button>
-          <Button
-            variant={currentTool === 'highlighter' ? 'default' : 'outline'}
-            size="sm"
+            <Pen size={18} />
+          </button>
+          <button
             onClick={() => setCurrentTool('highlighter')}
-            className="flex items-center justify-center"
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+              currentTool === 'highlighter' 
+                ? 'bg-hexaware-blue text-white shadow-lg' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            )}
             title="Highlighter"
           >
-            🖍️
-          </Button>
-          <Button
-            variant={currentTool === 'arrow' ? 'default' : 'outline'}
-            size="sm"
+            <Highlighter size={18} />
+          </button>
+          <button
             onClick={() => setCurrentTool('arrow')}
-            className="flex items-center justify-center"
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+              currentTool === 'arrow' 
+                ? 'bg-hexaware-blue text-white shadow-lg' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            )}
             title="Arrow"
           >
-            ➡️
-          </Button>
-          <Button
-            variant={currentTool === 'numbered-arrow' ? 'default' : 'outline'}
-            size="sm"
+            <ArrowRight size={18} />
+          </button>
+          <button
             onClick={() => setCurrentTool('numbered-arrow')}
-            className="flex items-center justify-center"
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all relative",
+              currentTool === 'numbered-arrow' 
+                ? 'bg-hexaware-blue text-white shadow-lg' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            )}
             title={`Numbered Arrow (${numberedArrowCounter})`}
           >
-            ➡️🔢
-          </Button>
-          <Button
-            variant={currentTool === 'circle' ? 'default' : 'outline'}
-            size="sm"
+            <ArrowRight size={18} />
+            <span className="absolute -top-1 -right-1 w-5 h-5 bg-yellow-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
+              {numberedArrowCounter}
+            </span>
+          </button>
+          <button
             onClick={() => setCurrentTool('circle')}
-            className="flex items-center justify-center"
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+              currentTool === 'circle' 
+                ? 'bg-hexaware-blue text-white shadow-lg' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            )}
             title="Circle"
           >
-            ⭕
-          </Button>
-          <Button
-            variant={currentTool === 'square' ? 'default' : 'outline'}
-            size="sm"
+            <Circle size={18} />
+          </button>
+          <button
             onClick={() => setCurrentTool('square')}
-            className="flex items-center justify-center"
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+              currentTool === 'square' 
+                ? 'bg-hexaware-blue text-white shadow-lg' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            )}
             title="Square"
           >
-            ⬜
-          </Button>
-          <Button
-            variant={currentTool === 'text' ? 'default' : 'outline'}
-            size="sm"
+            <Square size={18} />
+          </button>
+          <button
             onClick={() => setCurrentTool('text')}
-            className="flex items-center justify-center"
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+              currentTool === 'text' 
+                ? 'bg-hexaware-blue text-white shadow-lg' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            )}
             title="Text"
           >
-            📝
-          </Button>
-          <Button
-            variant={currentTool === 'move' ? 'default' : 'outline'}
-            size="sm"
+            <Type size={18} />
+          </button>
+          <button
             onClick={() => setCurrentTool('move')}
-            className="flex items-center justify-center"
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+              currentTool === 'move' 
+                ? 'bg-hexaware-blue text-white shadow-lg' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            )}
             title="Move Tool"
           >
-            ↔️
-          </Button>
+            <Move size={18} />
+          </button>
 
         </div>
       </div>
@@ -1421,41 +1449,47 @@ export function AnnotationCanvas({
       <Separator />
 
       {/* Actions */}
-      <div className="space-y-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            // Use the external clear handler if provided, otherwise use internal clear
-            if (onClearCanvas) {
-              onClearCanvas();
-            } else {
-              clearCanvas();
-            }
-          }}
-          className="w-full"
-        >
-          Clear All
-        </Button>
-        
-        <Button
-          variant={isFrozen ? "default" : "outline"}
-          size="sm"
-          onClick={() => {
-            const newFrozenState = !isFrozen;
-            if (propIsFrozen === undefined) {
-              setLocalIsFrozen(newFrozenState);
-            }
-            onAnnotation?.({ 
-              type: newFrozenState ? 'freeze' : 'unfreeze', 
-              color: '', 
-              size: 0 
-            });
-          }}
-          className="w-full"
-        >
-          {isFrozen ? '🔓 Unfreeze Screen' : '❄️ Freeze Screen'}
-        </Button>
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-gray-700">Actions</p>
+        <div className="flex gap-3 justify-center">
+          <button
+            onClick={() => {
+              // Use the external clear handler if provided, otherwise use internal clear
+              if (onClearCanvas) {
+                onClearCanvas();
+              } else {
+                clearCanvas();
+              }
+            }}
+            className="w-12 h-12 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-all shadow-lg"
+            title="Clear All"
+          >
+            <RotateCcw size={18} />
+          </button>
+          
+          <button
+            onClick={() => {
+              const newFrozenState = !isFrozen;
+              if (propIsFrozen === undefined) {
+                setLocalIsFrozen(newFrozenState);
+              }
+              onAnnotation?.({ 
+                type: newFrozenState ? 'freeze' : 'unfreeze', 
+                color: '', 
+                size: 0 
+              });
+            }}
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg",
+              isFrozen 
+                ? 'bg-green-500 hover:bg-green-600 text-white' 
+                : 'bg-blue-500 hover:bg-blue-600 text-white'
+            )}
+            title={isFrozen ? 'Unfreeze Screen' : 'Freeze Screen'}
+          >
+            {isFrozen ? <Unlock size={18} /> : <Snowflake size={18} />}
+          </button>
+        </div>
       </div>
     </div>
   );
