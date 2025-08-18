@@ -1302,10 +1302,10 @@ export function AnnotationCanvas({
   const NumberedArrowIcon = () => (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
       {/* Arrow pointing right */}
-      <path d="M12 10L8 6V8H4V12H8V14L12 10Z" fill="currentColor"/>
-      {/* Blue circle with number */}
-      <circle cx="15" cy="6" r="3" fill="#1E40AF"/>
-      <text x="15" y="8.5" textAnchor="middle" fill="white" fontSize="6" fontWeight="bold">
+      <path d="M12 10L8 6V8H4V12H8V14L12 10Z" fill="white"/>
+      {/* White circle with number */}
+      <circle cx="15" cy="6" r="3" fill="white"/>
+      <text x="15" y="8.5" textAnchor="middle" fill="#1E40AF" fontSize="6" fontWeight="bold">
         {String(numberedArrowCounter).padStart(2, '0')}
       </text>
     </svg>
@@ -1318,80 +1318,98 @@ export function AnnotationCanvas({
       
       {/* Drawing Tools */}
       <div>
-        <p className="text-sm font-medium text-gray-700 mb-2">Drawing Tools</p>
-        <div className="grid grid-cols-3 gap-3">
-          <button
-            onClick={() => setCurrentTool('pen')}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
-              currentTool === 'pen' 
-                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
-                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
-            )}
-            title="Pen"
-          >
-            <PenTool size={18} fill="currentColor" />
-          </button>
-          <button
-            onClick={() => setCurrentTool('arrow')}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
-              currentTool === 'arrow' 
-                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
-                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
-            )}
-            title="Arrow"
-          >
-            <ArrowRight size={18} />
-          </button>
-          <button
-            onClick={() => setCurrentTool('numbered-arrow')}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
-              currentTool === 'numbered-arrow' 
-                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
-                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
-            )}
-            title={`Numbered Arrow (${numberedArrowCounter})`}
-          >
-            <NumberedArrowIcon />
-          </button>
-          <button
-            onClick={() => setCurrentTool('circle')}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
-              currentTool === 'circle' 
-                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
-                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
-            )}
-            title="Circle"
-          >
-            <Circle size={18} />
-          </button>
-          <button
-            onClick={() => setCurrentTool('square')}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
-              currentTool === 'square' 
-                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
-                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
-            )}
-            title="Square"
-          >
-            <Square size={18} />
-          </button>
-          <button
-            onClick={() => setCurrentTool('move')}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all",
-              currentTool === 'move' 
-                ? 'bg-white text-blue-600 shadow-lg border-2 border-blue-600' 
-                : 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50'
-            )}
-            title="Move Tool"
-          >
-            <Move size={18} />
-          </button>
+        <p className="text-sm font-medium text-gray-700 mb-3">Drawing Tools</p>
+        <div className="grid grid-cols-3 gap-4">
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => setCurrentTool('pen')}
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+                currentTool === 'pen' 
+                  ? 'bg-blue-700 text-white shadow-lg' 
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              )}
+              title="Pen"
+            >
+              <PenTool size={18} fill="currentColor" />
+            </button>
+            <span className="text-xs text-gray-600">Pen</span>
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => setCurrentTool('arrow')}
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+                currentTool === 'arrow' 
+                  ? 'bg-blue-700 text-white shadow-lg' 
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              )}
+              title="Arrow"
+            >
+              <ArrowRight size={18} />
+            </button>
+            <span className="text-xs text-gray-600">Arrow</span>
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => setCurrentTool('numbered-arrow')}
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+                currentTool === 'numbered-arrow' 
+                  ? 'bg-blue-700 text-white shadow-lg' 
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              )}
+              title={`Numbered Arrow (${numberedArrowCounter})`}
+            >
+              <NumberedArrowIcon />
+            </button>
+            <span className="text-xs text-gray-600">Numbered</span>
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => setCurrentTool('circle')}
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+                currentTool === 'circle' 
+                  ? 'bg-blue-700 text-white shadow-lg' 
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              )}
+              title="Circle"
+            >
+              <Circle size={18} />
+            </button>
+            <span className="text-xs text-gray-600">Circle</span>
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => setCurrentTool('square')}
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+                currentTool === 'square' 
+                  ? 'bg-blue-700 text-white shadow-lg' 
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              )}
+              title="Square"
+            >
+              <Square size={18} />
+            </button>
+            <span className="text-xs text-gray-600">Square</span>
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => setCurrentTool('move')}
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center transition-all",
+                currentTool === 'move' 
+                  ? 'bg-blue-700 text-white shadow-lg' 
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              )}
+              title="Move Tool"
+            >
+              <Move size={18} />
+            </button>
+            <span className="text-xs text-gray-600">Move</span>
+          </div>
 
         </div>
       </div>
@@ -1437,44 +1455,50 @@ export function AnnotationCanvas({
       {/* Actions */}
       <div className="space-y-3">
         <p className="text-sm font-medium text-gray-700">Actions</p>
-        <div className="flex gap-3 justify-center">
-          <button
-            onClick={() => {
-              // Use the external clear handler if provided, otherwise use internal clear
-              if (onClearCanvas) {
-                onClearCanvas();
-              } else {
-                clearCanvas();
-              }
-            }}
-            className="w-12 h-12 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-all shadow-lg"
-            title="Clear All"
-          >
-            <RotateCcw size={18} />
-          </button>
+        <div className="flex gap-4 justify-center">
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => {
+                // Use the external clear handler if provided, otherwise use internal clear
+                if (onClearCanvas) {
+                  onClearCanvas();
+                } else {
+                  clearCanvas();
+                }
+              }}
+              className="w-12 h-12 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition-all shadow-lg"
+              title="Clear All"
+            >
+              <RotateCcw size={18} />
+            </button>
+            <span className="text-xs text-gray-600">Clear</span>
+          </div>
           
-          <button
-            onClick={() => {
-              const newFrozenState = !isFrozen;
-              if (propIsFrozen === undefined) {
-                setLocalIsFrozen(newFrozenState);
-              }
-              onAnnotation?.({ 
-                type: newFrozenState ? 'freeze' : 'unfreeze', 
-                color: '', 
-                size: 0 
-              });
-            }}
-            className={cn(
-              "w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg",
-              isFrozen 
-                ? 'bg-green-500 hover:bg-green-600 text-white' 
-                : 'bg-blue-500 hover:bg-blue-600 text-white'
-            )}
-            title={isFrozen ? 'Unfreeze Screen' : 'Freeze Screen'}
-          >
-            {isFrozen ? <Unlock size={18} /> : <Snowflake size={18} />}
-          </button>
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => {
+                const newFrozenState = !isFrozen;
+                if (propIsFrozen === undefined) {
+                  setLocalIsFrozen(newFrozenState);
+                }
+                onAnnotation?.({ 
+                  type: newFrozenState ? 'freeze' : 'unfreeze', 
+                  color: '', 
+                  size: 0 
+                });
+              }}
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg",
+                isFrozen 
+                  ? 'bg-green-600 hover:bg-green-700 text-white' 
+                  : 'bg-blue-600 hover:bg-blue-700 text-white'
+              )}
+              title={isFrozen ? 'Unfreeze Screen' : 'Freeze Screen'}
+            >
+              {isFrozen ? <Unlock size={18} /> : <Snowflake size={18} />}
+            </button>
+            <span className="text-xs text-gray-600">{isFrozen ? 'Unfreeze' : 'Freeze'}</span>
+          </div>
         </div>
       </div>
     </div>
