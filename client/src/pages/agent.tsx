@@ -128,8 +128,16 @@ export default function AdminPortal() {
       
       // Join session via Socket as host
       if (socket) {
-        console.log('Agent: Joining session as host with PIN:', session.pin);
+        console.log('🔴 AGENT: Joining session as host with PIN:', session.pin);
         socket.emit('join-as-host', session.pin);
+        
+        // Also join the session room with host role using join-session
+        socket.emit('join-session', {
+          sessionId: session.pin,
+          role: 'host',
+          userId: 'agent-' + Date.now()
+        });
+        console.log('🔴 AGENT: Also joined session room as host');
       }
     },
     onError: (error: any) => {

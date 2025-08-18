@@ -453,7 +453,16 @@ export function registerRoutes(app: Express): Server {
       const sessionPin = data?.sessionId || socket.data.sessionPin;
       console.log('🔴 Determined session pin:', sessionPin);
       
-      if (sessionPin && socket.data.role === 'host') {
+      // Check if this socket is the session host either by role or by being the original session creator
+      const sessionData = activeSessions.get(sessionPin);
+      const isSessionHost = socket.data.role === 'host' || (sessionData && sessionData.hostSocketId === socket.id);
+      
+      console.log('🔴 Session data exists:', !!sessionData);
+      console.log('🔴 Is host by role:', socket.data.role === 'host');
+      console.log('🔴 Is host by socket ID:', sessionData && sessionData.hostSocketId === socket.id);
+      console.log('🔴 Final host check:', isSessionHost);
+      
+      if (sessionPin && isSessionHost) {
         console.log(`🔴 HOST ENDING SESSION ${sessionPin}`);
         
         // Check who's in the room before ending
@@ -483,9 +492,9 @@ export function registerRoutes(app: Express): Server {
         
         console.log(`🔴 Session ${sessionPin} ended by host and removed from active sessions`);
       } else {
-        console.log('🔴 Session end rejected - missing session pin or not host');
+        console.log('🔴 Session end rejected - missing session pin or not authorized');
         console.log('🔴 Session pin exists:', !!sessionPin);
-        console.log('🔴 Is host:', socket.data.role === 'host');
+        console.log('🔴 Is authorized host:', isSessionHost);
       }
     });
 
