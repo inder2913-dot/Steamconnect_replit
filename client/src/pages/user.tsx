@@ -21,8 +21,6 @@ export default function UserPortal() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isAudioMuted, setIsAudioMuted] = useState(true); // Start muted by default
   const [isFrozen, setIsFrozen] = useState(false);
-  const [currentCamera, setCurrentCamera] = useState<'front' | 'back'>('front'); // Default to front camera
-  const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
   
   // Force reset to pin-entry on mount
   useEffect(() => {
@@ -44,22 +42,14 @@ export default function UserPortal() {
   const { toast } = useToast();
 
   // WebRTC connection using our working hook  
-  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription, addIceCandidate, stopLocalStream, cleanup, switchCamera: webrtcSwitchCamera } = useWebRTC();
+  const { localStream, remoteStream, startLocalStream, createOffer, setRemoteDescription, addIceCandidate, stopLocalStream, cleanup } = useWebRTC();
 
   // Handle socket messages
   useEffect(() => {
-    if (!socket) {
-      console.log('User: No socket available for event listeners');
-      return;
-    }
+    if (!socket) return;
 
-    console.log('User: Setting up socket event listeners');
-
-    const handleAnnotationDraw = (data: any) => {
-      console.log('User: ===== SOCKET ANNOTATION RECEIVED =====');
-      console.log('User: Annotation data:', JSON.stringify(data, null, 2));
-      console.log('User: Annotation type:', data.type);
-      console.log('User: Current timestamp:', Date.now());
+    socket.on('annotation-draw', (data) => {
+      console.log('User: Received annotation from agent', data);
       
       // Handle freeze/unfreeze commands
       if (data.type === 'freeze') {
@@ -93,16 +83,10 @@ export default function UserPortal() {
       }
       
       // Regular annotation drawing
-      console.log('User: Calling drawAnnotation function');
-      console.log('User: drawAnnotation exists?', !!((window as any).drawAnnotation));
       if ((window as any).drawAnnotation) {
         (window as any).drawAnnotation(data);
-      } else {
-        console.error('User: drawAnnotation function not available!');
       }
-    };
-
-    socket.on('annotation-draw', handleAnnotationDraw);
+    });
 
     socket.on('annotation-clear', () => {
       console.log('User: Clearing annotations from agent (legacy)');
@@ -146,26 +130,8 @@ export default function UserPortal() {
       });
     });
 
-    // Test socket connection
-    console.log('User: Testing socket connection...');
-    socket.emit('test-connection', { message: 'User socket test' });
-    
-    socket.on('test-response', (data) => {
-      console.log('User: Received test response from server:', data);
-    });
-
-    // Simple annotation debugging - just logs, no drawing
-    socket.on('annotation-draw', (data) => {
-      console.log('User: ===== ANNOTATION EVENT CAPTURED IN GLOBAL DEBUG LISTENER =====');
-      console.log('User: Global annotation data:', data);
-      console.log('User: This listener is for debugging only - actual drawing happens in session listener');
-    });
-
-
-
     return () => {
-      console.log('User: Cleaning up socket event listeners');
-      socket.off('annotation-draw', handleAnnotationDraw);
+      socket.off('annotation-draw');
       socket.off('annotation-clear');
       socket.off('clear-annotations');
       socket.off('session-ended');
@@ -197,117 +163,16 @@ export default function UserPortal() {
     validatePinMutation.mutate(pin);
   };
 
-  // Get available cameras
-  const getAvailableCameras = async () => {
-    try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const cameras = devices.filter(device => device.kind === 'videoinput');
-      setAvailableCameras(cameras);
-      console.log('Available cameras:', cameras);
-      return cameras;
-    } catch (error) {
-      console.error('Error getting cameras:', error);
-      return [];
-    }
-  };
-
-  // Switch camera function using WebRTC hook
-  const switchCamera = async () => {
-    try {
-      const newCamera = currentCamera === 'front' ? 'back' : 'front';
-      console.log(`Switching from ${currentCamera} to ${newCamera} camera`);
-      
-      // Use WebRTC hook's switchCamera function
-      await webrtcSwitchCamera(newCamera);
-      
-      // Update video element with new stream
-      const video = (window as any).userVideoElement;
-      if (video && localStream) {
-        video.srcObject = localStream;
-        await video.play();
-      }
-      
-      setCurrentCamera(newCamera);
-      
-      toast({
-        title: 'Camera Switched',
-        description: `Now using ${newCamera} camera`
-      });
-      
-    } catch (error: any) {
-      console.error('Error switching camera:', error);
-      toast({
-        title: 'Camera Switch Failed',
-        description: error.message || 'Could not switch camera. Make sure your device has multiple cameras.',
-        variant: 'destructive'
-      });
-    }
-  };
-
   const handleCameraPermission = async () => {
     try {
       console.log('User: Starting camera and WebRTC connection...');
       
-      // Get available cameras first
-      await getAvailableCameras();
-      
-      // Start local stream via WebRTC hook with current camera mode
-      await startLocalStream(currentCamera);
+      // Start local stream via WebRTC hook
+      await startLocalStream();
       console.log('User: WebRTC stream started');
       
       // Join session via Socket
       if (socket && currentSession) {
-        console.log('User: Joining socket session as guest with PIN:', currentSession.pin);
-        
-        // Set up annotation listener BEFORE joining the session
-        const handleAnnotationDraw = (data: any) => {
-          console.log('User: ===== SESSION ANNOTATION RECEIVED =====');
-          console.log('User: Annotation data:', JSON.stringify(data, null, 2));
-          
-          // Handle different annotation types
-          if (data.type === 'freeze') {
-            setIsFrozen(true);
-            const video = (window as any).userVideoElement;
-            if (video) video.pause();
-            return;
-          } else if (data.type === 'unfreeze') {
-            setIsFrozen(false);
-            const video = (window as any).userVideoElement;
-            if (video && video.paused) video.play();
-            return;
-          } else if (data.type === 'clear') {
-            if ((window as any).clearAnnotations) {
-              (window as any).clearAnnotations();
-            }
-            return;
-          }
-          
-          // Regular annotation drawing
-          console.log('User: About to call drawAnnotation function');
-          if ((window as any).drawAnnotation) {
-            console.log('User: drawAnnotation function exists, calling it now');
-            (window as any).drawAnnotation(data);
-          } else {
-            console.error('User: drawAnnotation function NOT AVAILABLE!');
-          }
-        };
-        
-        // Remove global debug listener to avoid conflicts
-        socket.off('annotation-draw');
-        
-        // Add session-specific listener
-        socket.on('annotation-draw', handleAnnotationDraw);
-        console.log('User: Added session annotation listener, removed debug listener');
-        
-        // Listen for agent video dimensions to improve coordinate mapping
-        socket.on('video-dimensions', (data: any) => {
-          console.log('🎥 User: Received agent video dimensions:', data.width, 'x', data.height);
-          (window as any).agentVideoWidth = data.width;
-          (window as any).agentVideoHeight = data.height;
-        });
-        
-
-        
         socket.emit('join-session', {
           sessionId: currentSession.pin,
           role: 'guest',
@@ -595,6 +460,7 @@ export default function UserPortal() {
                     playsInline
                     className="w-full h-full bg-black"
                     style={{
+                      transform: 'scaleX(-1)', // Mirror like front camera
                       objectFit: 'cover', // Fill entire screen like native camera apps
                       objectPosition: 'center',
                       width: '100%',
@@ -605,26 +471,13 @@ export default function UserPortal() {
                   {/* Annotation overlay - agent annotations appear here */}
                   <div className="absolute inset-0 pointer-events-none">
                     <canvas 
+                      width={800}
+                      height={600}
                       className="w-full h-full"
-                      style={{ 
-                        zIndex: 10,
-                        position: 'absolute',
-                        top: 0,
-                        left: 0
-                      }}
+                      style={{ zIndex: 10 }}
                       ref={(canvas) => {
                         if (canvas) {
-                          // Set canvas to EXACT same dimensions as agent for perfect 1:1 coordinate mapping
-                          canvas.width = 180;
-                          canvas.height = 320;
-                          
-                          console.log('User: Setting canvas to exact agent dimensions for 1:1 mapping');
-                          console.log('User: Canvas size set to:', canvas.width, 'x', canvas.height);
-                          console.log('User: Agent canvas: 180x320 (portrait)');
-                          console.log('User: Coordinate mapping: 1:1 (no scaling required)');
-                          
-                          // Store canvas reference for coordinate mapping
-                          (window as any).userCanvasElement = canvas;
+                          console.log('User: Setting up annotation canvas');
                           
                           // Global clear function
                           (window as any).clearAnnotations = () => {
@@ -636,16 +489,9 @@ export default function UserPortal() {
                           };
                           
                           (window as any).drawAnnotation = (data: any) => {
-                            console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
-                            console.log('🎯 USER: Annotation type:', data.type);
-                            console.log('🎯 USER: Canvas actual size:', canvas.width, 'x', canvas.height);
-                            console.log('🎯 USER: Full annotation data:', JSON.stringify(data, null, 2));
-                            
+                            console.log('User: Drawing annotation received:', data);
                             const ctx = canvas.getContext('2d');
-                            if (!ctx) {
-                              console.error('User: No canvas context available');
-                              return;
-                            }
+                            if (!ctx) return;
                             
                             if (data.type === 'clear') {
                               console.log('User: Clearing canvas from annotation data');
@@ -653,85 +499,45 @@ export default function UserPortal() {
                               return;
                             }
                             
-                            // FIELD OF VIEW MAPPING CALCULATION
-                            // Agent draws on 1920x1440 (4:3 ratio) but user has different camera aspect ratio
-                            
-                            const videoEl = (window as any).userVideoElement;
-                            console.log('🔢 USER: ===== COORDINATE MAPPING =====');
-                            
-                            // Use fixed coordinate system dimensions for stable mapping
-                            const agentVideoWidth = 180;
-                            const agentVideoHeight = 320;
-                            
-                            console.log('🔢 USER: Agent video:', agentVideoWidth, 'x', agentVideoHeight);
-                            console.log('🔢 USER: User canvas:', canvas.width, 'x', canvas.height);
-                            
-                            // Direct proportion mapping using actual video dimensions
-                            const simpleScaleX = canvas.width / agentVideoWidth;
-                            const simpleScaleY = canvas.height / agentVideoHeight;
-                            
-                            console.log('🔢 USER: Scale X =', simpleScaleX.toFixed(4));
-                            console.log('🔢 USER: Scale Y =', simpleScaleY.toFixed(4));
-                            console.log('🔢 USER: Test: Agent X=100 → User X=', (100 * simpleScaleX).toFixed(1));
-                            console.log('🔢 USER: Test: Agent Y=100 → User Y=', (100 * simpleScaleY).toFixed(1));
-                            
-                            // Use simple direct mapping first - let's see if this works
-                            const scaleX = simpleScaleX;
-                            const scaleY = simpleScaleY;
-                            const offsetX = 0;
-                            const offsetY = 0;
-                            
-                            console.log('User: Using direct scale mapping - no offsets');
-                            console.log('User: Raw annotation data:', JSON.stringify(data, null, 2));
-                            
-                            // Draw annotations from agent with scaling
+                            // Draw annotations from agent
                             ctx.strokeStyle = data.color || '#ff0000';
-                            ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
+                            ctx.lineWidth = data.size || 3;
                             ctx.lineCap = 'round';
                             ctx.lineJoin = 'round';
                             
                             // Handle different annotation types
                             if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
-                              // Use calculated scale and offset values
                               ctx.beginPath();
                               data.points.forEach((point: any, i: number) => {
-                                const x = point.x * scaleX + offsetX;
-                                const y = point.y * scaleY + offsetY;
+                                const x = (point.x / 1920) * canvas.width;
+                                const y = (point.y / 1080) * canvas.height;
                                 if (i === 0) ctx.moveTo(x, y);
                                 else ctx.lineTo(x, y);
                               });
                               ctx.stroke();
                               console.log('User: Drew pen/highlighter with', data.points.length, 'points');
                             } else if (data.type === 'circle' && data.center && data.radius) {
-                              // Map coordinates using field of view calculation
-                              const centerX = data.center.x * scaleX + offsetX;
-                              const centerY = data.center.y * scaleY + offsetY;
-                              
-                              // Use uniform scaling for radius to maintain perfect circle shape
-                              const radius = data.radius * Math.min(scaleX, scaleY);
-                              
+                              const centerX = (data.center.x / 1920) * canvas.width;
+                              const centerY = (data.center.y / 1080) * canvas.height;
+                              const radius = (data.radius / 1920) * canvas.width; // Scale radius proportionally
                               ctx.beginPath();
                               ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
                               ctx.stroke();
-                              console.log('⭕ USER: ===== DRAWING CIRCLE =====');
-                              console.log('⭕ USER: Agent circle: center(' + data.center.x.toFixed(1) + ',' + data.center.y.toFixed(1) + ') radius=' + data.radius.toFixed(1));
-                              console.log('⭕ USER: User circle: center(' + centerX.toFixed(1) + ',' + centerY.toFixed(1) + ') radius=' + radius.toFixed(1));
-                              console.log('⭕ USER: Transform: ' + data.center.x.toFixed(1) + '*' + scaleX.toFixed(3) + '=' + centerX.toFixed(1));
-                              console.log('⭕ USER: ✅ CIRCLE DRAWN ON CANVAS');
+                              console.log('User: Drew circle at', centerX, centerY, 'with radius', radius);
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-                              const startX = data.startPoint.x * scaleX + offsetX;
-                              const startY = data.startPoint.y * scaleY + offsetY;
-                              const width = data.width * scaleX;
-                              const height = data.height * scaleY;
+                              const startX = (data.startPoint.x / 1920) * canvas.width;
+                              const startY = (data.startPoint.y / 1080) * canvas.height;
+                              const width = (data.width / 1920) * canvas.width;
+                              const height = (data.height / 1080) * canvas.height;
                               ctx.beginPath();
                               ctx.rect(startX, startY, width, height);
                               ctx.stroke();
                               console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
                             } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
-                              const startX = data.startPoint.x * scaleX + offsetX;
-                              const startY = data.startPoint.y * scaleY + offsetY;
-                              const endX = data.endPoint.x * scaleX + offsetX;
-                              const endY = data.endPoint.y * scaleY + offsetY;
+                              const startX = (data.startPoint.x / 1920) * canvas.width;
+                              const startY = (data.startPoint.y / 1080) * canvas.height;
+                              const endX = (data.endPoint.x / 1920) * canvas.width;
+                              const endY = (data.endPoint.y / 1080) * canvas.height;
                               
                               // Draw arrow line
                               ctx.beginPath();
@@ -741,7 +547,7 @@ export default function UserPortal() {
                               
                               // Draw arrowhead
                               const angle = Math.atan2(endY - startY, endX - startX);
-                              const headLength = 20 * Math.min(scaleX, scaleY);
+                              const headLength = 20;
                               
                               ctx.beginPath();
                               ctx.moveTo(endX, endY);
@@ -771,22 +577,8 @@ export default function UserPortal() {
                         </div>
                       </div>
                       
-                      {/* Audio Control & Camera Switch & Connection Status */}
+                      {/* Audio Control & Connection Status */}
                       <div className="flex items-center space-x-2">
-                        {/* Camera Switch Button */}
-                        {availableCameras.length > 1 && (
-                          <Button 
-                            onClick={switchCamera}
-                            variant="secondary" 
-                            size="sm"
-                            className="bg-blue-500/20 text-white border-blue-500/30 hover:bg-blue-500/30"
-                            data-testid="button-camera-switch"
-                          >
-                            <i className="fas fa-sync-alt mr-2"></i>
-                            {currentCamera === 'front' ? 'Back' : 'Front'}
-                          </Button>
-                        )}
-                        
                         {/* Audio Mute/Unmute Button */}
                         <Button 
                           onClick={toggleAudioMute}

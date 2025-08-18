@@ -253,7 +253,6 @@ export function registerRoutes(app: Express): Server {
       
       const roomName = `session-${sessionId}`;
       socket.join(roomName);
-      console.log(`User ${userId} with role ${role} joined room ${roomName}`);
       
       if (role === 'host') {
         // Store or update session
@@ -302,15 +301,6 @@ export function registerRoutes(app: Express): Server {
       socket.broadcast.emit('ice-candidate', candidate);
     });
 
-    // Handle video dimensions sharing for better coordinate mapping
-    socket.on('video-dimensions', (data: { sessionId: string, width: number, height: number }) => {
-      console.log(`Agent sharing video dimensions for session ${data.sessionId}: ${data.width}x${data.height}`);
-      socket.to(`session-${data.sessionId}`).emit('video-dimensions', { 
-        width: data.width, 
-        height: data.height 
-      });
-    });
-
     // Return stream signaling (agent sends annotated video back to user)
     socket.on('return-offer', (data) => {
       const { sessionId, offer } = data;
@@ -335,20 +325,9 @@ export function registerRoutes(app: Express): Server {
       const { sessionId, ...annotationData } = data;
       console.log(`Relaying annotation-draw to session ${sessionId}:`, annotationData);
       
-      // Get room info for debugging
-      const roomName = `session-${sessionId}`;
-      const room = io.sockets.adapter.rooms.get(roomName);
-      const roomSize = room ? room.size : 0;
-      console.log(`Room ${roomName} has ${roomSize} members`);
-      
       // Broadcast to all users in the session room (especially guests)
-      io.to(roomName).emit('annotation-draw', annotationData);
-      console.log(`Annotation sent to room: ${roomName} with ${roomSize} members`);
-      
-      // Also log which sockets are in the room
-      if (room) {
-        console.log('Room members:', Array.from(room));
-      }
+      io.to(`session-${sessionId}`).emit('annotation-draw', annotationData);
+      console.log(`Annotation sent to room: session-${sessionId}`);
     });
 
     socket.on('annotation-clear', (data) => {
@@ -367,12 +346,6 @@ export function registerRoutes(app: Express): Server {
       // Broadcast to all clients in the session to clear their canvases
       io.to(`session-${sessionId}`).emit('clear-annotations');
       console.log(`Clear-annotations broadcast sent to room: session-${sessionId}`);
-    });
-
-    // Test connection handler
-    socket.on('test-connection', (data) => {
-      console.log('Server: Received test connection from socket:', socket.id, data);
-      socket.emit('test-response', { message: 'Socket connection working!', socketId: socket.id });
     });
 
     socket.on('annotation-add', (annotation) => {

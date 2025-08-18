@@ -21,7 +21,7 @@ export default function AdminPortal() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   
   // Shared annotation state between tools panel and drawing canvas
-  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
+  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text'>('pen');
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
@@ -123,10 +123,9 @@ export default function AdminPortal() {
         description: `Session PIN: ${session.pin}. Share this with the user.`
       });
       
-      // Join session via Socket as host
+      // Join session via Socket
       if (socket) {
-        console.log('Agent: Joining session as host with PIN:', session.pin);
-        socket.emit('join-as-host', session.pin);
+        socket.emit('host-session', session.pin);
       }
     },
     onError: (error: any) => {
@@ -278,35 +277,11 @@ export default function AdminPortal() {
         }
       }
       
-      // Clamp coordinates to canvas bounds (180x320)
-      let clampedData = { ...data };
-      
-      if (data.type === 'circle' && data.center) {
-        clampedData.center = {
-          x: Math.max(0, Math.min(180, data.center.x)),
-          y: Math.max(0, Math.min(320, data.center.y))
-        };
-        clampedData.radius = Math.max(0, Math.min(15, data.radius || 0)); // Limit radius to 15px max
-        console.log('Agent: Clamped circle:', data.center, '→', clampedData.center);
-      } else if (data.type === 'pen' && data.points) {
-        clampedData.points = data.points.map((point: any) => ({
-          x: Math.max(0, Math.min(180, point.x)),
-          y: Math.max(0, Math.min(320, point.y))
-        }));
-      } else if (data.type === 'square' && data.startPoint) {
-        clampedData.startPoint = {
-          x: Math.max(0, Math.min(180, data.startPoint.x)),
-          y: Math.max(0, Math.min(320, data.startPoint.y))
-        };
-        clampedData.width = Math.max(0, Math.min(180, data.width || 0));
-        clampedData.height = Math.max(0, Math.min(320, data.height || 0));
-      }
-      
       const annotationData = {
-        ...clampedData,
+        ...data,
         sessionId: currentSession.pin
       };
-      console.log('Agent: Sending clamped annotation to session', currentSession.pin, annotationData);
+      console.log('Agent: Sending annotation to session', currentSession.pin, annotationData);
       socket.emit('annotation-draw', annotationData);
       
       // If it's a clear command, also clear the agent's canvas
@@ -696,7 +671,7 @@ export default function AdminPortal() {
                                     const aspectRatio = video.videoWidth / video.videoHeight;
                                     const container = video.parentElement;
                                     if (container) {
-                                      const maxHeight = Math.min(window.innerHeight * 0.8, 800);
+                                      const maxHeight = Math.min(window.innerHeight * 0.7, 600);
                                       const calculatedWidth = maxHeight * aspectRatio;
                                       
                                       container.style.height = `${maxHeight}px`;
@@ -716,21 +691,6 @@ export default function AdminPortal() {
                                   };
 
                                   video.addEventListener('loadedmetadata', updateVideoDimensions, { once: true });
-                                  
-                                  // Also send video dimensions to user for coordinate mapping
-                                  video.addEventListener('loadedmetadata', () => {
-                                    if (socket && currentSession) {
-                                      console.log('Agent: Sending video dimensions to user:', video.videoWidth, 'x', video.videoHeight);
-                                      // Use fixed dimensions that match the most common mobile video size
-                                      socket.emit('video-dimensions', {
-                                        sessionId: currentSession.pin,
-                                        width: 180,
-                                        height: 320
-                                      });
-                                      
-                                      console.log('Agent: Using fixed 180x320 coordinate system for stable mapping');
-                                    }
-                                  }, { once: true });
                                 }
                               }}
                               autoPlay
@@ -746,8 +706,8 @@ export default function AdminPortal() {
                             
                             {/* Annotation Canvas Overlay */}
                             <AnnotationCanvas
-                              width={180}
-                              height={320}
+                              width={800}
+                              height={600}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
@@ -783,8 +743,8 @@ export default function AdminPortal() {
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (
                         <AnnotationCanvas
-                          width={180}
-                          height={320}
+                          width={800}
+                          height={600}
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           toolsOnly={true}
