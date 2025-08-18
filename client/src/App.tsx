@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Camera, AlertCircle, CheckCircle } from "lucide-react";
 import AdminPortal from "@/pages/agent";
 import UserPortal from "@/pages/user";
+import LoginPage from "@/pages/login";
 import NotFound from "@/pages/not-found";
+import { AuthGuard } from "@/components/auth-guard";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -84,8 +86,15 @@ Stream details:
         {/* Main Content */}
         <main>
           <Switch>
+            <Route path="/login">
+              <AuthGuard requireAuth={false}>
+                <LoginPage />
+              </AuthGuard>
+            </Route>
             <Route path="/agent">
-              <AdminPortal />
+              <AuthGuard requireAuth={true}>
+                <AdminPortal />
+              </AuthGuard>
             </Route>
             <Route path="/user">
               <UserPortal />

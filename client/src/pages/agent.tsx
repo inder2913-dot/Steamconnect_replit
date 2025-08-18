@@ -8,8 +8,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useWebRTC } from '@/hooks/use-webrtc.ts';
 import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { useAuth } from '@/components/auth-guard';
 import { io, Socket } from 'socket.io-client';
-import { Maximize, Minimize } from 'lucide-react';
+import { Maximize, Minimize, LogOut } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function AdminPortal() {
@@ -22,13 +23,14 @@ export default function AdminPortal() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   
   // Shared annotation state between tools panel and drawing canvas
-  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
+  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move' | 'numbered-arrow'>('pen');
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
   const [isAgentMicMuted, setIsAgentMicMuted] = useState(true); // Agent's own mic starts muted
   
   const { toast } = useToast();
+  const { user, logout } = useAuth();
 
   // WebRTC connection using our working hook
   const { localStream, remoteStream, createOffer, createAnswer, setRemoteDescription, addIceCandidate, cleanup } = useWebRTC();
@@ -499,7 +501,23 @@ export default function AdminPortal() {
               <p className="hexaware-subtitle text-sm">A Hexaware Product</p>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center space-x-4">
+            {user && (
+              <div className="text-sm text-muted-foreground">
+                Welcome, {user.name}
+              </div>
+            )}
+            <ThemeToggle />
+            <Button 
+              onClick={logout}
+              variant="outline"
+              size="sm"
+              data-testid="button-logout"
+            >
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </div>
         </div>
 
         {/* Divider */}

@@ -1,6 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { Server as SocketServer } from "socket.io";
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
 
 // Store active sessions with PINs
 const activeSessions: Map<string, { 
@@ -49,6 +52,32 @@ const failedAttempts = new Map<string, { count: number; lastAttempt: Date }>();
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_TIME = 15 * 60 * 1000; // 15 minutes lockout
 
+// Mock user database for authentication
+const users = [
+  {
+    id: '1',
+    email: 'admin@hexaware.com',
+    name: 'Admin User',
+    password: '$2a$10$rOjLHjfNlJZx4y5qGN8bH.WfOqXQx1QKl6R6jM8j7G5L8wKj9D7Km', // password: admin123
+    role: 'admin'
+  },
+  {
+    id: '2',
+    email: 'agent@hexaware.com',
+    name: 'Support Agent',
+    password: '$2a$10$rOjLHjfNlJZx4y5qGN8bH.WfOqXQx1QKl6R6jM8j7G5L8wKj9D7Km', // password: admin123
+    role: 'agent'
+  }
+];
+
+const JWT_SECRET = process.env.JWT_SECRET || 'augvue-secret-key-change-in-production';
+
+// Login schema validation
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1)
+});
+
 export function registerRoutes(app: Express): Server {
   const httpServer = createServer(app);
   io = new SocketServer(httpServer, {
@@ -65,6 +94,98 @@ export function registerRoutes(app: Express): Server {
       timestamp: new Date().toISOString(),
       activeSessions: activeSessions.size
     });
+  });
+
+  // Authentication endpoints
+  
+  // Standard email/password login
+  app.post('/api/auth/login', async (req, res) => {
+    try {
+      const { email, password } = loginSchema.parse(req.body);
+      
+      // Find user
+      const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+      if (!user) {
+        return res.status(401).json({ message: 'Invalid credentials' });
+      }
+      
+      // Check password
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ message: 'Invalid credentials' });
+      }
+      
+      // Generate JWT token
+      const token = jwt.sign(
+        { 
+          userId: user.id, 
+          email: user.email, 
+          name: user.name,
+          role: user.role 
+        },
+        JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+      
+      res.json({
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role
+        }
+      });
+      
+    } catch (error) {
+      console.error('Login error:', error);
+      res.status(400).json({ message: 'Invalid request data' });
+    }
+  });
+
+  // SAML login initiation
+  app.get('/api/auth/saml/login', (req, res) => {
+    res.json({
+      redirectUrl: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/YOUR_TENANT_ID/saml2',
+      message: 'SAML configuration required'
+    });
+  });
+
+  // SAML callback endpoint
+  app.post('/api/auth/saml/callback', (req, res) => {
+    try {
+      // This is where you would process the SAML response
+      const samlUser = {
+        email: req.body.email || 'saml.user@hexaware.com',
+        name: req.body.name || 'SAML User',
+        id: req.body.id || 'saml-user-id'
+      };
+      
+      // Generate JWT token
+      const token = jwt.sign(
+        { 
+          userId: samlUser.id, 
+          email: samlUser.email, 
+          name: samlUser.name,
+          role: 'agent',
+          authMethod: 'saml'
+        },
+        JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+      
+      // Redirect to agent portal with token
+      res.redirect(`/agent?token=${token}`);
+      
+    } catch (error) {
+      console.error('SAML callback error:', error);
+      res.status(500).json({ message: 'SAML authentication failed' });
+    }
+  });
+
+  // Logout
+  app.post('/api/auth/logout', (req, res) => {
+    res.json({ message: 'Logged out successfully' });
   });
 
   // API endpoint to start a new session (for admin)
