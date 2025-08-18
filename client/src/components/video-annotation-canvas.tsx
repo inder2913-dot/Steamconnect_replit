@@ -87,6 +87,11 @@ export function VideoAnnotationCanvas({
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
+    console.log('🎥 VideoAnnotationCanvas: Drawing', annotations.length, 'annotations');
+    if (annotations.length > 0) {
+      console.log('🎥 VideoAnnotationCanvas: Annotation types:', annotations.map(a => ({ type: a.type, number: a.number })));
+    }
+    
     try {
       const layout = getContainLayout(video);
 
@@ -161,8 +166,8 @@ export function VideoAnnotationCanvas({
             ctx.stroke();
           }
         }
-        // Arrow with normalized coordinates (preferred)
-        else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
+        // Arrow (regular and numbered) with normalized coordinates (preferred)
+        else if ((annotation.type === 'arrow' || annotation.type === 'numbered-arrow') && annotation.startPoint && annotation.endPoint) {
           let startX, startY, endX, endY;
           
           // Check if we have normalized coordinates
@@ -189,16 +194,53 @@ export function VideoAnnotationCanvas({
           ctx.lineTo(endX, endY);
           ctx.stroke();
           
-          // Draw arrowhead
+          // Draw arrowhead (filled triangle) at the tip
           const angle = Math.atan2(endY - startY, endX - startX);
           const headLength = 15; // Fixed size for arrowhead
           
+          ctx.fillStyle = annotation.color || '#EF4444';
           ctx.beginPath();
           ctx.moveTo(endX, endY);
-          ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
-          ctx.moveTo(endX, endY);
-          ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
+          ctx.lineTo(
+            endX - headLength * Math.cos(angle - Math.PI / 8),
+            endY - headLength * Math.sin(angle - Math.PI / 8)
+          );
+          ctx.lineTo(
+            endX - headLength * Math.cos(angle + Math.PI / 8),
+            endY - headLength * Math.sin(angle + Math.PI / 8)
+          );
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
+          
+          // For numbered arrows, draw the numbered circle at the start
+          if (annotation.type === 'numbered-arrow' && annotation.number) {
+            console.log('🎯 VideoAnnotationCanvas: Drawing numbered arrow', annotation.number, 'at', startX, startY);
+            const circleRadius = (annotation.size || 3) * 6;
+            
+            // Draw circle background
+            ctx.beginPath();
+            ctx.arc(startX, startY, circleRadius, 0, 2 * Math.PI);
+            ctx.fillStyle = '#FFD700'; // Gold background
+            ctx.fill();
+            ctx.strokeStyle = annotation.color || '#EF4444';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Draw number text
+            ctx.fillStyle = '#000000'; // Black text
+            ctx.font = `bold ${(annotation.size || 3) * 4}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(annotation.number.toString(), startX, startY);
+            
+            // Reset context state
+            ctx.strokeStyle = annotation.color || '#EF4444';
+            ctx.fillStyle = annotation.color || '#EF4444';
+            ctx.lineWidth = annotation.size || 3;
+            ctx.textAlign = 'start';
+            ctx.textBaseline = 'alphabetic';
+          }
         }
         // Text with normalized coordinates (preferred)
         else if (annotation.type === 'text' && annotation.text) {
