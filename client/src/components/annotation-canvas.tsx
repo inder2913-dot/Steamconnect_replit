@@ -1463,67 +1463,72 @@ export function AnnotationCanvas({
       {/* Actions */}
       <div className="space-y-3">
         <p className="text-sm font-medium text-gray-700">Actions</p>
-        <div className="flex gap-3 justify-center flex-wrap">
-          <div className="flex flex-col items-center gap-2">
-            <button
-              onClick={() => {
-                // Use the external clear handler if provided, otherwise use internal clear
-                if (onClearCanvas) {
-                  onClearCanvas();
-                } else {
-                  clearCanvas();
-                }
-              }}
-              className="w-12 h-12 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition-all shadow-lg"
-              title="Clear All"
-            >
-              <RotateCcw size={18} />
-            </button>
-            <span className="text-xs text-gray-600">Clear Annotations</span>
-          </div>
-          
-          <div className="flex flex-col items-center gap-2">
-            <button
-              onClick={() => {
-                const newFrozenState = !isFrozen;
-                if (propIsFrozen === undefined) {
-                  setLocalIsFrozen(newFrozenState);
-                }
-                onAnnotation?.({ 
-                  type: newFrozenState ? 'freeze' : 'unfreeze', 
-                  color: '', 
-                  size: 0 
-                });
-              }}
-              className={cn(
-                "w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg",
-                isFrozen 
-                  ? 'bg-green-600 hover:bg-green-700 text-white' 
-                  : 'bg-blue-600 hover:bg-blue-700 text-white'
-              )}
-              title={isFrozen ? 'Unfreeze Screen' : 'Freeze Screen'}
-            >
-              {isFrozen ? <Unlock size={18} /> : <Snowflake size={18} />}
-            </button>
-            <span className="text-xs text-gray-600">{isFrozen ? 'Unfreeze' : 'Freeze'}</span>
-          </div>
-          
-          {/* Agent Microphone Control - Only show if handler is provided */}
-          {onToggleAgentMic && (
+        <div className="space-y-4">
+          {/* First row: Clear and Freeze */}
+          <div className="flex gap-4 justify-center">
             <div className="flex flex-col items-center gap-2">
               <button
-                onClick={onToggleAgentMic}
+                onClick={() => {
+                  // Use the external clear handler if provided, otherwise use internal clear
+                  if (onClearCanvas) {
+                    onClearCanvas();
+                  } else {
+                    clearCanvas();
+                  }
+                }}
+                className="w-12 h-12 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition-all shadow-lg"
+                title="Clear All"
+              >
+                <RotateCcw size={18} />
+              </button>
+              <span className="text-xs text-gray-600">Clear Annotations</span>
+            </div>
+            
+            <div className="flex flex-col items-center gap-2">
+              <button
+                onClick={() => {
+                  const newFrozenState = !isFrozen;
+                  if (propIsFrozen === undefined) {
+                    setLocalIsFrozen(newFrozenState);
+                  }
+                  onAnnotation?.({ 
+                    type: newFrozenState ? 'freeze' : 'unfreeze', 
+                    color: '', 
+                    size: 0 
+                  });
+                }}
                 className={cn(
                   "w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg",
-                  isAgentMicMuted 
-                    ? 'bg-red-600 hover:bg-red-700 text-white' 
-                    : 'bg-green-600 hover:bg-green-700 text-white'
+                  isFrozen 
+                    ? 'bg-green-600 hover:bg-green-700 text-white' 
+                    : 'bg-blue-600 hover:bg-blue-700 text-white'
                 )}
-                title={isAgentMicMuted ? 'Unmute Agent Mic' : 'Mute Agent Mic'}
+                title={isFrozen ? 'Unfreeze Screen' : 'Freeze Screen'}
               >
-                <i className={`fas ${isAgentMicMuted ? 'fa-microphone-slash' : 'fa-microphone'} text-lg`}></i>
+                {isFrozen ? <Unlock size={18} /> : <Snowflake size={18} />}
               </button>
-              <span className="text-xs text-gray-600">{isAgentMicMuted ? 'Unmute Mic' : 'Mute Mic'}</span>
+              <span className="text-xs text-gray-600">{isFrozen ? 'Unfreeze' : 'Freeze'}</span>
+            </div>
+          </div>
+          
+          {/* Second row: Agent Microphone Control - Only show if handler is provided */}
+          {onToggleAgentMic && (
+            <div className="flex justify-center">
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  onClick={onToggleAgentMic}
+                  className={cn(
+                    "w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg",
+                    isAgentMicMuted 
+                      ? 'bg-red-600 hover:bg-red-700 text-white' 
+                      : 'bg-green-600 hover:bg-green-700 text-white'
+                  )}
+                  title={isAgentMicMuted ? 'Unmute Agent Mic' : 'Mute Agent Mic'}
+                >
+                  <i className={`fas ${isAgentMicMuted ? 'fa-microphone-slash' : 'fa-microphone'} text-lg`}></i>
+                </button>
+                <span className="text-xs text-gray-600">{isAgentMicMuted ? 'Unmute Mic' : 'Mute Mic'}</span>
+              </div>
             </div>
           )}
         </div>
