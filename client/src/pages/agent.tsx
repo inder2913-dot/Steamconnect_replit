@@ -26,6 +26,7 @@ export default function AdminPortal() {
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
+  const [isAgentAudioMuted, setIsAgentAudioMuted] = useState(true); // Start muted by default
   
   const { toast } = useToast();
 
@@ -276,7 +277,18 @@ export default function AdminPortal() {
     });
   };
 
-  // This is handled by our WebRTC hook automatically
+  // Agent audio toggle function
+  const toggleAgentAudio = () => {
+    if (remoteStream) {
+      const audioTracks = remoteStream.getAudioTracks();
+      if (audioTracks.length > 0) {
+        const audioTrack = audioTracks[0];
+        audioTrack.enabled = !audioTrack.enabled;
+        setIsAgentAudioMuted(!audioTrack.enabled);
+        console.log('🎙️ Agent: User audio', audioTrack.enabled ? 'unmuted' : 'muted');
+      }
+    }
+  };
 
   const handleAnnotation = (data: AnnotationData) => {
     if (currentSession && socket) {
@@ -805,6 +817,7 @@ export default function AdminPortal() {
                               }}
                               autoPlay
                               playsInline
+                              muted={isAgentAudioMuted}
                               className="rounded-lg"
                               style={{
                                 objectFit: 'cover',
@@ -897,10 +910,24 @@ export default function AdminPortal() {
                   <Badge variant="outline">PIN: {currentSession?.pin}</Badge>
                 </div>
                 
-                <Button onClick={handleEndSession} variant="destructive">
-                  <i className="fas fa-stop mr-2"></i>
-                  End Session
-                </Button>
+                <div className="flex items-center space-x-3">
+                  {/* Agent Audio Control */}
+                  <Button 
+                    onClick={toggleAgentAudio}
+                    variant="secondary" 
+                    size="sm"
+                    className={`${isAgentAudioMuted ? 'bg-red-500/20 text-red-600 border-red-500/30 hover:bg-red-500/30' : 'bg-green-500/20 text-green-600 border-green-500/30 hover:bg-green-500/30'}`}
+                    data-testid="button-agent-audio-toggle"
+                  >
+                    <i className={`fas ${isAgentAudioMuted ? 'fa-volume-mute' : 'fa-volume-up'} mr-2`}></i>
+                    {isAgentAudioMuted ? 'Unmute User' : 'Mute User'}
+                  </Button>
+                  
+                  <Button onClick={handleEndSession} variant="destructive">
+                    <i className="fas fa-stop mr-2"></i>
+                    End Session
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>

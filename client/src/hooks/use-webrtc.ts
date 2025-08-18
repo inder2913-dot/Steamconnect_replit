@@ -99,11 +99,11 @@ export function useWebRTC(): UseWebRTCReturn {
         audio: true,
       });
 
-      // Ensure audio track is enabled for communication
+      // Start with audio muted by default for privacy
       const audioTrack = stream.getAudioTracks()[0];
       if (audioTrack) {
-        audioTrack.enabled = true;
-        console.log('📹 Audio track enabled for communication');
+        audioTrack.enabled = false;
+        console.log('📹 Audio track muted by default for privacy');
       }
 
       console.log('📹 Camera stream obtained:', stream);
