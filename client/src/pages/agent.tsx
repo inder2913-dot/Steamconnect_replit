@@ -3,7 +3,6 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useWebRTC } from '@/hooks/use-webrtc.ts';
@@ -26,7 +25,6 @@ export default function AdminPortal() {
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
-  const [videoZoom, setVideoZoom] = useState(100); // Zoom percentage: 50% to 200%
   
   const { toast } = useToast();
 
@@ -280,24 +278,35 @@ export default function AdminPortal() {
         }
       }
       
+      // Clamp coordinates to canvas bounds (180x320)
+      let clampedData = { ...data };
+      
+      if (data.type === 'circle' && data.center) {
+        clampedData.center = {
+          x: Math.max(0, Math.min(180, data.center.x)),
+          y: Math.max(0, Math.min(320, data.center.y))
+        };
+        clampedData.radius = Math.max(0, Math.min(15, data.radius || 0)); // Limit radius to 15px max
+        console.log('Agent: Clamped circle:', data.center, '→', clampedData.center);
+      } else if (data.type === 'pen' && data.points) {
+        clampedData.points = data.points.map((point: any) => ({
+          x: Math.max(0, Math.min(180, point.x)),
+          y: Math.max(0, Math.min(320, point.y))
+        }));
+      } else if (data.type === 'square' && data.startPoint) {
+        clampedData.startPoint = {
+          x: Math.max(0, Math.min(180, data.startPoint.x)),
+          y: Math.max(0, Math.min(320, data.startPoint.y))
+        };
+        clampedData.width = Math.max(0, Math.min(180, data.width || 0));
+        clampedData.height = Math.max(0, Math.min(320, data.height || 0));
+      }
+      
       const annotationData = {
-        ...data,
+        ...clampedData,
         sessionId: currentSession.pin
       };
-      
-      console.log('Agent: ===== SENDING ANNOTATION =====');
-      console.log('Agent: Session:', currentSession.pin);
-      console.log('Agent: Type:', data.type);
-      if (data.type === 'circle') {
-        console.log('Agent: Circle at:', data.center?.x?.toFixed(1), data.center?.y?.toFixed(1), 'radius:', data.radius?.toFixed(1));
-        console.log('Agent: Canvas coordinate space: 800x600 (fixed)');
-      } else if (data.type === 'pen' && data.points) {
-        console.log('Agent: Pen stroke with', data.points.length, 'points');
-        console.log('Agent: First point:', data.points[0]?.x?.toFixed(1), data.points[0]?.y?.toFixed(1));
-        console.log('Agent: Last point:', data.points[data.points.length-1]?.x?.toFixed(1), data.points[data.points.length-1]?.y?.toFixed(1));
-      }
-      console.log('Agent: Sending to user for coordinate transformation...');
-      
+      console.log('Agent: Sending clamped annotation to session', currentSession.pin, annotationData);
       socket.emit('annotation-draw', annotationData);
       
       // If it's a clear command, also clear the agent's canvas
@@ -658,58 +667,13 @@ export default function AdminPortal() {
                               ❄️ Screen Frozen
                             </Badge>
                           )}
-                          {videoZoom !== 100 && (
-                            <Badge variant="outline" className="bg-blue-50">
-                              🔍 {videoZoom}%
-                            </Badge>
-                          )}
                         </div>
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="p-2">
                       {remoteStream ? (
-                        <div className="space-y-4">
-                          {/* Video Zoom Controls */}
-                          <div className="flex items-center space-x-4 bg-gray-50 p-3 rounded-lg">
-                            <label className="text-sm font-medium text-gray-700 min-w-0">
-                              Video Zoom:
-                            </label>
-                            <div className="flex items-center space-x-2 flex-1">
-                              <span className="text-xs text-gray-500">50%</span>
-                              <Slider
-                                value={[videoZoom]}
-                                onValueChange={(value: number[]) => setVideoZoom(value[0])}
-                                min={50}
-                                max={200}
-                                step={10}
-                                className="flex-1"
-                                data-testid="slider-video-zoom"
-                              />
-                              <span className="text-xs text-gray-500">200%</span>
-                              <span className="text-sm font-medium text-gray-700 min-w-0">
-                                {videoZoom}%
-                              </span>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setVideoZoom(100)}
-                                className="text-xs"
-                                data-testid="button-reset-zoom"
-                              >
-                                Reset
-                              </Button>
-                            </div>
-                          </div>
-                          
-                          <div className="flex justify-center items-center">
-                            <div 
-                              className="relative overflow-hidden rounded-lg"
-                              style={{
-                                transform: `scale(${videoZoom / 100})`,
-                                transformOrigin: 'center',
-                                transition: 'transform 0.2s ease-in-out'
-                              }}
-                            >
+                        <div className="flex justify-center items-center">
+                          <div className="relative overflow-hidden rounded-lg">
                             {/* Fullscreen Toggle Button */}
                             <Button
                               variant="outline"
@@ -732,7 +696,7 @@ export default function AdminPortal() {
                                     const aspectRatio = video.videoWidth / video.videoHeight;
                                     const container = video.parentElement;
                                     if (container) {
-                                      const maxHeight = Math.min(window.innerHeight * 0.7, 600);
+                                      const maxHeight = Math.min(window.innerHeight * 0.8, 800);
                                       const calculatedWidth = maxHeight * aspectRatio;
                                       
                                       container.style.height = `${maxHeight}px`;
@@ -752,6 +716,21 @@ export default function AdminPortal() {
                                   };
 
                                   video.addEventListener('loadedmetadata', updateVideoDimensions, { once: true });
+                                  
+                                  // Also send video dimensions to user for coordinate mapping
+                                  video.addEventListener('loadedmetadata', () => {
+                                    if (socket && currentSession) {
+                                      console.log('Agent: Sending video dimensions to user:', video.videoWidth, 'x', video.videoHeight);
+                                      // Use fixed dimensions that match the most common mobile video size
+                                      socket.emit('video-dimensions', {
+                                        sessionId: currentSession.pin,
+                                        width: 180,
+                                        height: 320
+                                      });
+                                      
+                                      console.log('Agent: Using fixed 180x320 coordinate system for stable mapping');
+                                    }
+                                  }, { once: true });
                                 }
                               }}
                               autoPlay
@@ -767,8 +746,8 @@ export default function AdminPortal() {
                             
                             {/* Annotation Canvas Overlay */}
                             <AnnotationCanvas
-                              width={800}
-                              height={600}
+                              width={180}
+                              height={320}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
@@ -781,7 +760,6 @@ export default function AdminPortal() {
                               onClearCanvas={handleClearAnnotations}
                               isFrozen={isFrozen}
                             />
-                            </div>
                           </div>
                         </div>
                       ) : (
@@ -805,8 +783,8 @@ export default function AdminPortal() {
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (
                         <AnnotationCanvas
-                          width={800}
-                          height={600}
+                          width={180}
+                          height={320}
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           toolsOnly={true}
