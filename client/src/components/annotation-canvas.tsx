@@ -687,11 +687,7 @@ export function AnnotationCanvas({
       return;
     }
 
-    console.log('🔍 DEBUG: handlePointerUp reached, currentTool:', currentTool);
-    console.log('🔍 DEBUG: currentPath length:', currentPath.length);
-    
     if (currentTool === 'pen' || currentTool === 'highlighter') {
-      console.log('🔍 DEBUG: Pen tool detected, creating annotation data');
       annotationData = {
         type: currentTool,
         points: [...currentPath, coords],
@@ -705,10 +701,6 @@ export function AnnotationCanvas({
         const layout = getContainLayout(videoRef.current);
         const canvasRect = canvasRef.current?.getBoundingClientRect();
         
-        console.log('🔧 PEN NORMALIZATION: Starting pen point normalization');
-        console.log('🔧 PEN NORMALIZATION: Layout:', layout);
-        console.log('🔧 PEN NORMALIZATION: Canvas rect:', canvasRect);
-        
         if (canvasRect) {
           // Convert all points to normalized coordinates
           const normalizedPoints = [...currentPath, coords].map(point => {
@@ -716,11 +708,9 @@ export function AnnotationCanvas({
             const clientY = point.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
             const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
             const { nx, ny } = videoToNorm(vx, vy, layout);
-            console.log(`🔧 PEN NORMALIZATION: Point (${point.x}, ${point.y}) → Client (${clientX}, ${clientY}) → Video (${vx}, ${vy}) → Norm (${nx}, ${ny})`);
             return { x: point.x, y: point.y, nx, ny };
           });
           
-          console.log('🔧 PEN NORMALIZATION: Final normalized points:', normalizedPoints);
           annotationData.points = normalizedPoints;
           annotationData.vW = layout.vW;
           annotationData.vH = layout.vH;
