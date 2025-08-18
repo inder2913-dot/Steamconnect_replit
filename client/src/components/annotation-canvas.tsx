@@ -332,14 +332,12 @@ export function AnnotationCanvas({
     });
   }, [storedAnnotations, drawArrowPreview]);
 
-  // Get canvas coordinates from mouse/touch event
+  // CRITICAL FIX: Get coordinates normalized to 800x600 coordinate space
   const getCanvasCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0, isOutside: false };
 
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
 
     let clientX, clientY;
 
@@ -352,12 +350,22 @@ export function AnnotationCanvas({
       clientY = e.clientY;
     }
 
-    const x = (clientX - rect.left) * scaleX;
-    const y = (clientY - rect.top) * scaleY;
+    // Calculate position as percentage of canvas display area
+    const relativeX = (clientX - rect.left) / rect.width;  // 0.0 to 1.0
+    const relativeY = (clientY - rect.top) / rect.height;  // 0.0 to 1.0
+    
+    // CRITICAL: Always normalize to 800x600 space for consistent transmission
+    const normalizedX = relativeX * 800;  // Always in 0-800 range
+    const normalizedY = relativeY * 600;  // Always in 0-600 range
     
     const isOutside = clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom;
     
-    return { x, y, isOutside };
+    console.log('Agent: Coordinate normalization:');
+    console.log('  Display size:', rect.width, 'x', rect.height);
+    console.log('  Relative pos:', relativeX.toFixed(3), relativeY.toFixed(3));
+    console.log('  Normalized 800x600:', normalizedX.toFixed(1), normalizedY.toFixed(1));
+    
+    return { x: normalizedX, y: normalizedY, isOutside };
   }, []);
 
   // Start drawing
