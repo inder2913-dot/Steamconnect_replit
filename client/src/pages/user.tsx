@@ -329,13 +329,29 @@ export default function UserPortal() {
             return;
           }
           
-          // Add annotation to state (enhanced VideoAnnotationCanvas will handle rendering)
-          console.log('User: Adding annotation to state for enhanced rendering');
+          // Update or add annotation to state (enhanced VideoAnnotationCanvas will handle rendering)
+          console.log('User: Processing annotation for enhanced rendering');
           const annotationData: AnnotationData = {
             ...data,
             id: data.id || `user-annotation-${Date.now()}`
           };
-          setAnnotations(prev => [...prev, annotationData]);
+          
+          setAnnotations(prev => {
+            // Check if annotation with this ID already exists (for moves/updates)
+            const existingIndex = prev.findIndex(ann => ann.id === annotationData.id);
+            
+            if (existingIndex !== -1) {
+              // Update existing annotation
+              console.log('User: Updating existing annotation:', annotationData.id);
+              const updated = [...prev];
+              updated[existingIndex] = annotationData;
+              return updated;
+            } else {
+              // Add new annotation
+              console.log('User: Adding new annotation:', annotationData.id);
+              return [...prev, annotationData];
+            }
+          });
         };
         
         // Remove global debug listener to avoid conflicts

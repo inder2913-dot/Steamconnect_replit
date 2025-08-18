@@ -933,11 +933,12 @@ export function AnnotationCanvas({
       
       moveAnnotation(selectedAnnotation, offsetX, offsetY);
       
-      // Send the moved annotation data
+      // Send the moved annotation data with updated coordinates
       const movedAnnotation = storedAnnotations.find(a => a.id === selectedAnnotation);
       if (movedAnnotation) {
         const updatedAnnotation = { ...movedAnnotation };
         
+        // Update legacy pixel coordinates
         if (updatedAnnotation.center) {
           updatedAnnotation.center = { x: updatedAnnotation.center.x + offsetX, y: updatedAnnotation.center.y + offsetY };
         }
@@ -948,9 +949,60 @@ export function AnnotationCanvas({
           updatedAnnotation.endPoint = { x: updatedAnnotation.endPoint.x + offsetX, y: updatedAnnotation.endPoint.y + offsetY };
         }
         if (updatedAnnotation.points) {
-          updatedAnnotation.points = updatedAnnotation.points.map(point => ({ x: point.x + offsetX, y: point.y + offsetY }));
+          updatedAnnotation.points = updatedAnnotation.points.map(point => {
+            const newPoint = { x: point.x + offsetX, y: point.y + offsetY };
+            // If the point has normalized coordinates, update those too
+            if ((point as any).nx != null && (point as any).ny != null && videoRef?.current) {
+              const layout = getContainLayout(videoRef.current);
+              const canvasRect = canvasRef.current?.getBoundingClientRect();
+              if (canvasRect) {
+                const clientX = newPoint.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+                const clientY = newPoint.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+                const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
+                const { nx, ny } = videoToNorm(vx, vy, layout);
+                return { ...newPoint, nx, ny };
+              }
+            }
+            return newPoint;
+          });
         }
         
+        // Update normalized coordinates if they exist
+        if (videoRef?.current && canvasRef.current) {
+          const layout = getContainLayout(videoRef.current);
+          const canvasRect = canvasRef.current.getBoundingClientRect();
+          
+          // Update normalized circle coordinates
+          if (updatedAnnotation.nx != null && updatedAnnotation.ny != null && updatedAnnotation.center) {
+            const clientX = updatedAnnotation.center.x * (canvasRect.width / canvasRef.current.width) + canvasRect.left;
+            const clientY = updatedAnnotation.center.y * (canvasRect.height / canvasRef.current.height) + canvasRect.top;
+            const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
+            const { nx, ny } = videoToNorm(vx, vy, layout);
+            updatedAnnotation.nx = nx;
+            updatedAnnotation.ny = ny;
+          }
+          
+          // Update normalized start/end coordinates for arrows and squares
+          if (updatedAnnotation.nStartX != null && updatedAnnotation.startPoint) {
+            const startClientX = updatedAnnotation.startPoint.x * (canvasRect.width / canvasRef.current.width) + canvasRect.left;
+            const startClientY = updatedAnnotation.startPoint.y * (canvasRect.height / canvasRef.current.height) + canvasRect.top;
+            const { vx: startVx, vy: startVy } = clientToVideoXY(startClientX, startClientY, layout);
+            const { nx: startNx, ny: startNy } = videoToNorm(startVx, startVy, layout);
+            updatedAnnotation.nStartX = startNx;
+            updatedAnnotation.nStartY = startNy;
+          }
+          
+          if (updatedAnnotation.nEndX != null && updatedAnnotation.endPoint) {
+            const endClientX = updatedAnnotation.endPoint.x * (canvasRect.width / canvasRef.current.width) + canvasRect.left;
+            const endClientY = updatedAnnotation.endPoint.y * (canvasRect.height / canvasRef.current.height) + canvasRect.top;
+            const { vx: endVx, vy: endVy } = clientToVideoXY(endClientX, endClientY, layout);
+            const { nx: endNx, ny: endNy } = videoToNorm(endVx, endVy, layout);
+            updatedAnnotation.nEndX = endNx;
+            updatedAnnotation.nEndY = endNy;
+          }
+        }
+        
+        console.log('🎯 MOVE TOOL: Sending updated annotation:', updatedAnnotation);
         onAnnotation?.(updatedAnnotation);
       }
       
