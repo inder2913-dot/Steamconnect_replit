@@ -21,7 +21,7 @@ export default function AdminPortal() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   
   // Shared annotation state between tools panel and drawing canvas
-  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text'>('pen');
+  const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
@@ -123,9 +123,10 @@ export default function AdminPortal() {
         description: `Session PIN: ${session.pin}. Share this with the user.`
       });
       
-      // Join session via Socket
+      // Join session via Socket as host
       if (socket) {
-        socket.emit('host-session', session.pin);
+        console.log('Agent: Joining session as host with PIN:', session.pin);
+        socket.emit('join-as-host', session.pin);
       }
     },
     onError: (error: any) => {
