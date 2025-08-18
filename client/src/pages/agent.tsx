@@ -441,7 +441,8 @@ export default function AdminPortal() {
           <ThemeToggle />
         </div>
 
-
+        {/* Divider */}
+        <div className="border-b border-border mb-8"></div>
 
         {/* Session State Management */}
         {sessionState === 'lobby' && (
