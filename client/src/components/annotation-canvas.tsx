@@ -735,6 +735,34 @@ export function AnnotationCanvas({
         size: brushSize,
         id: generateId()
       };
+      
+      // Add normalized coordinates if video reference is available
+      if (videoRef?.current) {
+        const layout = getContainLayout(videoRef.current);
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        
+        if (canvasRect) {
+          // Convert start point to normalized coordinates
+          const startClientX = startPoint.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+          const startClientY = startPoint.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+          const { vx: startVx, vy: startVy } = clientToVideoXY(startClientX, startClientY, layout);
+          const { nx: startNx, ny: startNy } = videoToNorm(startVx, startVy, layout);
+          
+          // Convert end point to normalized coordinates
+          const endClientX = coords.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+          const endClientY = coords.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+          const { vx: endVx, vy: endVy } = clientToVideoXY(endClientX, endClientY, layout);
+          const { nx: endNx, ny: endNy } = videoToNorm(endVx, endVy, layout);
+          
+          // Add normalized coordinates
+          annotationData.nStartX = startNx;
+          annotationData.nStartY = startNy;
+          annotationData.nEndX = endNx;
+          annotationData.nEndY = endNy;
+          annotationData.vW = layout.vW;
+          annotationData.vH = layout.vH;
+        }
+      }
     } else if (currentTool === 'circle' && startPoint) {
       const radius = Math.sqrt(
         Math.pow(coords.x - startPoint.x, 2) + Math.pow(coords.y - startPoint.y, 2)
