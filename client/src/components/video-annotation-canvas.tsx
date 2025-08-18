@@ -246,6 +246,20 @@ export function VideoAnnotationCanvas({
     draw();
   }, [annotations, draw]);
 
+  // Clear canvas when annotations array is emptied
+  useEffect(() => {
+    if (annotations.length === 0) {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          console.log('VideoAnnotationCanvas: Canvas cleared due to empty annotations');
+        }
+      }
+    }
+  }, [annotations.length]);
+
   return (
     <canvas
       ref={canvasRef}

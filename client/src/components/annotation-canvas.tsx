@@ -330,27 +330,36 @@ export function AnnotationCanvas({
 
   // Listen for clear-annotations socket message to clear stored annotations
   useEffect(() => {
-    if (isAdmin && typeof window !== 'undefined') {
+    if (typeof window !== 'undefined') {
       const handleClearAnnotations = () => {
-        console.log('Agent annotation canvas: clearAgentAnnotationCanvas called');
+        console.log('Annotation canvas: clearAnnotations called, isAdmin:', isAdmin);
         const canvas = canvasRef.current;
         if (canvas) {
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            console.log('Agent annotation canvas: Canvas DOM cleared');
+            console.log('Annotation canvas: Canvas DOM cleared');
           }
         }
         setStoredAnnotations([]);
-        console.log('Agent annotation canvas: storedAnnotations state cleared, length:', storedAnnotations.length);
+        console.log('Annotation canvas: storedAnnotations state cleared');
       };
 
       // Store handler globally for socket to call
-      (window as any).clearAgentAnnotationCanvas = handleClearAnnotations;
-      console.log('Agent annotation canvas: clearAgentAnnotationCanvas handler registered for admin');
+      if (isAdmin) {
+        (window as any).clearAgentAnnotationCanvas = handleClearAnnotations;
+        console.log('Agent annotation canvas: clearAgentAnnotationCanvas handler registered for admin');
+      } else {
+        (window as any).clearAnnotations = handleClearAnnotations;
+        console.log('User annotation canvas: clearAnnotations handler registered for user');
+      }
       
       return () => {
-        (window as any).clearAgentAnnotationCanvas = undefined;
+        if (isAdmin) {
+          (window as any).clearAgentAnnotationCanvas = undefined;
+        } else {
+          (window as any).clearAnnotations = undefined;
+        }
       };
     }
   }, [isAdmin, storedAnnotations.length]);

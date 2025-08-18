@@ -92,6 +92,7 @@ export default function UserPortal() {
         return;
       } else if (data.type === 'clear') {
         console.log('User: Clearing annotations from agent');
+        setAnnotations([]);
         if ((window as any).clearAnnotations) {
           (window as any).clearAnnotations();
         }
@@ -119,6 +120,8 @@ export default function UserPortal() {
 
     socket.on('clear-annotations', () => {
       console.log('User: Received clear-annotations message');
+      // Clear the annotations state
+      setAnnotations([]);
       // Clear the user's canvas immediately
       if ((window as any).clearAnnotations) {
         (window as any).clearAnnotations();
