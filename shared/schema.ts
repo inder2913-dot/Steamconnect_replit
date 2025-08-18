@@ -20,7 +20,7 @@ export type User = typeof users.$inferSelect;
 // Annotation system with normalized coordinates (0-1 range)
 export const annotationSchema = z.object({
   id: z.string(),
-  type: z.enum(['pen', 'highlighter', 'text', 'circle', 'square', 'arrow', 'clear', 'freeze', 'unfreeze']),
+  type: z.enum(['pen', 'highlighter', 'text', 'circle', 'square', 'arrow', 'numbered-arrow', 'clear', 'freeze', 'unfreeze']),
   // Legacy canvas coordinates for backward compatibility
   points: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
   center: z.object({ x: z.number(), y: z.number() }).optional(),
@@ -46,6 +46,7 @@ export const annotationSchema = z.object({
   size: z.number().default(3),
   text: z.string().optional(),
   fontSize: z.number().optional(),
+  number: z.number().optional(), // For numbered arrows
   originalTool: z.string().optional(), // Track original tool for rendering
   sessionId: z.string(),
   timestamp: z.number().default(() => Date.now())

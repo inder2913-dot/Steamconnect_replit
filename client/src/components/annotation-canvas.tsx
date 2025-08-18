@@ -63,7 +63,7 @@ function normRadiusToCanvas(nr: number, layout: VideoLayout) {
 }
 
 export interface AnnotationData {
-  type: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'clear' | 'move' | 'freeze' | 'unfreeze';
+  type: 'pen' | 'highlighter' | 'arrow' | 'numbered-arrow' | 'circle' | 'square' | 'text' | 'clear' | 'move' | 'freeze' | 'unfreeze';
   
   // Legacy pixel coordinates (for backward compatibility)
   points?: { x: number; y: number }[];
@@ -92,6 +92,7 @@ export interface AnnotationData {
   text?: string;
   fontSize?: number;
   id?: string;
+  number?: number; // For numbered arrows
   
   // Optional video dimensions for context
   vW?: number;           // source videoWidth when drawn
@@ -106,8 +107,8 @@ interface AnnotationCanvasProps {
   className?: string;
   toolsOnly?: boolean;
   // Props for shared state between tools panel and drawing canvas
-  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move';
-  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move') => void;
+  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'numbered-arrow' | 'circle' | 'square' | 'text' | 'move';
+  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'numbered-arrow' | 'circle' | 'square' | 'text' | 'move') => void;
   currentColor?: string;
   onColorChange?: (color: string) => void;
   brushSize?: number;
@@ -143,7 +144,8 @@ export function AnnotationCanvas({
   const [isDrawing, setIsDrawing] = useState(false);
   
   // Use props for shared state if provided, otherwise local state
-  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
+  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'numbered-arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
+  const [numberedArrowCounter, setNumberedArrowCounter] = useState(1);
   const [localCurrentColor, setLocalCurrentColor] = useState('#EF4444');
   const [localBrushSize, setLocalBrushSize] = useState(3);
   
@@ -279,6 +281,49 @@ export function AnnotationCanvas({
     ctx.fill();
     ctx.stroke();
   }, [brushSize]);
+
+  const drawNumberedArrowPreview = useCallback((ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }, number: number) => {
+    // Draw line
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+
+    // Draw pointed arrowhead (filled triangle)
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const arrowLength = brushSize * 5;
+    
+    ctx.beginPath();
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(
+      end.x - arrowLength * Math.cos(angle - Math.PI / 8),
+      end.y - arrowLength * Math.sin(angle - Math.PI / 8)
+    );
+    ctx.lineTo(
+      end.x - arrowLength * Math.cos(angle + Math.PI / 8),
+      end.y - arrowLength * Math.sin(angle + Math.PI / 8)
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Draw numbered circle at the end of the arrow
+    const circleRadius = brushSize * 6;
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, circleRadius, 0, 2 * Math.PI);
+    ctx.fillStyle = '#FFD700'; // Gold background
+    ctx.fill();
+    ctx.strokeStyle = currentColor;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Draw the number in the circle
+    ctx.fillStyle = '#000000'; // Black text
+    ctx.font = `bold ${brushSize * 4}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(number.toString(), end.x, end.y);
+  }, [brushSize, currentColor]);
 
   // Clear canvas function
   const clearCanvas = useCallback(() => {
@@ -439,6 +484,8 @@ export function AnnotationCanvas({
         ctx.stroke();
       } else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
         drawArrowPreview(ctx, annotation.startPoint, annotation.endPoint);
+      } else if (annotation.type === 'numbered-arrow' && annotation.startPoint && annotation.endPoint && annotation.number) {
+        drawNumberedArrowPreview(ctx, annotation.startPoint, annotation.endPoint, annotation.number);
       } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
         ctx.font = `${annotation.fontSize}px Arial`;
         ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
@@ -499,7 +546,7 @@ export function AnnotationCanvas({
     
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       setCurrentPath([coords]);
-    } else if (currentTool === 'arrow' || currentTool === 'circle' || currentTool === 'square') {
+    } else if (currentTool === 'arrow' || currentTool === 'numbered-arrow' || currentTool === 'circle' || currentTool === 'square') {
       setStartPoint(coords);
     } else if (currentTool === 'text') {
       // For text tool, immediately create annotation
@@ -638,7 +685,7 @@ export function AnnotationCanvas({
         ctx.lineTo(coords.x, coords.y);
         ctx.stroke();
       }
-    } else if ((currentTool === 'circle' || currentTool === 'square' || currentTool === 'arrow') && startPoint) {
+    } else if ((currentTool === 'circle' || currentTool === 'square' || currentTool === 'arrow' || currentTool === 'numbered-arrow') && startPoint) {
       // Clear canvas and redraw everything for shape preview
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
@@ -669,6 +716,9 @@ export function AnnotationCanvas({
       } else if (currentTool === 'arrow') {
         // Draw preview arrow
         drawArrowPreview(ctx, startPoint, coords);
+      } else if (currentTool === 'numbered-arrow') {
+        // Draw preview numbered arrow
+        drawNumberedArrowPreview(ctx, startPoint, coords, numberedArrowCounter);
       }
     }
   }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates, redrawStoredAnnotations, drawArrowPreview, isDragging, selectedAnnotation, dragOffset, storedAnnotations, moveAnnotation]);
@@ -760,6 +810,47 @@ export function AnnotationCanvas({
         size: brushSize,
         id: generateId()
       };
+    } else if (currentTool === 'numbered-arrow' && startPoint) {
+      annotationData = {
+        type: 'numbered-arrow',
+        startPoint,
+        endPoint: coords,
+        color: currentColor,
+        size: brushSize,
+        number: numberedArrowCounter,
+        id: generateId()
+      };
+      
+      // Add normalized coordinates if video reference is available
+      if (videoRef?.current) {
+        const layout = getContainLayout(videoRef.current);
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        
+        if (canvasRect) {
+          // Convert start point to normalized coordinates
+          const startClientX = startPoint.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+          const startClientY = startPoint.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+          const { vx: startVx, vy: startVy } = clientToVideoXY(startClientX, startClientY, layout);
+          const { nx: startNx, ny: startNy } = videoToNorm(startVx, startVy, layout);
+          
+          // Convert end point to normalized coordinates
+          const endClientX = coords.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+          const endClientY = coords.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+          const { vx: endVx, vy: endVy } = clientToVideoXY(endClientX, endClientY, layout);
+          const { nx: endNx, ny: endNy } = videoToNorm(endVx, endVy, layout);
+          
+          // Add normalized coordinates
+          annotationData.nStartX = startNx;
+          annotationData.nStartY = startNy;
+          annotationData.nEndX = endNx;
+          annotationData.nEndY = endNy;
+          annotationData.vW = layout.vW;
+          annotationData.vH = layout.vH;
+        }
+      }
+      
+      // Increment the counter for the next numbered arrow
+      setNumberedArrowCounter(prev => prev + 1);
       
       // Add normalized coordinates if video reference is available
       if (videoRef?.current) {
@@ -912,6 +1003,15 @@ export function AnnotationCanvas({
             title="Arrow"
           >
             ➡️
+          </Button>
+          <Button
+            variant={currentTool === 'numbered-arrow' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setCurrentTool('numbered-arrow')}
+            className="flex items-center justify-center"
+            title={`Numbered Arrow (${numberedArrowCounter})`}
+          >
+            ➡️🔢
           </Button>
           <Button
             variant={currentTool === 'circle' ? 'default' : 'outline'}
