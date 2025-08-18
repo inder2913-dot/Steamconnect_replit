@@ -15,6 +15,70 @@ const activeSessions: Map<string, {
   estimatedDuration?: string;
 }> = new Map();
 
+// In-memory storage for completed sessions (in production, this would be in a database)
+const sessionHistory: Array<{
+  id: string;
+  pin: string;
+  agentId: string;
+  agentName: string;
+  agentEmail: string;
+  userConnected: boolean;
+  duration: number;
+  startTime: string;
+  endTime: string;
+  status: 'completed' | 'cancelled';
+  annotationsCount: number;
+  recording?: string;
+}> = [];
+
+// Add some sample completed sessions for demo purposes
+sessionHistory.push(
+  {
+    id: 'session-sample-1',
+    pin: '123456',
+    agentId: '2',
+    agentName: 'Support Agent',
+    agentEmail: 'agent@hexaware.com',
+    userConnected: true,
+    duration: 1847, // 30m 47s
+    startTime: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+    endTime: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000 + 1847000).toISOString(),
+    status: 'completed',
+    annotationsCount: 12,
+    recording: 'recording-123456.webm'
+  },
+  {
+    id: 'session-sample-2',
+    pin: '789012',
+    agentId: '1',
+    agentName: 'Admin User',
+    agentEmail: 'admin@hexaware.com',
+    userConnected: true,
+    duration: 2150, // 35m 50s
+    startTime: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+    endTime: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000 + 2150000).toISOString(),
+    status: 'completed',
+    annotationsCount: 8,
+    recording: 'recording-789012.webm'
+  },
+  {
+    id: 'session-sample-3',
+    pin: '345678',
+    agentId: '2',
+    agentName: 'Support Agent',
+    agentEmail: 'agent@hexaware.com',
+    userConnected: false,
+    duration: 425, // 7m 5s (user disconnected early)
+    startTime: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(), // 12 hours ago
+    endTime: new Date(Date.now() - 12 * 60 * 60 * 1000 + 425000).toISOString(),
+    status: 'cancelled',
+    annotationsCount: 3
+  }
+);
+
+// Track last login times for agents (in production, this would be in database)
+const agentLastLogin = new Map<string, string>();
+
 // Auto-cleanup expired sessions every 5 minutes
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
 setInterval(() => {
@@ -127,6 +191,9 @@ export function registerRoutes(app: Express): Server {
         console.log('Password comparison failed');
         return res.status(401).json({ message: 'Invalid credentials' });
       }
+      
+      // Track last login
+      agentLastLogin.set(user.id, new Date().toISOString());
       
       // Generate JWT token
       const token = jwt.sign(
@@ -619,6 +686,27 @@ export function registerRoutes(app: Express): Server {
         console.log('🔴 Broadcasting session-ended to all sockets');
         io.emit('session-ended');
         
+        // Store session in history before deleting
+        const sessionData = activeSessions.get(sessionPin);
+        if (sessionData) {
+          const endTime = new Date();
+          const duration = Math.floor((endTime.getTime() - sessionData.createdAt.getTime()) / 1000);
+          
+          sessionHistory.push({
+            id: `session-${sessionPin}-${Date.now()}`,
+            pin: sessionPin,
+            agentId: sessionData.hostSocketId,
+            agentName: 'Agent', // Would get from user lookup in real app
+            agentEmail: 'agent@hexaware.com', // Would get from user lookup
+            userConnected: true, // Assume true if session ended normally
+            duration: duration,
+            startTime: sessionData.createdAt.toISOString(),
+            endTime: endTime.toISOString(),
+            status: 'completed',
+            annotationsCount: sessionData.annotations?.length || 0
+          });
+        }
+        
         // Clean up session from active sessions
         activeSessions.delete(sessionPin);
         
@@ -657,6 +745,28 @@ export function registerRoutes(app: Express): Server {
           const room = io.sockets.adapter.rooms.get(roomName);
           if (!room || room.size === 0) {
             console.log(`Session ${sessionPin} is empty after leave, cleaning up`);
+            
+            // Store session in history before deleting
+            const sessionData = activeSessions.get(sessionPin);
+            if (sessionData) {
+              const endTime = new Date();
+              const duration = Math.floor((endTime.getTime() - sessionData.createdAt.getTime()) / 1000);
+              
+              sessionHistory.push({
+                id: `session-${sessionPin}-${Date.now()}`,
+                pin: sessionPin,
+                agentId: sessionData.hostSocketId,
+                agentName: 'Agent',
+                agentEmail: 'agent@hexaware.com',
+                userConnected: true,
+                duration: duration,
+                startTime: sessionData.createdAt.toISOString(),
+                endTime: endTime.toISOString(),
+                status: 'completed',
+                annotationsCount: sessionData.annotations?.length || 0
+              });
+            }
+            
             activeSessions.delete(sessionPin);
             // Emit session-ended to anyone still connected
             io.to(roomName).emit('session-ended');
@@ -778,16 +888,21 @@ export function registerRoutes(app: Express): Server {
   
   // Get all agents
   app.get('/api/admin/agents', requireAdmin, (req, res) => {
-    const agentsWithStats = users.map(user => ({
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      status: 'active',
-      lastLogin: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      sessionsCount: Math.floor(Math.random() * 50)
-    }));
+    const agentsWithStats = users.map(user => {
+      // Count sessions for this agent from history
+      const agentSessions = sessionHistory.filter(session => session.agentId === user.id);
+      
+      return {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        status: 'active', // In real implementation, this would be stored per user
+        lastLogin: agentLastLogin.get(user.id) || 'Never',
+        createdAt: new Date().toISOString(), // This would be stored when user was created
+        sessionsCount: agentSessions.length
+      };
+    });
     
     res.json(agentsWithStats);
   });
@@ -838,21 +953,26 @@ export function registerRoutes(app: Express): Server {
 
   // Get session reports
   app.get('/api/admin/sessions', requireAdmin, (req, res) => {
-    const mockSessions = Array.from({ length: 15 }, (_, i) => ({
-      id: `session-${i + 1}`,
-      pin: String(Math.floor(100000 + Math.random() * 900000)),
-      agentId: users[Math.floor(Math.random() * users.length)].id,
-      agentName: users[Math.floor(Math.random() * users.length)].name,
-      userConnected: Math.random() > 0.3,
-      duration: Math.floor(Math.random() * 3600),
-      startTime: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
-      endTime: Math.random() > 0.2 ? new Date().toISOString() : undefined,
-      status: ['active', 'completed', 'cancelled'][Math.floor(Math.random() * 3)],
-      annotationsCount: Math.floor(Math.random() * 20),
-      recording: Math.random() > 0.7 ? `recording-${i + 1}.webm` : undefined
+    // Get real active sessions
+    const realSessions = Array.from(activeSessions.entries()).map(([pin, data]) => ({
+      id: `session-${pin}`,
+      pin: pin,
+      agentId: data.hostSocketId || 'unknown',
+      agentName: 'Active Agent', // In real implementation, we'd store agent info with session
+      userConnected: true,
+      duration: Math.floor((new Date().getTime() - data.createdAt.getTime()) / 1000),
+      startTime: data.createdAt.toISOString(),
+      endTime: undefined, // Active session
+      status: 'active' as const,
+      annotationsCount: data.annotations?.length || 0,
+      recording: undefined // Would be implemented with actual recording system
     }));
     
-    res.json(mockSessions);
+    // Get completed sessions from history
+    const completedSessions = sessionHistory.slice(-20); // Last 20 sessions
+    
+    const allSessions = [...realSessions, ...completedSessions];
+    res.json(allSessions);
   });
 
   return httpServer;
