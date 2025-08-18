@@ -471,12 +471,15 @@ export default function UserPortal() {
                   {/* Annotation overlay - agent annotations appear here */}
                   <div className="absolute inset-0 pointer-events-none">
                     <canvas 
-                      width={800}
-                      height={600}
                       className="w-full h-full"
                       style={{ zIndex: 10 }}
                       ref={(canvas) => {
                         if (canvas) {
+                          // Set canvas dimensions to match the actual display size
+                          const rect = canvas.getBoundingClientRect();
+                          canvas.width = rect.width;
+                          canvas.height = rect.height;
+                          
                           console.log('User: Setting up annotation canvas');
                           
                           // Global clear function
@@ -499,45 +502,58 @@ export default function UserPortal() {
                               return;
                             }
                             
-                            // Draw annotations from agent
+                            // Calculate scaling factors from agent canvas (800x600) to user canvas
+                            const scaleX = canvas.width / 800;
+                            const scaleY = canvas.height / 600;
+                            
+                            // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
-                            ctx.lineWidth = data.size || 3;
+                            ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
                             ctx.lineCap = 'round';
                             ctx.lineJoin = 'round';
                             
                             // Handle different annotation types
                             if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
+                              const scaleX = canvas.width / 800;
+                              const scaleY = canvas.height / 600;
                               ctx.beginPath();
                               data.points.forEach((point: any, i: number) => {
-                                const x = (point.x / 1920) * canvas.width;
-                                const y = (point.y / 1080) * canvas.height;
+                                const x = point.x * scaleX;
+                                const y = point.y * scaleY;
                                 if (i === 0) ctx.moveTo(x, y);
                                 else ctx.lineTo(x, y);
                               });
                               ctx.stroke();
                               console.log('User: Drew pen/highlighter with', data.points.length, 'points');
                             } else if (data.type === 'circle' && data.center && data.radius) {
-                              const centerX = (data.center.x / 1920) * canvas.width;
-                              const centerY = (data.center.y / 1080) * canvas.height;
-                              const radius = (data.radius / 1920) * canvas.width; // Scale radius proportionally
+                              const scaleX = canvas.width / 800;
+                              const scaleY = canvas.height / 600;
+                              const centerX = data.center.x * scaleX;
+                              const centerY = data.center.y * scaleY;
+                              // Use uniform scaling for radius to maintain circle shape
+                              const radius = data.radius * Math.min(scaleX, scaleY);
                               ctx.beginPath();
                               ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
                               ctx.stroke();
                               console.log('User: Drew circle at', centerX, centerY, 'with radius', radius);
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-                              const startX = (data.startPoint.x / 1920) * canvas.width;
-                              const startY = (data.startPoint.y / 1080) * canvas.height;
-                              const width = (data.width / 1920) * canvas.width;
-                              const height = (data.height / 1080) * canvas.height;
+                              const scaleX = canvas.width / 800;
+                              const scaleY = canvas.height / 600;
+                              const startX = data.startPoint.x * scaleX;
+                              const startY = data.startPoint.y * scaleY;
+                              const width = data.width * scaleX;
+                              const height = data.height * scaleY;
                               ctx.beginPath();
                               ctx.rect(startX, startY, width, height);
                               ctx.stroke();
                               console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
                             } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
-                              const startX = (data.startPoint.x / 1920) * canvas.width;
-                              const startY = (data.startPoint.y / 1080) * canvas.height;
-                              const endX = (data.endPoint.x / 1920) * canvas.width;
-                              const endY = (data.endPoint.y / 1080) * canvas.height;
+                              const scaleX = canvas.width / 800;
+                              const scaleY = canvas.height / 600;
+                              const startX = data.startPoint.x * scaleX;
+                              const startY = data.startPoint.y * scaleY;
+                              const endX = data.endPoint.x * scaleX;
+                              const endY = data.endPoint.y * scaleY;
                               
                               // Draw arrow line
                               ctx.beginPath();
@@ -547,7 +563,7 @@ export default function UserPortal() {
                               
                               // Draw arrowhead
                               const angle = Math.atan2(endY - startY, endX - startX);
-                              const headLength = 20;
+                              const headLength = 20 * Math.min(scaleX, scaleY);
                               
                               ctx.beginPath();
                               ctx.moveTo(endX, endY);
