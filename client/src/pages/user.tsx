@@ -22,7 +22,7 @@ export default function UserPortal() {
   const [sessionTimer, setSessionTimer] = useState('00:00');
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [isAudioMuted, setIsAudioMuted] = useState(true); // Start muted by default
+  const [isAudioMuted, setIsAudioMuted] = useState(false); // Start unmuted for communication
   const [isFrozen, setIsFrozen] = useState(false);
   const [currentCamera, setCurrentCamera] = useState<'front' | 'back'>('front'); // Default to front camera
   const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
@@ -303,6 +303,15 @@ export default function UserPortal() {
       // Start local stream via WebRTC hook with current camera mode
       await startLocalStream(currentCamera);
       console.log('User: WebRTC stream started');
+      
+      // Ensure audio is properly enabled since we start unmuted
+      if (localStream) {
+        const audioTrack = localStream.getAudioTracks()[0];
+        if (audioTrack) {
+          audioTrack.enabled = !isAudioMuted;
+          console.log('🎙️ User: Audio track set to', audioTrack.enabled ? 'enabled' : 'disabled');
+        }
+      }
       
       // Join session via Socket
       if (socket && currentSession) {
