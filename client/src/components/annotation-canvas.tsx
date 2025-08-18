@@ -687,7 +687,11 @@ export function AnnotationCanvas({
       return;
     }
 
+    console.log('🔍 DEBUG: handlePointerUp reached, currentTool:', currentTool);
+    console.log('🔍 DEBUG: currentPath length:', currentPath.length);
+    
     if (currentTool === 'pen' || currentTool === 'highlighter') {
+      console.log('🔍 DEBUG: Pen tool detected, creating annotation data');
       annotationData = {
         type: currentTool,
         points: [...currentPath, coords],
