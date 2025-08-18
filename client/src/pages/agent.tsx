@@ -157,7 +157,6 @@ export default function AdminPortal() {
     socket.on('user-joined', (data) => {
       console.log('Agent: User joined session');
       setIsVideoSessionActive(true);
-      setSessionState('active');
       toast({
         title: 'User Connected',
         description: 'User has joined the session successfully.'
@@ -507,37 +506,13 @@ export default function AdminPortal() {
               </CardContent>
             </Card>
 
-            {/* Session PIN Display / Active Sessions */}
+            {/* Active Sessions List */}
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle>
-                  {currentSession ? 'Waiting for User' : 'Active Sessions'}
-                </CardTitle>
+                <CardTitle>Active Sessions</CardTitle>
               </CardHeader>
               <CardContent>
-                {currentSession ? (
-                  <div className="text-center py-8">
-                    <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                      <i className="fas fa-clock text-primary text-2xl"></i>
-                    </div>
-                    <h3 className="text-xl font-semibold mb-2">Waiting for User</h3>
-                    <p className="text-muted-foreground mb-6">Session PIN has been created. Share this PIN with the user to start the video session.</p>
-                    
-                    <div className="bg-muted/50 border-2 border-dashed border-primary/20 rounded-lg p-6 mb-4">
-                      <div className="text-sm font-medium text-muted-foreground mb-2">Session PIN</div>
-                      <div className="text-4xl font-bold text-primary mb-2 font-mono tracking-wider">{currentSession.pin}</div>
-                      <div className="text-sm text-muted-foreground">User can enter this PIN to join the session</div>
-                    </div>
-                    
-                    <Button 
-                      variant="outline" 
-                      onClick={handleEndSession}
-                      className="w-full"
-                    >
-                      Cancel Session
-                    </Button>
-                  </div>
-                ) : activeSessions.length === 0 ? (
+                {activeSessions.length === 0 ? (
                   <p className="text-gray-500 text-center py-8">No active sessions</p>
                 ) : (
                   <div className="space-y-3">
