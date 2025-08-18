@@ -37,6 +37,8 @@ setInterval(() => {
       if (!room || room.size === 0) {
         console.log(`Auto-cleaning inactive session ${pin} (no connections)`);
         activeSessions.delete(pin);
+        // Notify all clients that sessions list has been updated
+        io.emit('sessions-updated');
       }
     });
   }
@@ -468,6 +470,8 @@ export function registerRoutes(app: Express): Server {
             activeSessions.delete(sessionPin);
             // Emit session-ended to anyone still connected
             io.to(roomName).emit('session-ended');
+            // Notify all clients that sessions list has been updated
+            io.emit('sessions-updated');
           }
         }, 100); // Small delay to ensure proper cleanup
       }
@@ -502,6 +506,8 @@ export function registerRoutes(app: Express): Server {
             activeSessions.delete(sessionPin);
             // Emit session-ended to anyone still connected
             io.to(roomName).emit('session-ended');
+            // Notify all clients that sessions list has been updated
+            io.emit('sessions-updated');
           } else {
             // Update last activity even if session isn't empty
             const sessionData = activeSessions.get(sessionPin);

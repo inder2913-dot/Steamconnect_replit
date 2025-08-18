@@ -174,10 +174,20 @@ export default function AdminPortal() {
       setSessionState('lobby');
       setCurrentSession(null);
       cleanup(); // Clean up WebRTC connections
+      
+      // Invalidate sessions query to refresh the dashboard
+      queryClient.invalidateQueries({ queryKey: ['/api/sessions'] });
+      
       toast({
         title: 'Session Ended',
         description: 'Session has been terminated. You have been returned to the dashboard.'
       });
+    });
+
+    // Listen for session list updates
+    socket.on('sessions-updated', () => {
+      console.log('Agent: Sessions list updated');
+      queryClient.invalidateQueries({ queryKey: ['/api/sessions'] });
     });
 
     socket.on('clear-annotations', () => {
@@ -193,6 +203,7 @@ export default function AdminPortal() {
       socket.off('user-left');
       socket.off('session-ended');
       socket.off('clear-annotations');
+      socket.off('sessions-updated');
     };
   }, [socket, cleanup]);
 
