@@ -3,6 +3,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useWebRTC } from '@/hooks/use-webrtc.ts';
@@ -25,6 +26,7 @@ export default function AdminPortal() {
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
+  const [videoZoom, setVideoZoom] = useState(100); // Zoom percentage: 50% to 200%
   
   const { toast } = useToast();
 
@@ -643,13 +645,58 @@ export default function AdminPortal() {
                               ❄️ Screen Frozen
                             </Badge>
                           )}
+                          {videoZoom !== 100 && (
+                            <Badge variant="outline" className="bg-blue-50">
+                              🔍 {videoZoom}%
+                            </Badge>
+                          )}
                         </div>
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="p-2">
                       {remoteStream ? (
-                        <div className="flex justify-center items-center">
-                          <div className="relative overflow-hidden rounded-lg">
+                        <div className="space-y-4">
+                          {/* Video Zoom Controls */}
+                          <div className="flex items-center space-x-4 bg-gray-50 p-3 rounded-lg">
+                            <label className="text-sm font-medium text-gray-700 min-w-0">
+                              Video Zoom:
+                            </label>
+                            <div className="flex items-center space-x-2 flex-1">
+                              <span className="text-xs text-gray-500">50%</span>
+                              <Slider
+                                value={[videoZoom]}
+                                onValueChange={(value: number[]) => setVideoZoom(value[0])}
+                                min={50}
+                                max={200}
+                                step={10}
+                                className="flex-1"
+                                data-testid="slider-video-zoom"
+                              />
+                              <span className="text-xs text-gray-500">200%</span>
+                              <span className="text-sm font-medium text-gray-700 min-w-0">
+                                {videoZoom}%
+                              </span>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setVideoZoom(100)}
+                                className="text-xs"
+                                data-testid="button-reset-zoom"
+                              >
+                                Reset
+                              </Button>
+                            </div>
+                          </div>
+                          
+                          <div className="flex justify-center items-center">
+                            <div 
+                              className="relative overflow-hidden rounded-lg"
+                              style={{
+                                transform: `scale(${videoZoom / 100})`,
+                                transformOrigin: 'center',
+                                transition: 'transform 0.2s ease-in-out'
+                              }}
+                            >
                             {/* Fullscreen Toggle Button */}
                             <Button
                               variant="outline"
@@ -721,6 +768,7 @@ export default function AdminPortal() {
                               onClearCanvas={handleClearAnnotations}
                               isFrozen={isFrozen}
                             />
+                            </div>
                           </div>
                         </div>
                       ) : (
