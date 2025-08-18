@@ -428,76 +428,14 @@ export default function AdminPortal() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Dashboard Header */}
         <div className="mb-8 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className="w-12 h-12 hexaware-gradient rounded-xl flex items-center justify-center shadow-sm">
-              <i className="fas fa-eye text-white text-lg"></i>
-            </div>
-            <div>
-              <h2 className="hexaware-logo-text text-3xl text-foreground">AugVue</h2>
-              <p className="hexaware-subtitle">Professional Remote Assistance Platform • Powered by Hexaware</p>
-            </div>
+          <div>
+            <h1 className="hexaware-logo-text text-4xl text-foreground mb-2">AugVue</h1>
+            <h2 className="hexaware-hero-text text-xl text-foreground">Agent Portal</h2>
           </div>
           <ThemeToggle />
         </div>
 
-        {/* Quick Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Active Sessions</p>
-                  <p className="text-2xl font-bold text-gray-900">{activeSessions.length}</p>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                  <i className="fas fa-video text-primary"></i>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Connection Quality</p>
-                  <p className="text-2xl font-bold text-gray-900">Good</p>
-                </div>
-                <div className="w-12 h-12 bg-green-500/10 rounded-lg flex items-center justify-center">
-                  <i className="fas fa-signal text-green-500"></i>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Current Session</p>
-                  <p className="text-2xl font-bold text-gray-900">{sessionTimer}</p>
-                </div>
-                <div className="w-12 h-12 bg-blue-500/10 rounded-lg flex items-center justify-center">
-                  <i className="fas fa-clock text-blue-500"></i>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Status</p>
-                  <p className="text-2xl font-bold text-gray-900">{isConnected ? 'Online' : 'Offline'}</p>
-                </div>
-                <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${isConnected ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
-                  <i className={`fas fa-check ${isConnected ? 'text-green-500' : 'text-red-500'}`}></i>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+
 
         {/* Session State Management */}
         {sessionState === 'lobby' && (
@@ -879,6 +817,11 @@ export default function AdminPortal() {
             </CardContent>
           </Card>
         )}
+
+        {/* Footer */}
+        <div className="mt-16 text-center">
+          <p className="hexaware-subtitle">Professional Remote Assistance Platform • Powered by Hexaware</p>
+        </div>
       </div>
     </div>
   );
