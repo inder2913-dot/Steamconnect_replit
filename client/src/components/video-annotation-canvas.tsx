@@ -268,7 +268,7 @@ export function VideoAnnotationCanvas({
           
           // Draw arrowhead
           const angle = Math.atan2(end.y - start.y, end.x - start.x);
-          const headLength = 20 * pixelRatio;
+          const headLength = 20 * (window.devicePixelRatio || 1);
           
           ctx.beginPath();
           ctx.moveTo(end.x, end.y);
@@ -288,7 +288,7 @@ export function VideoAnnotationCanvas({
       // Draw current path being drawn (real-time feedback for pen/highlighter)
       if (currentPath.length > 1) {
         ctx.strokeStyle = currentColor;
-        ctx.lineWidth = brushSize * pixelRatio;
+        ctx.lineWidth = brushSize * (window.devicePixelRatio || 1);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         
@@ -304,7 +304,7 @@ export function VideoAnnotationCanvas({
       // Draw current preview shape being drawn
       if (currentPreview) {
         ctx.strokeStyle = currentPreview.color || currentColor;
-        ctx.lineWidth = (currentPreview.size || brushSize) * pixelRatio;
+        ctx.lineWidth = (currentPreview.size || brushSize) * (window.devicePixelRatio || 1);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
@@ -333,7 +333,7 @@ export function VideoAnnotationCanvas({
           
           // Draw arrowhead
           const angle = Math.atan2(end.y - start.y, end.x - start.x);
-          const headLength = 20 * pixelRatio;
+          const headLength = 20 * (window.devicePixelRatio || 1);
           
           ctx.beginPath();
           ctx.moveTo(end.x, end.y);
