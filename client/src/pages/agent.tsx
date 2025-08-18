@@ -123,9 +123,10 @@ export default function AdminPortal() {
         description: `Session PIN: ${session.pin}. Share this with the user.`
       });
       
-      // Join session via Socket
+      // Join session via Socket as host
       if (socket) {
-        socket.emit('host-session', session.pin);
+        console.log('Agent: Joining session as host with PIN:', session.pin);
+        socket.emit('join-as-host', session.pin);
       }
     },
     onError: (error: any) => {
@@ -671,7 +672,7 @@ export default function AdminPortal() {
                                     const aspectRatio = video.videoWidth / video.videoHeight;
                                     const container = video.parentElement;
                                     if (container) {
-                                      const maxHeight = Math.min(window.innerHeight * 0.7, 600);
+                                      const maxHeight = Math.min(window.innerHeight * 0.8, 800);
                                       const calculatedWidth = maxHeight * aspectRatio;
                                       
                                       container.style.height = `${maxHeight}px`;
@@ -691,6 +692,18 @@ export default function AdminPortal() {
                                   };
 
                                   video.addEventListener('loadedmetadata', updateVideoDimensions, { once: true });
+                                  
+                                  // Also send video dimensions to user for coordinate mapping
+                                  video.addEventListener('loadedmetadata', () => {
+                                    if (socket && currentSession) {
+                                      console.log('Agent: Sending video dimensions to user:', video.videoWidth, 'x', video.videoHeight);
+                                      socket.emit('video-dimensions', {
+                                        sessionId: currentSession.pin,
+                                        width: video.videoWidth,
+                                        height: video.videoHeight
+                                      });
+                                    }
+                                  }, { once: true });
                                 }
                               }}
                               autoPlay
@@ -706,8 +719,8 @@ export default function AdminPortal() {
                             
                             {/* Annotation Canvas Overlay */}
                             <AnnotationCanvas
-                              width={800}
-                              height={600}
+                              width={1920}
+                              height={1440}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
@@ -743,8 +756,8 @@ export default function AdminPortal() {
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (
                         <AnnotationCanvas
-                          width={800}
-                          height={600}
+                          width={1920}
+                          height={1440}
                           isAdmin={true}
                           onAnnotation={handleAnnotation}
                           toolsOnly={true}
