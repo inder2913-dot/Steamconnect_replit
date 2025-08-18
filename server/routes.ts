@@ -432,12 +432,34 @@ export function registerRoutes(app: Express): Server {
 
     // End session (only host can do this)
     socket.on('end-session', (data) => {
+      console.log('🔴 SERVER: end-session event received', data);
+      console.log('🔴 Socket role:', socket.data.role);
+      console.log('🔴 Socket session pin:', socket.data.sessionPin);
+      
       const sessionPin = data?.sessionId || socket.data.sessionPin;
+      console.log('🔴 Determined session pin:', sessionPin);
+      
       if (sessionPin && socket.data.role === 'host') {
-        console.log(`Host ending session ${sessionPin}`);
+        console.log(`🔴 HOST ENDING SESSION ${sessionPin}`);
+        
+        // Check who's in the room before ending
+        const roomName = `session-${sessionPin}`;
+        const room = io.sockets.adapter.rooms.get(roomName);
+        console.log(`🔴 Room ${roomName} has ${room?.size || 0} members`);
+        if (room) {
+          room.forEach(socketId => {
+            const memberSocket = io.sockets.sockets.get(socketId);
+            console.log(`🔴 Room member: ${socketId}, role: ${memberSocket?.data?.role}`);
+          });
+        }
         
         // Notify all users in session that it's ended
-        io.to(`session-${sessionPin}`).emit('session-ended');
+        console.log(`🔴 Emitting session-ended to room: ${roomName}`);
+        io.to(roomName).emit('session-ended');
+        
+        // Also emit to all connected sockets as backup
+        console.log('🔴 Broadcasting session-ended to all sockets');
+        io.emit('session-ended');
         
         // Clean up session from active sessions
         activeSessions.delete(sessionPin);
@@ -445,7 +467,11 @@ export function registerRoutes(app: Express): Server {
         // Notify all clients that sessions list has been updated
         io.emit('sessions-updated');
         
-        console.log(`Session ${sessionPin} ended by host and removed from active sessions`);
+        console.log(`🔴 Session ${sessionPin} ended by host and removed from active sessions`);
+      } else {
+        console.log('🔴 Session end rejected - missing session pin or not host');
+        console.log('🔴 Session pin exists:', !!sessionPin);
+        console.log('🔴 Is host:', socket.data.role === 'host');
       }
     });
 

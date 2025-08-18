@@ -377,13 +377,16 @@ export default function AdminPortal() {
   };
 
   const handleEndSession = () => {
-    console.log('Agent: Ending session and cleaning up...');
+    console.log('🔴 AGENT: Ending session and cleaning up...');
+    console.log('🔴 Current session:', currentSession);
+    console.log('🔴 Socket exists:', !!socket);
     
     // Cleanup WebRTC peer connection and streams
     cleanup();
     
     // Notify server about ending session
     if (currentSession && socket) {
+      console.log('🔴 AGENT: Emitting end-session event with session ID:', currentSession.pin);
       socket.emit('end-session', {
         sessionId: currentSession.pin
       });
@@ -392,6 +395,8 @@ export default function AdminPortal() {
       socket.off('sender-joined');
       socket.off('offer');
       socket.off('ice-candidate');
+    } else {
+      console.log('🔴 AGENT: Cannot end session - missing currentSession or socket');
     }
     
     // Reset session state
@@ -406,7 +411,7 @@ export default function AdminPortal() {
       variant: 'default'
     });
     
-    console.log('Agent: Session ended and cleaned up');
+    console.log('🔴 AGENT: Session ended and cleaned up');
   };
 
   return (

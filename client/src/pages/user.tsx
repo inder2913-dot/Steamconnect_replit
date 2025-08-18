@@ -59,7 +59,8 @@ export default function UserPortal() {
       return;
     }
 
-    console.log('User: Setting up socket event listeners');
+    console.log('🔵 USER: Setting up socket event listeners');
+    console.log('🔵 USER: Socket ID:', socket.id);
 
     const handleAnnotationDraw = (data: any) => {
       console.log('User: ===== SOCKET ANNOTATION RECEIVED =====');
