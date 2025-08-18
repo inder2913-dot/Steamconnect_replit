@@ -64,6 +64,8 @@ export function VideoAnnotationCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [currentPath, setCurrentPath] = useState<{x: number, y: number}[]>([]);
+  const [startPoint, setStartPoint] = useState<{x: number, y: number} | null>(null);
+  const [currentPreview, setCurrentPreview] = useState<AnnotationData | null>(null);
 
   // Convert canvas coordinates to normalized coordinates (0-1)
   const canvasToNormalized = useCallback((clientX: number, clientY: number): {x: number, y: number} => {
@@ -95,33 +97,100 @@ export function VideoAnnotationCanvas({
     
     setIsDrawing(true);
     const point = canvasToNormalized(e.clientX, e.clientY);
-    setCurrentPath([point]);
-  }, [isInteractive, onAnnotationAdd, canvasToNormalized]);
+    
+    if (currentTool === 'pen' || currentTool === 'highlighter') {
+      setCurrentPath([point]);
+    } else {
+      setStartPoint(point);
+      setCurrentPreview(null);
+    }
+  }, [isInteractive, onAnnotationAdd, canvasToNormalized, currentTool]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     if (!isDrawing || !isInteractive) return;
     
     const point = canvasToNormalized(e.clientX, e.clientY);
-    setCurrentPath(prev => [...prev, point]);
-  }, [isDrawing, isInteractive, canvasToNormalized]);
+    
+    if (currentTool === 'pen' || currentTool === 'highlighter') {
+      setCurrentPath(prev => [...prev, point]);
+    } else if (startPoint) {
+      // Create preview for shapes
+      const id = `preview-${Date.now()}`;
+      let preview: AnnotationData;
+      
+      if (currentTool === 'circle') {
+        const radius = Math.sqrt(Math.pow(point.x - startPoint.x, 2) + Math.pow(point.y - startPoint.y, 2));
+        preview = {
+          id,
+          type: 'circle',
+          center: startPoint,
+          radius,
+          color: currentColor,
+          size: brushSize
+        };
+      } else if (currentTool === 'square') {
+        const width = Math.abs(point.x - startPoint.x);
+        const height = Math.abs(point.y - startPoint.y);
+        preview = {
+          id,
+          type: 'square',
+          startPoint: {
+            x: Math.min(startPoint.x, point.x),
+            y: Math.min(startPoint.y, point.y)
+          },
+          width,
+          height,
+          color: currentColor,
+          size: brushSize
+        };
+      } else if (currentTool === 'arrow') {
+        preview = {
+          id,
+          type: 'arrow',
+          startPoint: startPoint,
+          endPoint: point,
+          color: currentColor,
+          size: brushSize
+        };
+      } else {
+        return;
+      }
+      
+      setCurrentPreview(preview);
+    }
+  }, [isDrawing, isInteractive, canvasToNormalized, currentTool, startPoint, currentColor, brushSize]);
 
   const handleMouseUp = useCallback(() => {
-    if (!isDrawing || !onAnnotationAdd || currentPath.length === 0) return;
+    if (!isDrawing || !onAnnotationAdd) return;
     
     setIsDrawing(false);
     
-    // Create annotation with normalized coordinates
-    const annotation: AnnotationData = {
-      id: `annotation-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      type: currentTool === 'pen' ? 'pen' : currentTool === 'highlighter' ? 'highlighter' : 'pen',
-      points: currentPath,
-      color: currentColor,
-      size: brushSize
-    };
+    let annotation: AnnotationData | null = null;
     
-    onAnnotationAdd(annotation);
-    setCurrentPath([]);
-  }, [isDrawing, onAnnotationAdd, currentPath, currentTool, currentColor, brushSize]);
+    if (currentTool === 'pen' || currentTool === 'highlighter') {
+      if (currentPath.length === 0) return;
+      annotation = {
+        id: `annotation-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        type: currentTool,
+        points: currentPath,
+        color: currentColor,
+        size: brushSize
+      };
+      setCurrentPath([]);
+    } else if (currentPreview) {
+      annotation = {
+        ...currentPreview,
+        id: `annotation-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+      };
+      setCurrentPreview(null);
+    }
+    
+    setStartPoint(null);
+    
+    if (annotation) {
+      onAnnotationAdd(annotation);
+    }
+  }, [isDrawing, onAnnotationAdd, currentPath, currentPreview, currentTool, currentColor, brushSize]);
 
   // Keep canvas sized to the video element and HiDPI-safe
   const resizeCanvas = useCallback(() => {
@@ -177,16 +246,46 @@ export function VideoAnnotationCanvas({
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.stroke();
         }
+        // Handle squares with normalized coordinates
+        else if (annotation.type === 'square' && annotation.startPoint && annotation.width && annotation.height) {
+          const { x, y } = normToCanvas(annotation.startPoint.x, annotation.startPoint.y, layout);
+          const w = annotation.width * layout.vW * layout.scale;
+          const h = annotation.height * layout.vH * layout.scale;
+          ctx.beginPath();
+          ctx.rect(x, y, w, h);
+          ctx.stroke();
+        }
+        // Handle arrows with normalized coordinates
+        else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
+          const start = normToCanvas(annotation.startPoint.x, annotation.startPoint.y, layout);
+          const end = normToCanvas(annotation.endPoint.x, annotation.endPoint.y, layout);
+          
+          // Draw arrow line
+          ctx.beginPath();
+          ctx.moveTo(start.x, start.y);
+          ctx.lineTo(end.x, end.y);
+          ctx.stroke();
+          
+          // Draw arrowhead
+          const angle = Math.atan2(end.y - start.y, end.x - start.x);
+          const headLength = 20 * pixelRatio;
+          
+          ctx.beginPath();
+          ctx.moveTo(end.x, end.y);
+          ctx.lineTo(end.x - headLength * Math.cos(angle - Math.PI / 6), end.y - headLength * Math.sin(angle - Math.PI / 6));
+          ctx.moveTo(end.x, end.y);
+          ctx.lineTo(end.x - headLength * Math.cos(angle + Math.PI / 6), end.y - headLength * Math.sin(angle + Math.PI / 6));
+          ctx.stroke();
+        }
         // Fallback to legacy pixel coordinates for backward compatibility
         else if (annotation.type === 'circle' && annotation.center && annotation.radius) {
           ctx.beginPath();
           ctx.arc(annotation.center.x, annotation.center.y, annotation.radius, 0, Math.PI * 2);
           ctx.stroke();
         }
-        // Add support for other annotation types here...
       });
 
-      // Draw current path being drawn (real-time feedback)
+      // Draw current path being drawn (real-time feedback for pen/highlighter)
       if (currentPath.length > 1) {
         ctx.strokeStyle = currentColor;
         ctx.lineWidth = brushSize * pixelRatio;
@@ -200,6 +299,49 @@ export function VideoAnnotationCanvas({
           else ctx.lineTo(x, y);
         });
         ctx.stroke();
+      }
+
+      // Draw current preview shape being drawn
+      if (currentPreview) {
+        ctx.strokeStyle = currentPreview.color || currentColor;
+        ctx.lineWidth = (currentPreview.size || brushSize) * pixelRatio;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (currentPreview.type === 'circle' && currentPreview.center && currentPreview.radius) {
+          const { x, y } = normToCanvas(currentPreview.center.x, currentPreview.center.y, layout);
+          const r = currentPreview.radius * layout.vW * layout.scale;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (currentPreview.type === 'square' && currentPreview.startPoint && currentPreview.width && currentPreview.height) {
+          const { x, y } = normToCanvas(currentPreview.startPoint.x, currentPreview.startPoint.y, layout);
+          const w = currentPreview.width * layout.vW * layout.scale;
+          const h = currentPreview.height * layout.vH * layout.scale;
+          ctx.beginPath();
+          ctx.rect(x, y, w, h);
+          ctx.stroke();
+        } else if (currentPreview.type === 'arrow' && currentPreview.startPoint && currentPreview.endPoint) {
+          const start = normToCanvas(currentPreview.startPoint.x, currentPreview.startPoint.y, layout);
+          const end = normToCanvas(currentPreview.endPoint.x, currentPreview.endPoint.y, layout);
+          
+          // Draw arrow line
+          ctx.beginPath();
+          ctx.moveTo(start.x, start.y);
+          ctx.lineTo(end.x, end.y);
+          ctx.stroke();
+          
+          // Draw arrowhead
+          const angle = Math.atan2(end.y - start.y, end.x - start.x);
+          const headLength = 20 * pixelRatio;
+          
+          ctx.beginPath();
+          ctx.moveTo(end.x, end.y);
+          ctx.lineTo(end.x - headLength * Math.cos(angle - Math.PI / 6), end.y - headLength * Math.sin(angle - Math.PI / 6));
+          ctx.moveTo(end.x, end.y);
+          ctx.lineTo(end.x - headLength * Math.cos(angle + Math.PI / 6), end.y - headLength * Math.sin(angle + Math.PI / 6));
+          ctx.stroke();
+        }
       }
     } catch (error) {
       console.warn('Error drawing annotations:', error);
@@ -235,10 +377,10 @@ export function VideoAnnotationCanvas({
     };
   }, [videoRef, resizeCanvas, draw]);
 
-  // Re-draw when annotations or current path change
+  // Re-draw when annotations, current path, or preview change
   useEffect(() => {
     draw();
-  }, [annotations, currentPath, draw]);
+  }, [annotations, currentPath, currentPreview, draw]);
 
   return (
     <canvas
