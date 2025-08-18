@@ -688,6 +688,7 @@ export function AnnotationCanvas({
     }
 
     if (currentTool === 'pen' || currentTool === 'highlighter') {
+      console.log(`🔍 ${currentTool.toUpperCase()} TOOL: Creating annotation in stopDrawing`);
       annotationData = {
         type: currentTool,
         points: [...currentPath, coords],
@@ -700,6 +701,7 @@ export function AnnotationCanvas({
       if (videoRef?.current) {
         const layout = getContainLayout(videoRef.current);
         const canvasRect = canvasRef.current?.getBoundingClientRect();
+        console.log(`🔍 ${currentTool.toUpperCase()} TOOL: Layout and canvas available for normalization`);
         
         if (canvasRect) {
           // Convert all points to normalized coordinates
@@ -711,6 +713,7 @@ export function AnnotationCanvas({
             return { x: point.x, y: point.y, nx, ny };
           });
           
+          console.log(`🔍 ${currentTool.toUpperCase()} TOOL: Normalized points:`, normalizedPoints);
           annotationData.points = normalizedPoints;
           annotationData.vW = layout.vW;
           annotationData.vH = layout.vH;
