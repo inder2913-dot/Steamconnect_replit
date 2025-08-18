@@ -468,6 +468,7 @@ export function AnnotationCanvas({
           const endPos = normToCanvas(annotation.nEndX, annotation.nEndY, layout);
           
           if (annotation.type === 'numbered-arrow' && annotation.number) {
+            console.log('🎯 RENDERING NUMBERED ARROW:', annotation.number, startPos, endPos);
             drawNumberedArrowPreview(ctx, startPos, endPos, annotation.number);
           } else {
             drawArrowPreview(ctx, startPos, endPos);
@@ -525,6 +526,7 @@ export function AnnotationCanvas({
       } else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
         drawArrowPreview(ctx, annotation.startPoint, annotation.endPoint);
       } else if (annotation.type === 'numbered-arrow' && annotation.startPoint && annotation.endPoint && annotation.number) {
+        console.log('🎯 FALLBACK NUMBERED ARROW:', annotation.number, annotation.startPoint, annotation.endPoint);
         drawNumberedArrowPreview(ctx, annotation.startPoint, annotation.endPoint, annotation.number);
       } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
         ctx.font = `${annotation.fontSize}px Arial`;
@@ -701,6 +703,8 @@ export function AnnotationCanvas({
           ctx.stroke();
         } else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
           drawArrowPreview(ctx, annotation.startPoint, annotation.endPoint);
+        } else if (annotation.type === 'numbered-arrow' && annotation.startPoint && annotation.endPoint && annotation.number) {
+          drawNumberedArrowPreview(ctx, annotation.startPoint, annotation.endPoint, annotation.number);
         } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
           ctx.font = `${annotation.fontSize}px Arial`;
           ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
