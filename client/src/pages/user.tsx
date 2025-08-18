@@ -496,7 +496,7 @@ export default function UserPortal() {
               </div>
               <div>
                 <h1 className="hexaware-logo-text text-2xl text-foreground">AugVue</h1>
-                <p className="hexaware-subtitle text-xs">Powered by Hexaware</p>
+                <p className="hexaware-subtitle text-xs">A Hexaware Product</p>
               </div>
             </div>
             <ThemeToggle />

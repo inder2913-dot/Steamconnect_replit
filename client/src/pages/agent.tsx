@@ -434,7 +434,7 @@ export default function AdminPortal() {
             </div>
             <div>
               <h1 className="hexaware-logo-text text-4xl text-foreground mb-1">AugVue</h1>
-              <p className="hexaware-subtitle text-sm">Powered by Hexaware</p>
+              <p className="hexaware-subtitle text-sm">A Hexaware Product</p>
             </div>
           </div>
           <ThemeToggle />
@@ -831,7 +831,7 @@ export default function AdminPortal() {
 
         {/* Footer */}
         <div className="mt-16 text-center">
-          <p className="hexaware-subtitle">Professional Remote Assistance Platform • Powered by Hexaware</p>
+          <p className="hexaware-subtitle">Professional Remote Assistance Platform • A Hexaware Product</p>
         </div>
       </div>
     </div>
