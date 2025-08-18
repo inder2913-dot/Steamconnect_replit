@@ -106,13 +106,68 @@ export function VideoAnnotationCanvas({
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.stroke();
         }
+        // Pen and highlighter with coordinate scaling
+        else if ((annotation.type === 'pen' || annotation.type === 'highlighter') && annotation.points) {
+          if (annotation.points.length > 0) {
+            ctx.beginPath();
+            annotation.points.forEach((point, i) => {
+              // Scale coordinates based on video layout
+              const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
+              const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
+              const x = layout.dx + (point.x * scaleX);
+              const y = layout.dy + (point.y * scaleY);
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
+        }
+        // Square with coordinate scaling
+        else if (annotation.type === 'square' && annotation.startPoint && annotation.width != null && annotation.height != null) {
+          // Scale coordinates based on video layout
+          const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
+          const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
+          const x = layout.dx + (annotation.startPoint.x * scaleX);
+          const y = layout.dy + (annotation.startPoint.y * scaleY);
+          const width = annotation.width * scaleX;
+          const height = annotation.height * scaleY;
+          ctx.beginPath();
+          ctx.rect(x, y, width, height);
+          ctx.stroke();
+        }
+        // Arrow with coordinate scaling
+        else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
+          // Scale coordinates based on video layout
+          const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
+          const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
+          const startX = layout.dx + (annotation.startPoint.x * scaleX);
+          const startY = layout.dy + (annotation.startPoint.y * scaleY);
+          const endX = layout.dx + (annotation.endPoint.x * scaleX);
+          const endY = layout.dy + (annotation.endPoint.y * scaleY);
+          
+          // Draw arrow line
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+          
+          // Draw arrowhead
+          const angle = Math.atan2(endY - startY, endX - startX);
+          const headLength = 15; // Fixed size for arrowhead
+          
+          ctx.beginPath();
+          ctx.moveTo(endX, endY);
+          ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
+          ctx.moveTo(endX, endY);
+          ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
+          ctx.stroke();
+        }
         // Fallback to legacy pixel coordinates for backward compatibility
         else if (annotation.type === 'circle' && annotation.center && annotation.radius) {
           ctx.beginPath();
           ctx.arc(annotation.center.x, annotation.center.y, annotation.radius, 0, Math.PI * 2);
           ctx.stroke();
         }
-        // Add support for other annotation types here...
       });
     } catch (error) {
       console.warn('Error drawing annotations:', error);
