@@ -1359,11 +1359,11 @@ export function AnnotationCanvas({
                   ? 'bg-blue-700 text-white shadow-lg' 
                   : 'bg-blue-600 text-white hover:bg-blue-700'
               )}
-              title={`Numbered Arrow (${numberedArrowCounter})`}
+              title="Number Arrow"
             >
               <NumberedArrowIcon />
             </button>
-            <span className="text-xs text-gray-600">Numbered</span>
+            <span className="text-xs text-gray-600">Number Arrow</span>
           </div>
           <div className="flex flex-col items-center gap-2">
             <button
@@ -1471,7 +1471,7 @@ export function AnnotationCanvas({
             >
               <RotateCcw size={18} />
             </button>
-            <span className="text-xs text-gray-600">Clear</span>
+            <span className="text-xs text-gray-600">Clear Annotations</span>
           </div>
           
           <div className="flex flex-col items-center gap-2">
