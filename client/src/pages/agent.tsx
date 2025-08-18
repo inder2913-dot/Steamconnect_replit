@@ -435,7 +435,6 @@ export default function AdminPortal() {
             <div>
               <h1 className="hexaware-logo-text text-4xl text-foreground mb-1">AugVue</h1>
               <p className="hexaware-subtitle text-sm">Powered by Hexaware</p>
-              <h2 className="hexaware-hero-text text-xl text-foreground mt-1">Agent Portal</h2>
             </div>
           </div>
           <ThemeToggle />
@@ -443,6 +442,11 @@ export default function AdminPortal() {
 
         {/* Divider */}
         <div className="border-b border-border mb-8"></div>
+
+        {/* Page Title */}
+        <div className="mb-6">
+          <h2 className="hexaware-hero-text text-xl text-foreground">Agent Portal</h2>
+        </div>
 
         {/* Session State Management */}
         {sessionState === 'lobby' && (
