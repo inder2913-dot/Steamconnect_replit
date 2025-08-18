@@ -58,14 +58,14 @@ const users = [
     id: '1',
     email: 'admin@hexaware.com',
     name: 'Admin User',
-    password: '$2a$10$rOjLHjfNlJZx4y5qGN8bH.WfOqXQx1QKl6R6jM8j7G5L8wKj9D7Km', // password: admin123
+    password: '$2b$10$/F3Pn94pPhhEBiCdCb/p4u8snWj9btrwMP1GPQj0Q9GmOmYE695R2', // password: admin123
     role: 'admin'
   },
   {
     id: '2',
     email: 'agent@hexaware.com',
     name: 'Support Agent',
-    password: '$2a$10$rOjLHjfNlJZx4y5qGN8bH.WfOqXQx1QKl6R6jM8j7G5L8wKj9D7Km', // password: admin123
+    password: '$2b$10$/F3Pn94pPhhEBiCdCb/p4u8snWj9btrwMP1GPQj0Q9GmOmYE695R2', // password: admin123
     role: 'agent'
   }
 ];
