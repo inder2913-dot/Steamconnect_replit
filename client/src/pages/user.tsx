@@ -154,7 +154,7 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
-    // Single annotation handler - handles all annotation types
+    // Single annotation handler with proper coordinate scaling
     socket.on('annotation-draw', (data) => {
       console.log('🎯 ANNOTATION RECEIVED:', data.type, data);
       
@@ -174,45 +174,71 @@ export default function UserPortal() {
         return;
       }
       
+      // COORDINATE MAPPING: Agent canvas is 180x320, User canvas is 600x800
+      const AGENT_WIDTH = 180;
+      const AGENT_HEIGHT = 320;
+      const USER_WIDTH = 600;
+      const USER_HEIGHT = 800;
+      
+      const scaleX = USER_WIDTH / AGENT_WIDTH;   // 600/180 = 3.333
+      const scaleY = USER_HEIGHT / AGENT_HEIGHT; // 800/320 = 2.5
+      
+      console.log(`🔢 COORDINATE SCALING: ${AGENT_WIDTH}x${AGENT_HEIGHT} → ${USER_WIDTH}x${USER_HEIGHT}`);
+      console.log(`🔢 Scale factors: X=${scaleX.toFixed(3)}, Y=${scaleY.toFixed(3)}`);
+      
       // Set drawing style
       ctx.strokeStyle = data.color || '#EF4444';
       ctx.fillStyle = data.color || '#EF4444';
-      ctx.lineWidth = data.size || 3;
+      ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       
-      // Draw annotation directly using agent coordinates (1:1 mapping)
+      // Draw annotation with coordinate scaling
       if (data.type === 'circle' && data.center) {
+        const centerX = data.center.x * scaleX;
+        const centerY = data.center.y * scaleY;
+        const radius = data.radius * Math.min(scaleX, scaleY);
+        
         ctx.beginPath();
-        ctx.arc(data.center.x, data.center.y, data.radius || 20, 0, 2 * Math.PI);
+        ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
         ctx.stroke();
-        console.log('✅ Circle drawn at:', data.center.x, data.center.y);
+        console.log(`✅ Circle: Agent(${data.center.x.toFixed(1)},${data.center.y.toFixed(1)}) → User(${centerX.toFixed(1)},${centerY.toFixed(1)})`);
       } else if (data.type === 'smart-highlight' && data.startPoint && data.width && data.height) {
+        const startX = data.startPoint.x * scaleX;
+        const startY = data.startPoint.y * scaleY;
+        const width = data.width * scaleX;
+        const height = data.height * scaleY;
+        
         // Smart Highlight
         ctx.fillStyle = (data.color || '#EF4444') + '40';
-        ctx.fillRect(data.startPoint.x, data.startPoint.y, data.width, data.height);
+        ctx.fillRect(startX, startY, width, height);
         ctx.strokeStyle = data.color || '#EF4444';
-        ctx.lineWidth = (data.size || 3) * 2;
+        ctx.lineWidth = (data.size || 3) * 2 * Math.min(scaleX, scaleY);
         ctx.shadowColor = data.color || '#EF4444';
         ctx.shadowBlur = 15;
         ctx.beginPath();
-        ctx.rect(data.startPoint.x, data.startPoint.y, data.width, data.height);
+        ctx.rect(startX, startY, width, height);
         ctx.stroke();
         ctx.shadowColor = 'transparent';
         ctx.shadowBlur = 0;
-        console.log('✅ Smart highlight drawn');
+        console.log(`✅ Smart Highlight: Agent(${data.startPoint.x.toFixed(1)},${data.startPoint.y.toFixed(1)}) → User(${startX.toFixed(1)},${startY.toFixed(1)})`);
       } else if (data.type === 'zoom-area' && data.startPoint && data.width && data.height) {
+        const startX = data.startPoint.x * scaleX;
+        const startY = data.startPoint.y * scaleY;
+        const width = data.width * scaleX;
+        const height = data.height * scaleY;
+        
         // Zoom Area
         ctx.strokeStyle = data.color || '#EF4444';
-        ctx.lineWidth = data.size || 3;
+        ctx.lineWidth = data.size * Math.min(scaleX, scaleY);
         ctx.setLineDash([5, 5]);
         ctx.beginPath();
-        ctx.rect(data.startPoint.x, data.startPoint.y, data.width, data.height);
+        ctx.rect(startX, startY, width, height);
         ctx.stroke();
         ctx.setLineDash([]);
-        console.log('✅ Zoom area drawn');
+        console.log(`✅ Zoom Area: Agent(${data.startPoint.x.toFixed(1)},${data.startPoint.y.toFixed(1)}) → User(${startX.toFixed(1)},${startY.toFixed(1)})`);
       }
-      // Add other annotation types as needed...
+      // Add other annotation types with scaling as needed...
     });
 
 
