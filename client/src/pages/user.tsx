@@ -441,11 +441,6 @@ export default function UserPortal() {
       
       setScreenState('active-session');
       setConnectionStatus('connected');
-      
-      toast({
-        title: 'Connected Successfully',
-        description: 'You are now connected to the support session.'
-      });
     } catch (error: any) {
       console.error('Camera permission error:', error);
       
