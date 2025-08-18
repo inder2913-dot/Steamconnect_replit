@@ -16,19 +16,41 @@ export default function LoginPage() {
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
-      return apiRequest('POST', '/api/auth/login', credentials);
-    },
-    onSuccess: (data) => {
-      // Store auth token
-      localStorage.setItem('agent_token', data.token);
-      localStorage.setItem('agent_user', JSON.stringify(data.user));
-      
-      toast({
-        title: 'Login Successful',
-        description: `Welcome back, ${data.user.name}!`
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(credentials),
       });
       
-      setLocation('/agent');
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Login failed');
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data: any) => {
+      // Store auth token
+      if (data && data.token && data.user) {
+        localStorage.setItem('agent_token', data.token);
+        localStorage.setItem('agent_user', JSON.stringify(data.user));
+        
+        toast({
+          title: 'Login Successful',
+          description: `Welcome back, ${data.user.name || 'Agent'}!`
+        });
+        
+        setLocation('/agent');
+      } else {
+        console.error('Invalid login response:', data);
+        toast({
+          title: 'Login Error',
+          description: 'Invalid response from server',
+          variant: 'destructive'
+        });
+      }
     },
     onError: (error: any) => {
       toast({
@@ -41,11 +63,17 @@ export default function LoginPage() {
 
   const samlLoginMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest('GET', '/api/auth/saml/login');
+      const response = await fetch('/api/auth/saml/login');
+      if (!response.ok) {
+        throw new Error('SAML login failed');
+      }
+      return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: (data: any) => {
       // Redirect to SAML provider
-      window.location.href = data.redirectUrl;
+      if (data && data.redirectUrl) {
+        window.location.href = data.redirectUrl;
+      }
     },
     onError: (error: any) => {
       toast({

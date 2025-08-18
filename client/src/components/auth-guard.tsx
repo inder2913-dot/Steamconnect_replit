@@ -72,7 +72,7 @@ export function AuthGuard({ children, requireAuth = true }: AuthGuardProps) {
 }
 
 export function useAuth() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState<any>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
