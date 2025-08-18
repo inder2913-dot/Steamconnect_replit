@@ -174,19 +174,16 @@ export default function UserPortal() {
         return;
       }
       
-      // COORDINATE MAPPING: Scale from agent canvas to user screen
-      const dimensions = (window as any).userCanvasDimensions;
-      if (!dimensions) {
-        console.error('❌ Canvas dimensions not available for coordinate mapping');
-        return;
-      }
+      // COORDINATE MAPPING: Fixed scale from Agent 180x320 to User 600x800
+      const AGENT_WIDTH = 180;
+      const AGENT_HEIGHT = 320;
+      const USER_WIDTH = 600;
+      const USER_HEIGHT = 800;
       
-      const scaleX = dimensions.width / dimensions.agentWidth;
-      const scaleY = dimensions.height / dimensions.agentHeight;
+      const scaleX = USER_WIDTH / AGENT_WIDTH;   // 600/180 = 3.333
+      const scaleY = USER_HEIGHT / AGENT_HEIGHT; // 800/320 = 2.5
       
-      console.log(`🔢 COORDINATE MAPPING:`);
-      console.log(`🔢 Agent: ${dimensions.agentWidth}x${dimensions.agentHeight}`);
-      console.log(`🔢 User: ${dimensions.width}x${dimensions.height}`);
+      console.log(`🔢 COORDINATE MAPPING: ${AGENT_WIDTH}x${AGENT_HEIGHT} → ${USER_WIDTH}x${USER_HEIGHT}`);
       console.log(`🔢 Scale factors: X=${scaleX.toFixed(3)}, Y=${scaleY.toFixed(3)}`);
       console.log(`🔢 Original data:`, data);
       
@@ -673,21 +670,20 @@ export default function UserPortal() {
                       }}
                       ref={(canvas) => {
                         if (canvas) {
-                          // Set canvas to match the actual display size for proper scaling
-                          const rect = canvas.getBoundingClientRect();
-                          canvas.width = rect.width;
-                          canvas.height = rect.height;
+                          // Use fixed dimensions that match the working coordinate system
+                          canvas.width = 600;
+                          canvas.height = 800;
                           
-                          console.log('User: Canvas setup for coordinate mapping');
+                          console.log('User: Canvas setup with fixed dimensions for coordinate mapping');
                           console.log('User: Canvas internal size:', canvas.width, 'x', canvas.height);
-                          console.log('User: Canvas display size:', rect.width, 'x', rect.height);
                           console.log('User: Agent canvas size: 180x320');
+                          console.log('User: Scale factors: X=3.333, Y=2.5');
                           
                           // Store canvas reference and dimensions for coordinate mapping
                           (window as any).userCanvasElement = canvas;
                           (window as any).userCanvasDimensions = {
-                            width: canvas.width,
-                            height: canvas.height,
+                            width: 600,
+                            height: 800,
                             agentWidth: 180,
                             agentHeight: 320
                           };
