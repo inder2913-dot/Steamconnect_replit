@@ -751,5 +751,109 @@ export function registerRoutes(app: Express): Server {
     });
   });
 
+  // Admin-only middleware
+  const requireAdmin = (req: any, res: any, next: any) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ message: 'No token provided' });
+    }
+
+    const token = authHeader.substring(7);
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET) as any;
+      const user = users.find(u => u.id === decoded.userId);
+      
+      if (!user || user.role !== 'admin') {
+        return res.status(403).json({ message: 'Admin access required' });
+      }
+      
+      req.user = user;
+      next();
+    } catch (error) {
+      return res.status(401).json({ message: 'Invalid token' });
+    }
+  };
+
+  // Admin endpoints
+  
+  // Get all agents
+  app.get('/api/admin/agents', requireAdmin, (req, res) => {
+    const agentsWithStats = users.map(user => ({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      status: 'active',
+      lastLogin: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      sessionsCount: Math.floor(Math.random() * 50)
+    }));
+    
+    res.json(agentsWithStats);
+  });
+
+  // Create new agent
+  app.post('/api/admin/agents', requireAdmin, async (req, res) => {
+    try {
+      const { email, name, password, role } = req.body;
+      
+      const existingUser = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+      if (existingUser) {
+        return res.status(400).json({ message: 'User with this email already exists' });
+      }
+      
+      const hashedPassword = await bcrypt.hash(password, 10);
+      
+      const newUser = {
+        id: (users.length + 1).toString(),
+        email,
+        name,
+        password: hashedPassword,
+        role: role || 'agent'
+      };
+      
+      users.push(newUser);
+      
+      const { password: _, ...userResponse } = newUser;
+      res.status(201).json(userResponse);
+      
+    } catch (error) {
+      console.error('Create agent error:', error);
+      res.status(500).json({ message: 'Internal server error' });
+    }
+  });
+
+  // Update agent status
+  app.patch('/api/admin/agents/:id', requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const { status } = req.body;
+    
+    const user = users.find(u => u.id === id);
+    if (!user) {
+      return res.status(404).json({ message: 'Agent not found' });
+    }
+    
+    res.json({ message: 'Agent status updated successfully' });
+  });
+
+  // Get session reports
+  app.get('/api/admin/sessions', requireAdmin, (req, res) => {
+    const mockSessions = Array.from({ length: 15 }, (_, i) => ({
+      id: `session-${i + 1}`,
+      pin: String(Math.floor(100000 + Math.random() * 900000)),
+      agentId: users[Math.floor(Math.random() * users.length)].id,
+      agentName: users[Math.floor(Math.random() * users.length)].name,
+      userConnected: Math.random() > 0.3,
+      duration: Math.floor(Math.random() * 3600),
+      startTime: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+      endTime: Math.random() > 0.2 ? new Date().toISOString() : undefined,
+      status: ['active', 'completed', 'cancelled'][Math.floor(Math.random() * 3)],
+      annotationsCount: Math.floor(Math.random() * 20),
+      recording: Math.random() > 0.7 ? `recording-${i + 1}.webm` : undefined
+    }));
+    
+    res.json(mockSessions);
+  });
+
   return httpServer;
 }

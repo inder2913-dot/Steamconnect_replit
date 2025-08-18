@@ -47,8 +47,12 @@ export default function LoginPage() {
         
         console.log('Redirecting to /agent...');
         
-        // Force navigation using window.location
-        window.location.href = '/agent';
+        // Force navigation - go to admin if admin, otherwise agent portal
+        if (data.user.role === 'admin') {
+          window.location.href = '/admin';
+        } else {
+          window.location.href = '/agent';
+        }
       } else {
         console.error('Invalid login response:', data);
         toast({

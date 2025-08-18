@@ -10,6 +10,7 @@ import { Camera, AlertCircle, CheckCircle } from "lucide-react";
 import AdminPortal from "@/pages/agent";
 import UserPortal from "@/pages/user";
 import LoginPage from "@/pages/login";
+import AdminDashboard from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 import { AuthGuard } from "@/components/auth-guard";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -94,6 +95,11 @@ Stream details:
             <Route path="/agent">
               <AuthGuard requireAuth={true}>
                 <AdminPortal />
+              </AuthGuard>
+            </Route>
+            <Route path="/admin">
+              <AuthGuard requireAuth={true}>
+                <AdminDashboard />
               </AuthGuard>
             </Route>
             <Route path="/user">

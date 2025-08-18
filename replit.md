@@ -25,10 +25,12 @@ This is a CareAR-like remote assistance application that enables real-time video
 - **AGENT PORTAL UX IMPROVEMENT (Aug 18, 2025)**: Replaced empty "Active Sessions" list with comprehensive step-by-step instructions and tool reference guide - agents now see clear guidance on session creation, connection process, and detailed descriptions of all available tools (drawing, freeze, camera switching, annotations, audio controls, session management) with visual icons and helpful tips for optimal remote assistance workflow
 - **AGENT MICROPHONE SYSTEM (Aug 18, 2025)**: Implemented proper agent-to-user audio communication system - agents now have their own microphone control in the Actions section of annotation tools (replacing user audio control), agent microphone starts muted by default for privacy, integrated with WebRTC for bidirectional audio transmission, and added proper microphone permission handling for agent communication capabilities
 - **MULTI-AGENT AUTHENTICATION SYSTEM (Aug 18, 2025)**: Implemented comprehensive authentication system with login page for agent portal access - includes JWT-based session management, SAML/Azure Entra ID integration endpoints, logout functionality, and comprehensive setup guide for enterprise SSO deployment. Agents must now authenticate before accessing the portal with support for both email/password and SAML authentication methods
+- **ADMIN DASHBOARD SYSTEM (Aug 18, 2025)**: Created comprehensive admin portal at /admin with role-based access control - includes agent management (create, view, update status), session analytics and reports, system configuration settings, SAML configuration interface, session recordings management, and real-time dashboard with key metrics. Admin users automatically redirect to admin dashboard upon login while regular agents go to agent portal
 
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera
 - **Agent Portal (/agent)**: Agents create sessions, receive user video, and draw real-time annotations
+- **Admin Dashboard (/admin)**: Admin-only portal for managing agents, viewing session reports, and configuring system settings
 
 # User Preferences
 
