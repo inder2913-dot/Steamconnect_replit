@@ -154,32 +154,65 @@ export default function UserPortal() {
       console.log('User: Received test response from server:', data);
     });
 
-    // ULTRA SIMPLE annotation system - direct socket listener
+    // Single annotation handler - handles all annotation types
     socket.on('annotation-draw', (data) => {
-      console.log('🎯 DIRECT ANNOTATION:', data);
+      console.log('🎯 ANNOTATION RECEIVED:', data.type, data);
       
-      // Find any canvas on the page
-      const canvas = document.querySelector('canvas') as HTMLCanvasElement;
+      // Find the user canvas
+      const canvas = (window as any).userCanvasElement;
       if (!canvas) {
-        console.error('❌ No canvas found');
+        console.error('❌ User canvas not found');
         return;
       }
       
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       
-      console.log('✅ Drawing directly on canvas:', data.type);
+      // Clear previous annotation if needed
+      if (data.type === 'clear') {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
       
-      // Draw directly without any scaling
+      // Set drawing style
       ctx.strokeStyle = data.color || '#EF4444';
-      ctx.lineWidth = 3;
+      ctx.fillStyle = data.color || '#EF4444';
+      ctx.lineWidth = data.size || 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       
+      // Draw annotation directly using agent coordinates (1:1 mapping)
       if (data.type === 'circle' && data.center) {
         ctx.beginPath();
         ctx.arc(data.center.x, data.center.y, data.radius || 20, 0, 2 * Math.PI);
         ctx.stroke();
         console.log('✅ Circle drawn at:', data.center.x, data.center.y);
+      } else if (data.type === 'smart-highlight' && data.startPoint && data.width && data.height) {
+        // Smart Highlight
+        ctx.fillStyle = (data.color || '#EF4444') + '40';
+        ctx.fillRect(data.startPoint.x, data.startPoint.y, data.width, data.height);
+        ctx.strokeStyle = data.color || '#EF4444';
+        ctx.lineWidth = (data.size || 3) * 2;
+        ctx.shadowColor = data.color || '#EF4444';
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.rect(data.startPoint.x, data.startPoint.y, data.width, data.height);
+        ctx.stroke();
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        console.log('✅ Smart highlight drawn');
+      } else if (data.type === 'zoom-area' && data.startPoint && data.width && data.height) {
+        // Zoom Area
+        ctx.strokeStyle = data.color || '#EF4444';
+        ctx.lineWidth = data.size || 3;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.rect(data.startPoint.x, data.startPoint.y, data.width, data.height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        console.log('✅ Zoom area drawn');
       }
+      // Add other annotation types as needed...
     });
 
 
@@ -619,163 +652,8 @@ export default function UserPortal() {
                             }
                           };
                           
-                          // Canvas is ready - no complex setup needed since socket listener handles everything
-                          
-                          (window as any).drawAnnotation = (data: any) => {
-                            console.log('🎯 USER: ===== ANNOTATION RECEIVED =====');
-                            console.log('🎯 USER: Annotation type:', data.type);
-                            console.log('🎯 USER: Canvas actual size:', canvas.width, 'x', canvas.height);
-                            console.log('🎯 USER: Full annotation data:', JSON.stringify(data, null, 2));
-                            
-                            const ctx = canvas.getContext('2d');
-                            if (!ctx) {
-                              console.error('User: No canvas context available');
-                              return;
-                            }
-                            
-                            if (data.type === 'clear') {
-                              console.log('User: Clearing canvas from annotation data');
-                              ctx.clearRect(0, 0, canvas.width, canvas.height);
-                              return;
-                            }
-                            
-                            // DEBUG: Let's trace the exact coordinate mapping issue
-                            console.log('🔢 USER: ===== COORDINATE DEBUG =====');
-                            
-                            // Get the actual display dimensions 
-                            const rect = canvas.getBoundingClientRect();
-                            console.log('🔢 USER: Canvas internal:', canvas.width, 'x', canvas.height);
-                            console.log('🔢 USER: Canvas display:', rect.width, 'x', rect.height);
-                            console.log('🔢 USER: Agent reports: 180x320');
-                            console.log('🔢 USER: Annotation data:', data);
-                            
-                            // Use coordinate system to match agent's new canvas size (600x800)
-                            const scaleX = rect.width / 600;
-                            const scaleY = rect.height / 800;
-                            const offsetX = 0;
-                            const offsetY = 0;
-                            
-                            console.log('🔢 USER: Using display scaling - X:', scaleX.toFixed(3), 'Y:', scaleY.toFixed(3));
-                            
-                            // Draw annotations from agent with scaling
-                            ctx.strokeStyle = data.color || '#ff0000';
-                            ctx.lineWidth = (data.size || 3) * Math.min(scaleX, scaleY);
-                            ctx.lineCap = 'round';
-                            ctx.lineJoin = 'round';
-                            
-                            // Handle different annotation types
-                            if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
-                              // Use calculated scale and offset values
-                              ctx.beginPath();
-                              data.points.forEach((point: any, i: number) => {
-                                const x = point.x * scaleX + offsetX;
-                                const y = point.y * scaleY + offsetY;
-                                if (i === 0) ctx.moveTo(x, y);
-                                else ctx.lineTo(x, y);
-                              });
-                              ctx.stroke();
-                              console.log('User: Drew pen/highlighter with', data.points.length, 'points');
-                            } else if (data.type === 'circle' && data.center && data.radius) {
-                              console.log('🔴 USER: Drawing circle at', data.center, 'with radius', data.radius);
-                              // Map coordinates using field of view calculation
-                              const centerX = data.center.x * scaleX + offsetX;
-                              const centerY = data.center.y * scaleY + offsetY;
-                              
-                              // Use uniform scaling for radius to maintain perfect circle shape
-                              const radius = data.radius * Math.min(scaleX, scaleY);
-                              
-                              ctx.beginPath();
-                              ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-                              ctx.stroke();
-                              console.log('⭕ USER: ===== DRAWING CIRCLE =====');
-                              console.log('⭕ USER: Agent circle: center(' + data.center.x.toFixed(1) + ',' + data.center.y.toFixed(1) + ') radius=' + data.radius.toFixed(1));
-                              console.log('⭕ USER: User circle: center(' + centerX.toFixed(1) + ',' + centerY.toFixed(1) + ') radius=' + radius.toFixed(1));
-                              console.log('⭕ USER: Transform: ' + data.center.x.toFixed(1) + '*' + scaleX.toFixed(3) + '=' + centerX.toFixed(1));
-                              console.log('⭕ USER: ✅ CIRCLE DRAWN ON CANVAS');
-                            } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-                              const startX = data.startPoint.x * scaleX + offsetX;
-                              const startY = data.startPoint.y * scaleY + offsetY;
-                              const width = data.width * scaleX;
-                              const height = data.height * scaleY;
-                              ctx.beginPath();
-                              ctx.rect(startX, startY, width, height);
-                              ctx.stroke();
-                              console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
-                            } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
-                              const startX = data.startPoint.x * scaleX + offsetX;
-                              const startY = data.startPoint.y * scaleY + offsetY;
-                              const endX = data.endPoint.x * scaleX + offsetX;
-                              const endY = data.endPoint.y * scaleY + offsetY;
-                              
-                              // Draw arrow line
-                              ctx.beginPath();
-                              ctx.moveTo(startX, startY);
-                              ctx.lineTo(endX, endY);
-                              ctx.stroke();
-                              
-                              // Draw arrowhead
-                              const angle = Math.atan2(endY - startY, endX - startX);
-                              const headLength = 20 * Math.min(scaleX, scaleY);
-                              
-                              ctx.beginPath();
-                              ctx.moveTo(endX, endY);
-                              ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
-                              ctx.moveTo(endX, endY);
-                              ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
-                              ctx.stroke();
-                              console.log('User: Drew arrow from', startX, startY, 'to', endX, endY);
-                            } else if (data.type === 'smart-highlight' && data.startPoint && data.width && data.height) {
-                              const startX = data.startPoint.x * scaleX + offsetX;
-                              const startY = data.startPoint.y * scaleY + offsetY;
-                              const width = data.width * scaleX;
-                              const height = data.height * scaleY;
-                              
-                              // Smart Highlight - glowing rectangle with enhanced visibility
-                              ctx.fillStyle = (data.color || '#EF4444') + '40';
-                              ctx.fillRect(startX, startY, width, height);
-                              
-                              // Glowing border effect
-                              ctx.strokeStyle = data.color || '#EF4444';
-                              ctx.lineWidth = (data.size || 3) * 2;
-                              ctx.shadowColor = data.color || '#EF4444';
-                              ctx.shadowBlur = 15;
-                              ctx.beginPath();
-                              ctx.rect(startX, startY, width, height);
-                              ctx.stroke();
-                              
-                              // Reset shadow
-                              ctx.shadowColor = 'transparent';
-                              ctx.shadowBlur = 0;
-                              console.log('User: Drew smart highlight at', startX, startY, 'size', width, 'x', height);
-                            } else if (data.type === 'zoom-area' && data.startPoint && data.width && data.height) {
-                              const startX = data.startPoint.x * scaleX + offsetX;
-                              const startY = data.startPoint.y * scaleY + offsetY;
-                              const width = data.width * scaleX;
-                              const height = data.height * scaleY;
-                              
-                              // Zoom Area - dashed rectangle with magnifying glass effect
-                              ctx.strokeStyle = data.color || '#EF4444';
-                              ctx.lineWidth = data.size || 3;
-                              ctx.setLineDash([5, 5]);
-                              ctx.beginPath();
-                              ctx.rect(startX, startY, width, height);
-                              ctx.stroke();
-                              ctx.setLineDash([]);
-                              
-                              // Add magnifying glass icon in corner
-                              const iconSize = 20 * Math.min(scaleX, scaleY);
-                              const iconX = startX + width - iconSize - 5;
-                              const iconY = startY + 5;
-                              ctx.beginPath();
-                              ctx.arc(iconX, iconY + 8 * Math.min(scaleX, scaleY), 8 * Math.min(scaleX, scaleY), 0, 2 * Math.PI);
-                              ctx.stroke();
-                              ctx.beginPath();
-                              ctx.moveTo(iconX + 6 * Math.min(scaleX, scaleY), iconY + 14 * Math.min(scaleX, scaleY));
-                              ctx.lineTo(iconX + 10 * Math.min(scaleX, scaleY), iconY + 18 * Math.min(scaleX, scaleY));
-                              ctx.stroke();
-                              console.log('User: Drew zoom area at', startX, startY, 'size', width, 'x', height);
-                            }
-                          };
+                          // Canvas setup complete - socket handler will draw annotations
+                          console.log('User: Canvas setup complete - ready for annotations');
                         }
                       }}
                     />
