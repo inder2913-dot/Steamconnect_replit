@@ -26,7 +26,7 @@ export default function AdminPortal() {
   const [currentColor, setCurrentColor] = useState('#EF4444');
   const [brushSize, setBrushSize] = useState(3);
   const [isFrozen, setIsFrozen] = useState(false);
-  const [isAgentAudioMuted, setIsAgentAudioMuted] = useState(true); // Start muted by default
+  const [isAgentMicMuted, setIsAgentMicMuted] = useState(true); // Agent's own mic starts muted
   
   const { toast } = useToast();
 
@@ -51,10 +51,44 @@ export default function AdminPortal() {
     });
 
     // WebRTC signaling events
-    socketConnection.on('sender-joined', () => {
+    socketConnection.on('sender-joined', async () => {
       console.log('Agent: User joined as sender, joining as receiver...');
       setSessionState('active');
       setIsVideoSessionActive(true);
+      
+      // Start agent's own audio stream for communication
+      try {
+        console.log('Agent: Requesting microphone access...');
+        const agentStream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: false
+        });
+        
+        // Mute by default
+        const audioTrack = agentStream.getAudioTracks()[0];
+        if (audioTrack) {
+          audioTrack.enabled = false;
+          console.log('Agent: Microphone obtained and muted by default');
+        }
+        
+        // Store agent's audio stream globally for the toggle function
+        (window as any).agentAudioStream = agentStream;
+        
+        // Add agent audio to the WebRTC connection so user can hear agent
+        const peerConnection = createPeerConnection();
+        agentStream.getTracks().forEach((track) => {
+          console.log('Agent: Adding agent audio track to peer connection:', track.kind);
+          peerConnection.addTrack(track, agentStream);
+        });
+      } catch (error) {
+        console.error('Agent: Failed to get microphone access:', error);
+        toast({
+          title: 'Microphone Access Required',
+          description: 'Please allow microphone access to communicate with the user.',
+          variant: 'destructive'
+        });
+      }
+      
       socketConnection.emit('join-as-receiver');
     });
 
@@ -277,16 +311,23 @@ export default function AdminPortal() {
     });
   };
 
-  // Agent audio toggle function
-  const toggleAgentAudio = () => {
-    if (remoteStream) {
-      const audioTracks = remoteStream.getAudioTracks();
+  // Agent microphone toggle function for talking to user
+  const toggleAgentMic = () => {
+    const agentStream = (window as any).agentAudioStream;
+    if (agentStream) {
+      const audioTracks = agentStream.getAudioTracks();
       if (audioTracks.length > 0) {
         const audioTrack = audioTracks[0];
         audioTrack.enabled = !audioTrack.enabled;
-        setIsAgentAudioMuted(!audioTrack.enabled);
-        console.log('🎙️ Agent: User audio', audioTrack.enabled ? 'unmuted' : 'muted');
+        setIsAgentMicMuted(!audioTrack.enabled);
+        console.log('🎙️ Agent: Own microphone', audioTrack.enabled ? 'unmuted' : 'muted');
       }
+    } else {
+      toast({
+        title: 'Microphone Not Available',
+        description: 'Please refresh and allow microphone access when prompted.',
+        variant: 'destructive'
+      });
     }
   };
 
@@ -817,7 +858,6 @@ export default function AdminPortal() {
                               }}
                               autoPlay
                               playsInline
-                              muted={isAgentAudioMuted}
                               className="rounded-lg"
                               style={{
                                 objectFit: 'cover',
@@ -911,16 +951,16 @@ export default function AdminPortal() {
                 </div>
                 
                 <div className="flex items-center space-x-3">
-                  {/* Agent Audio Control */}
+                  {/* Agent Microphone Control */}
                   <Button 
-                    onClick={toggleAgentAudio}
+                    onClick={toggleAgentMic}
                     variant="secondary" 
                     size="sm"
-                    className={`${isAgentAudioMuted ? 'bg-red-500/20 text-red-600 border-red-500/30 hover:bg-red-500/30' : 'bg-green-500/20 text-green-600 border-green-500/30 hover:bg-green-500/30'}`}
-                    data-testid="button-agent-audio-toggle"
+                    className={`${isAgentMicMuted ? 'bg-red-500/20 text-red-600 border-red-500/30 hover:bg-red-500/30' : 'bg-green-500/20 text-green-600 border-green-500/30 hover:bg-green-500/30'}`}
+                    data-testid="button-agent-mic-toggle"
                   >
-                    <i className={`fas ${isAgentAudioMuted ? 'fa-volume-mute' : 'fa-volume-up'} mr-2`}></i>
-                    {isAgentAudioMuted ? 'Unmute User' : 'Mute User'}
+                    <i className={`fas ${isAgentMicMuted ? 'fa-microphone-slash' : 'fa-microphone'} mr-2`}></i>
+                    {isAgentMicMuted ? 'Unmute Mic' : 'Mute Mic'}
                   </Button>
                   
                   <Button onClick={handleEndSession} variant="destructive">
