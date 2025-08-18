@@ -296,6 +296,18 @@ export default function AdminPortal() {
           x: Math.max(0, Math.min(180, point.x)),
           y: Math.max(0, Math.min(320, point.y))
         }));
+        
+        // Add normalized coordinates if video dimensions are available
+        if (data.vW && data.vH) {
+          console.log('🔧 AGENT PEN NORMALIZATION: Adding normalized coordinates to pen points');
+          clampedData.points = clampedData.points.map((point: any) => ({
+            x: point.x,
+            y: point.y,
+            nx: point.x / (data.vW as number),
+            ny: point.y / (data.vH as number)
+          }));
+          console.log('🔧 AGENT PEN NORMALIZATION: Normalized points:', clampedData.points);
+        }
       } else if (data.type === 'square' && data.startPoint) {
         clampedData.startPoint = {
           x: Math.max(0, Math.min(180, data.startPoint.x)),
