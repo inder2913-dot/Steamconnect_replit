@@ -598,9 +598,9 @@ export default function UserPortal() {
                       }}
                       ref={(canvas) => {
                         if (canvas) {
-                          // Set canvas to larger size to match agent coordinates (from server logs: 337.5x600)
-                          canvas.width = 400;
-                          canvas.height = 600;
+                          // Set canvas to match agent's increased canvas size (600x800)
+                          canvas.width = 600;
+                          canvas.height = 800;
                           
                           console.log('User: Setting canvas to exact agent dimensions for 1:1 mapping');
                           console.log('User: Canvas size set to:', canvas.width, 'x', canvas.height);
@@ -649,9 +649,9 @@ export default function UserPortal() {
                             console.log('🔢 USER: Agent reports: 180x320');
                             console.log('🔢 USER: Annotation data:', data);
                             
-                            // Use larger coordinate system to match agent's actual canvas
-                            const scaleX = rect.width / 400;
-                            const scaleY = rect.height / 600;
+                            // Use coordinate system to match agent's new canvas size (600x800)
+                            const scaleX = rect.width / 600;
+                            const scaleY = rect.height / 800;
                             const offsetX = 0;
                             const offsetY = 0;
                             

@@ -762,8 +762,8 @@ export default function AdminPortal() {
                             
                             {/* Annotation Canvas Overlay - Fixed dimensions for consistent mapping */}
                             <AnnotationCanvas
-                              width={400}
-                              height={600}
+                              width={600}
+                              height={800}
                               isAdmin={true}
                               onAnnotation={handleAnnotation}
                               className="absolute top-0 left-0 w-full h-full pointer-events-auto z-20"
