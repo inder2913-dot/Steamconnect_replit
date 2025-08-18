@@ -284,7 +284,20 @@ export default function AdminPortal() {
         ...data,
         sessionId: currentSession.pin
       };
-      console.log('Agent: Sending annotation to session', currentSession.pin, annotationData);
+      
+      console.log('Agent: ===== SENDING ANNOTATION =====');
+      console.log('Agent: Session:', currentSession.pin);
+      console.log('Agent: Type:', data.type);
+      if (data.type === 'circle') {
+        console.log('Agent: Circle at:', data.center?.x?.toFixed(1), data.center?.y?.toFixed(1), 'radius:', data.radius?.toFixed(1));
+        console.log('Agent: Canvas coordinate space: 800x600 (fixed)');
+      } else if (data.type === 'pen' && data.points) {
+        console.log('Agent: Pen stroke with', data.points.length, 'points');
+        console.log('Agent: First point:', data.points[0]?.x?.toFixed(1), data.points[0]?.y?.toFixed(1));
+        console.log('Agent: Last point:', data.points[data.points.length-1]?.x?.toFixed(1), data.points[data.points.length-1]?.y?.toFixed(1));
+      }
+      console.log('Agent: Sending to user for coordinate transformation...');
+      
       socket.emit('annotation-draw', annotationData);
       
       // If it's a clear command, also clear the agent's canvas

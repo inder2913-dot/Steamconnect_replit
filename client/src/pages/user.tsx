@@ -532,16 +532,30 @@ export default function UserPortal() {
                       style={{ zIndex: 10 }}
                       ref={(canvas) => {
                         if (canvas) {
-                          // Set canvas dimensions to match the actual display size
+                          // CRITICAL: Set canvas dimensions to match the actual display size EXACTLY
                           const rect = canvas.getBoundingClientRect();
-                          canvas.width = rect.width;
-                          canvas.height = rect.height;
                           
-                          console.log('User: Setting up annotation canvas');
-                          console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
-                          console.log('User: Canvas display rect:', rect.width, 'x', rect.height);
-                          console.log('User: Agent size: 800x600');
-                          console.log('User: Scale factors - scaleX:', canvas.width/800, 'scaleY:', canvas.height/600);
+                          // Set high DPI canvas for crisp rendering
+                          const devicePixelRatio = window.devicePixelRatio || 1;
+                          canvas.width = rect.width * devicePixelRatio;
+                          canvas.height = rect.height * devicePixelRatio;
+                          
+                          // Scale back down for CSS display
+                          canvas.style.width = rect.width + 'px';
+                          canvas.style.height = rect.height + 'px';
+                          
+                          // Scale the drawing context
+                          const ctx = canvas.getContext('2d');
+                          if (ctx) {
+                            ctx.scale(devicePixelRatio, devicePixelRatio);
+                          }
+                          
+                          console.log('User: ===== CANVAS SETUP =====');
+                          console.log('User: Display rect:', rect.width, 'x', rect.height);
+                          console.log('User: Canvas actual:', canvas.width, 'x', canvas.height);
+                          console.log('User: Device pixel ratio:', devicePixelRatio);
+                          console.log('User: Agent fixed size: 800x600');
+                          console.log('User: Transform factors - X:', rect.width/800, 'Y:', rect.height/600);
                           
                           // Global clear function
                           (window as any).clearAnnotations = () => {
@@ -569,15 +583,23 @@ export default function UserPortal() {
                               return;
                             }
                             
-                            // Calculate scaling factors from agent canvas (800x600) to user canvas
-                            // Agent canvas is fixed at 800x600, user canvas varies by screen size
-                            const scaleX = canvas.width / 800;
-                            const scaleY = canvas.height / 600;
+                            // INTELLIGENT COORDINATE MAPPING SYSTEM
+                            // Agent draws on fixed 800x600 space, user has dynamic screen size
                             
-                            console.log('User: ===== COORDINATE TRANSFORMATION =====');
-                            console.log('User: Agent canvas: 800x600 (fixed)');
-                            console.log('User: User canvas:', canvas.width, 'x', canvas.height);
-                            console.log('User: Scale factors: scaleX =', scaleX, ', scaleY =', scaleY);
+                            // Get the actual display dimensions (not scaled canvas dimensions)
+                            const canvasRect = canvas.getBoundingClientRect();
+                            const displayWidth = canvasRect.width;
+                            const displayHeight = canvasRect.height;
+                            
+                            // Calculate precise transformation ratios
+                            const scaleX = displayWidth / 800;   // Agent width 800 -> User display width
+                            const scaleY = displayHeight / 600;  // Agent height 600 -> User display height
+                            
+                            console.log('User: ===== INTELLIGENT COORDINATE MAPPING =====');
+                            console.log('User: Agent coordinate space: 800x600 (fixed)');
+                            console.log('User: User display space:', displayWidth, 'x', displayHeight);
+                            console.log('User: Transformation ratios: X =', scaleX.toFixed(3), ', Y =', scaleY.toFixed(3));
+                            console.log('User: Canvas element size:', canvas.width, 'x', canvas.height, '(with DPI scaling)');
                             
                             // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
@@ -585,10 +607,13 @@ export default function UserPortal() {
                             ctx.lineCap = 'round';
                             ctx.lineJoin = 'round';
                             
-                            // Handle different annotation types
+                            // Handle different annotation types with PRECISE COORDINATE MAPPING
                             if ((data.type === 'pen' || data.type === 'highlighter') && data.points) {
-                              const scaleX = canvas.width / 800;
-                              const scaleY = canvas.height / 600;
+                              // Use display dimensions for accurate pen stroke mapping
+                              const canvasRect = canvas.getBoundingClientRect();
+                              const scaleX = canvasRect.width / 800;
+                              const scaleY = canvasRect.height / 600;
+                              
                               ctx.beginPath();
                               data.points.forEach((point: any, i: number) => {
                                 const x = point.x * scaleX;
@@ -597,42 +622,59 @@ export default function UserPortal() {
                                 else ctx.lineTo(x, y);
                               });
                               ctx.stroke();
-                              console.log('User: Drew pen/highlighter with', data.points.length, 'points');
+                              console.log('User: ===== PEN STROKE MAPPING =====');
+                              console.log('User: Drew', data.type, 'with', data.points.length, 'points');
+                              console.log('User: First point agent:', data.points[0].x.toFixed(1), data.points[0].y.toFixed(1));
+                              console.log('User: First point user:', (data.points[0].x * scaleX).toFixed(1), (data.points[0].y * scaleY).toFixed(1));
                             } else if (data.type === 'circle' && data.center && data.radius) {
-                              // Calculate proper scaling from agent's 800x600 canvas to user canvas
-                              const scaleX = canvas.width / 800;
-                              const scaleY = canvas.height / 600;
+                              // PRECISE CIRCLE COORDINATE MAPPING
+                              // Transform from agent's 800x600 space to user's display space
                               
-                              // Map coordinates from agent canvas to user canvas
+                              // Use display dimensions for accurate mapping (not DPI-scaled canvas)
+                              const canvasRect = canvas.getBoundingClientRect();
+                              const scaleX = canvasRect.width / 800;
+                              const scaleY = canvasRect.height / 600;
+                              
+                              // Transform coordinates precisely
                               const centerX = data.center.x * scaleX;
                               const centerY = data.center.y * scaleY;
                               
-                              // Use uniform scaling for radius to maintain perfect circle shape
+                              // Scale radius proportionally to maintain shape
                               const radius = data.radius * Math.min(scaleX, scaleY);
                               
                               ctx.beginPath();
                               ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
                               ctx.stroke();
-                              console.log('User: ===== CIRCLE DRAWING =====');
-                              console.log('User: Original agent coords:', data.center.x, data.center.y, 'radius:', data.radius);
-                              console.log('User: Calculated user coords:', centerX, centerY, 'radius:', radius);
-                              console.log('User: Transform: (' + data.center.x + ' * ' + scaleX + ', ' + data.center.y + ' * ' + scaleY + ')');
-                              console.log('User: Canvas bounds: 0,0 to', canvas.width, canvas.height);
-                              console.log('User: Circle within bounds?', centerX >= 0 && centerX <= canvas.width && centerY >= 0 && centerY <= canvas.height);
+                              
+                              console.log('User: ===== PRECISE CIRCLE MAPPING =====');
+                              console.log('User: Agent drew at:', data.center.x.toFixed(1), data.center.y.toFixed(1), 'radius:', data.radius.toFixed(1));
+                              console.log('User: Mapped to user:', centerX.toFixed(1), centerY.toFixed(1), 'radius:', radius.toFixed(1));
+                              console.log('User: Scale transform: (', data.center.x.toFixed(1), '×', scaleX.toFixed(3), ',', data.center.y.toFixed(1), '×', scaleY.toFixed(3), ')');
+                              console.log('User: Display area: 0,0 to', canvasRect.width, 'x', canvasRect.height);
+                              console.log('User: Position check: X in range?', (centerX >= 0 && centerX <= canvasRect.width), 'Y in range?', (centerY >= 0 && centerY <= canvasRect.height));
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
-                              const scaleX = canvas.width / 800;
-                              const scaleY = canvas.height / 600;
+                              // PRECISE RECTANGLE COORDINATE MAPPING
+                              const canvasRect = canvas.getBoundingClientRect();
+                              const scaleX = canvasRect.width / 800;
+                              const scaleY = canvasRect.height / 600;
+                              
                               const startX = data.startPoint.x * scaleX;
                               const startY = data.startPoint.y * scaleY;
                               const width = data.width * scaleX;
                               const height = data.height * scaleY;
+                              
                               ctx.beginPath();
                               ctx.rect(startX, startY, width, height);
                               ctx.stroke();
-                              console.log('User: Drew rectangle at', startX, startY, 'size', width, 'x', height);
+                              console.log('User: ===== RECTANGLE MAPPING =====');
+                              console.log('User: Agent rect:', data.startPoint.x.toFixed(1), data.startPoint.y.toFixed(1), data.width.toFixed(1), 'x', data.height.toFixed(1));
+                              console.log('User: User rect:', startX.toFixed(1), startY.toFixed(1), width.toFixed(1), 'x', height.toFixed(1));
                             } else if (data.type === 'arrow' && data.startPoint && data.endPoint) {
-                              const scaleX = canvas.width / 800;
-                              const scaleY = canvas.height / 600;
+                              // PRECISE ARROW COORDINATE MAPPING
+                              const canvasRect = canvas.getBoundingClientRect();
+                              const scaleX = canvasRect.width / 800;
+                              const scaleY = canvasRect.height / 600;
+                              
                               const startX = data.startPoint.x * scaleX;
                               const startY = data.startPoint.y * scaleY;
                               const endX = data.endPoint.x * scaleX;
