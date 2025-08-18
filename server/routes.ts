@@ -309,11 +309,25 @@ export function registerRoutes(app: Express): Server {
     // Simple-stream WebRTC signaling handlers
     socket.on('join-as-sender', () => {
       console.log('Sender joined (legacy):', socket.id);
+      
+      // Don't override existing session role if already set
+      if (!socket.data.role) {
+        socket.data.role = 'sender';
+      }
+      
+      console.log('🔴 Socket role after join-as-sender:', socket.data.role);
       socket.broadcast.emit('sender-joined');
     });
 
     socket.on('join-as-receiver', () => {
       console.log('User joined as receiver (legacy):', socket.id);
+      
+      // Don't override existing session role if already set
+      if (!socket.data.role) {
+        socket.data.role = 'receiver';
+      }
+      
+      console.log('🔴 Socket role after join-as-receiver:', socket.data.role);
       socket.broadcast.emit('receiver-joined');
     });
 
