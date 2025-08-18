@@ -10,6 +10,7 @@ import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { io, Socket } from 'socket.io-client';
 import { Maximize, Minimize } from 'lucide-react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function AdminPortal() {
   const [currentSession, setCurrentSession] = useState<any>(null);
@@ -423,12 +424,20 @@ export default function AdminPortal() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Dashboard Header */}
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Admin Dashboard</h2>
-          <p className="text-gray-600">Generate PINs, manage sessions, and provide remote visual assistance</p>
+        <div className="mb-8 flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 hexaware-gradient rounded-xl flex items-center justify-center shadow-sm">
+              <i className="fas fa-eye text-white text-lg"></i>
+            </div>
+            <div>
+              <h2 className="hexaware-logo-text text-3xl text-foreground">AugVue</h2>
+              <p className="hexaware-subtitle">Professional Remote Assistance Platform • Powered by Hexaware</p>
+            </div>
+          </div>
+          <ThemeToggle />
         </div>
 
         {/* Quick Stats */}
@@ -539,7 +548,7 @@ export default function AdminPortal() {
                 <Button 
                   onClick={handleGeneratePin}
                   disabled={createSessionMutation.isPending}
-                  className="w-full"
+                  className="w-full hexaware-button"
                 >
                   {createSessionMutation.isPending ? 'Generating...' : 'Generate PIN'}
                 </Button>
@@ -588,23 +597,23 @@ export default function AdminPortal() {
         {/* Waiting for User State */}
         {sessionState === 'waiting' && currentSession && (
           <div className="flex flex-col items-center justify-center py-16 space-y-6">
-            <Card className="w-full max-w-md">
+            <Card className="w-full max-w-md hexaware-card">
               <CardContent className="p-8 text-center">
-                <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                  <i className="fas fa-clock text-blue-500 text-2xl animate-pulse"></i>
+                <div className="w-16 h-16 hexaware-gradient rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-sm">
+                  <i className="fas fa-clock text-white text-2xl animate-pulse"></i>
                 </div>
                 
-                <CardTitle className="mb-4">Waiting for User</CardTitle>
-                <p className="text-gray-600 mb-6">
+                <CardTitle className="mb-4 hexaware-hero-text">Waiting for User</CardTitle>
+                <p className="hexaware-subtitle mb-6">
                   Session PIN has been created. Share this PIN with the user to start the video session.
                 </p>
                 
-                <div className="p-6 bg-green-50 border border-green-200 rounded-lg mb-6">
-                  <p className="text-sm text-green-700 mb-2">Session PIN</p>
-                  <p className="text-4xl font-bold text-green-900 font-mono tracking-wider">
+                <div className="p-6 bg-primary/5 border border-primary/20 rounded-lg mb-6">
+                  <p className="text-sm font-medium text-primary mb-2">Session PIN</p>
+                  <p className="text-4xl font-bold text-primary font-mono tracking-wider">
                     {currentSession.pin}
                   </p>
-                  <p className="text-sm text-green-600 mt-2">
+                  <p className="text-sm text-primary/70 mt-2">
                     User can enter this PIN to join the session
                   </p>
                 </div>

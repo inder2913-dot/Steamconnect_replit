@@ -11,6 +11,7 @@ import { useWebRTC } from '@/hooks/use-webrtc.ts';
 import { io, Socket } from 'socket.io-client';
 import { VideoAnnotationCanvas } from '@/components/video-annotation-canvas';
 import { AnnotationData } from '@/components/annotation-canvas';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 type UserScreenState = 'pin-entry' | 'camera-permission' | 'active-session' | 'session-complete';
 
@@ -483,16 +484,22 @@ export default function UserPortal() {
   };
 
   return (
-    <div className="h-screen bg-gray-50 flex flex-col overflow-hidden overscroll-none">
+    <div className="h-screen bg-background flex flex-col overflow-hidden overscroll-none">
 
       {/* Clean header - for non-active sessions */}
       {screenState !== 'active-session' && (
-        <div className="bg-white flex-shrink-0 px-4 py-3">
-          <div className="flex items-center space-x-2">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center">
-              <i className="fas fa-eye text-white text-lg"></i>
+        <div className="bg-white dark:bg-card flex-shrink-0 px-4 py-3 border-b border-border">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 hexaware-gradient rounded-xl flex items-center justify-center shadow-sm">
+                <i className="fas fa-eye text-white text-lg"></i>
+              </div>
+              <div>
+                <h1 className="hexaware-logo-text text-2xl text-foreground">AugVue</h1>
+                <p className="hexaware-subtitle text-xs">Powered by Hexaware</p>
+              </div>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900">AugVue</h1>
+            <ThemeToggle />
           </div>
         </div>
       )}
@@ -504,12 +511,12 @@ export default function UserPortal() {
           {screenState === 'pin-entry' && (
           <>
             {/* User Portal Header */}
-            <div className="text-center mb-2">
-              <div className="w-10 h-10 bg-gradient-to-br from-primary to-blue-600 rounded-xl flex items-center justify-center mx-auto mb-2">
-                <i className="fas fa-mobile-alt text-white text-sm"></i>
+            <div className="text-center mb-4">
+              <div className="w-12 h-12 hexaware-gradient rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm">
+                <i className="fas fa-mobile-alt text-white text-lg"></i>
               </div>
-              <h2 className="text-lg font-bold text-gray-900 mb-1">Connect to Support</h2>
-              <p className="text-gray-600 text-xs">Enter the PIN provided by your support technician</p>
+              <h2 className="hexaware-hero-text text-xl mb-2">Connect to Support</h2>
+              <p className="hexaware-subtitle text-sm">Enter the PIN provided by your support technician</p>
             </div>
 
             {/* PIN Entry Interface */}

@@ -10,6 +10,8 @@ import { Camera, AlertCircle, CheckCircle } from "lucide-react";
 import AdminPortal from "@/pages/agent";
 import UserPortal from "@/pages/user";
 import NotFound from "@/pages/not-found";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 function App() {
   const [location] = useLocation();
@@ -73,25 +75,28 @@ Stream details:
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        
-        {/* Navigation Header - Only show on Agent Portal */}
-        {location === '/agent' && (
-          <header className="bg-white shadow-sm border-b border-gray-200">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-between items-center h-16">
-                <div className="flex items-center space-x-4">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-8 h-8 bg-gradient-to-br from-primary to-blue-600 rounded-lg flex items-center justify-center">
-                      <i className="fas fa-eye text-white text-sm"></i>
+      <ThemeProvider>
+        <TooltipProvider>
+          <Toaster />
+          
+          {/* Navigation Header - Only show on Agent Portal */}
+          {location === '/agent' && (
+            <header className="bg-background border-b border-border">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="flex justify-between items-center h-16">
+                  <div className="flex items-center space-x-4">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-8 h-8 hexaware-gradient rounded-lg flex items-center justify-center">
+                        <i className="fas fa-eye text-white text-sm"></i>
+                      </div>
+                      <div>
+                        <h1 className="hexaware-logo-text text-xl text-foreground">AugVue</h1>
+                        <span className="hexaware-subtitle text-xs">Powered by Hexaware</span>
+                      </div>
                     </div>
-                    <h1 className="text-xl font-bold text-gray-900">AugVue</h1>
                   </div>
-                  <span className="text-sm text-gray-500">Remote Visual Assistance</span>
-                </div>
-                
-                <div className="flex items-center space-x-4">
+                  
+                  <div className="flex items-center space-x-4">
                   <div className="hidden md:flex items-center space-x-2">
                     <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                     <span className="text-sm text-gray-600">System Online</span>
@@ -214,12 +219,13 @@ Stream details:
           </Switch>
         </main>
 
-        {/* Load FontAwesome for icons */}
-        <link 
-          rel="stylesheet" 
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" 
-        />
-      </TooltipProvider>
+          {/* Load FontAwesome for icons */}
+          <link 
+            rel="stylesheet" 
+            href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" 
+          />
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
