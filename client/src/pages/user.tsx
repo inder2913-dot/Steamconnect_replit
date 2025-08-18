@@ -568,8 +568,9 @@ export default function UserPortal() {
                           
                           (window as any).drawAnnotation = (data: any) => {
                             console.log('User: ===== ANNOTATION RECEIVED =====');
-                            console.log('User: Annotation data:', data);
+                            console.log('User: Raw annotation data:', JSON.stringify(data, null, 2));
                             console.log('User: Canvas actual size:', canvas.width, 'x', canvas.height);
+                            console.log('User: Canvas getBoundingClientRect:', canvas.getBoundingClientRect());
                             
                             const ctx = canvas.getContext('2d');
                             if (!ctx) {
@@ -586,20 +587,30 @@ export default function UserPortal() {
                             // INTELLIGENT COORDINATE MAPPING SYSTEM
                             // Agent draws on fixed 800x600 space, user has dynamic screen size
                             
-                            // Get the actual display dimensions (not scaled canvas dimensions)
+                            // CRITICAL DEBUG: Get exact dimensions for coordinate mapping
                             const canvasRect = canvas.getBoundingClientRect();
                             const displayWidth = canvasRect.width;
                             const displayHeight = canvasRect.height;
                             
-                            // Calculate precise transformation ratios
+                            // Calculate transformation ratios
                             const scaleX = displayWidth / 800;   // Agent width 800 -> User display width
                             const scaleY = displayHeight / 600;  // Agent height 600 -> User display height
                             
-                            console.log('User: ===== INTELLIGENT COORDINATE MAPPING =====');
-                            console.log('User: Agent coordinate space: 800x600 (fixed)');
-                            console.log('User: User display space:', displayWidth, 'x', displayHeight);
-                            console.log('User: Transformation ratios: X =', scaleX.toFixed(3), ', Y =', scaleY.toFixed(3));
-                            console.log('User: Canvas element size:', canvas.width, 'x', canvas.height, '(with DPI scaling)');
+                            console.log('User: ===== CRITICAL DEBUG: COORDINATE MAPPING =====');
+                            console.log('User: Agent coordinate space: 800x600 (FIXED)');
+                            console.log('User: User display rect:', {
+                              width: displayWidth,
+                              height: displayHeight,
+                              top: canvasRect.top,
+                              left: canvasRect.left,
+                              right: canvasRect.right,
+                              bottom: canvasRect.bottom
+                            });
+                            console.log('User: Scale ratios:', {
+                              scaleX: scaleX.toFixed(4),
+                              scaleY: scaleY.toFixed(4)
+                            });
+                            console.log('User: Canvas buffer dimensions:', canvas.width, 'x', canvas.height, '(with DPI:', window.devicePixelRatio || 1, ')');
                             
                             // Draw annotations from agent with scaling
                             ctx.strokeStyle = data.color || '#ff0000';
@@ -627,31 +638,47 @@ export default function UserPortal() {
                               console.log('User: First point agent:', data.points[0].x.toFixed(1), data.points[0].y.toFixed(1));
                               console.log('User: First point user:', (data.points[0].x * scaleX).toFixed(1), (data.points[0].y * scaleY).toFixed(1));
                             } else if (data.type === 'circle' && data.center && data.radius) {
-                              // PRECISE CIRCLE COORDINATE MAPPING
-                              // Transform from agent's 800x600 space to user's display space
+                              // CRITICAL: PRECISE CIRCLE COORDINATE MAPPING  
+                              console.log('User: ===== CIRCLE COORDINATE TRANSFORMATION =====');
+                              console.log('User: Raw circle data from agent:', {
+                                centerX: data.center.x,
+                                centerY: data.center.y,
+                                radius: data.radius
+                              });
                               
-                              // Use display dimensions for accurate mapping (not DPI-scaled canvas)
-                              const canvasRect = canvas.getBoundingClientRect();
-                              const scaleX = canvasRect.width / 800;
-                              const scaleY = canvasRect.height / 600;
+                              // Use current canvas rect for live dimensions
+                              const currentRect = canvas.getBoundingClientRect();
+                              const currentScaleX = currentRect.width / 800;
+                              const currentScaleY = currentRect.height / 600;
                               
-                              // Transform coordinates precisely
-                              const centerX = data.center.x * scaleX;
-                              const centerY = data.center.y * scaleY;
+                              console.log('User: Current transformation:', {
+                                canvasWidth: currentRect.width,
+                                canvasHeight: currentRect.height,
+                                scaleX: currentScaleX.toFixed(4),
+                                scaleY: currentScaleY.toFixed(4)
+                              });
                               
-                              // Scale radius proportionally to maintain shape
-                              const radius = data.radius * Math.min(scaleX, scaleY);
+                              // Apply transformation
+                              const transformedX = data.center.x * currentScaleX;
+                              const transformedY = data.center.y * currentScaleY;
+                              const transformedRadius = data.radius * Math.min(currentScaleX, currentScaleY);
                               
+                              console.log('User: Coordinate transformation:');
+                              console.log('  Agent X:', data.center.x, '→ User X:', transformedX.toFixed(1));
+                              console.log('  Agent Y:', data.center.y, '→ User Y:', transformedY.toFixed(1));
+                              console.log('  Agent radius:', data.radius.toFixed(1), '→ User radius:', transformedRadius.toFixed(1));
+                              
+                              // Draw the circle
                               ctx.beginPath();
-                              ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                              ctx.arc(transformedX, transformedY, transformedRadius, 0, 2 * Math.PI);
                               ctx.stroke();
                               
-                              console.log('User: ===== PRECISE CIRCLE MAPPING =====');
-                              console.log('User: Agent drew at:', data.center.x.toFixed(1), data.center.y.toFixed(1), 'radius:', data.radius.toFixed(1));
-                              console.log('User: Mapped to user:', centerX.toFixed(1), centerY.toFixed(1), 'radius:', radius.toFixed(1));
-                              console.log('User: Scale transform: (', data.center.x.toFixed(1), '×', scaleX.toFixed(3), ',', data.center.y.toFixed(1), '×', scaleY.toFixed(3), ')');
-                              console.log('User: Display area: 0,0 to', canvasRect.width, 'x', canvasRect.height);
-                              console.log('User: Position check: X in range?', (centerX >= 0 && centerX <= canvasRect.width), 'Y in range?', (centerY >= 0 && centerY <= canvasRect.height));
+                              console.log('User: Circle drawn at:', transformedX.toFixed(1), transformedY.toFixed(1));
+                              console.log('User: Canvas bounds check:', {
+                                xInBounds: (transformedX >= 0 && transformedX <= currentRect.width),
+                                yInBounds: (transformedY >= 0 && transformedY <= currentRect.height),
+                                canvasArea: `0,0 to ${currentRect.width}x${currentRect.height}`
+                              });
                             } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
                               // PRECISE RECTANGLE COORDINATE MAPPING
                               const canvasRect = canvas.getBoundingClientRect();
