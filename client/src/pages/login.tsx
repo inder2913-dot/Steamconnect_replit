@@ -47,10 +47,8 @@ export default function LoginPage() {
         
         console.log('Redirecting to /agent...');
         
-        // Small delay to ensure auth state is updated
-        setTimeout(() => {
-          setLocation('/agent');
-        }, 50);
+        // Force navigation using window.location
+        window.location.href = '/agent';
       } else {
         console.error('Invalid login response:', data);
         toast({
