@@ -152,15 +152,27 @@ export function VideoAnnotationCanvas({
             ctx.stroke();
           }
         }
-        // Arrow with coordinate scaling
+        // Arrow with normalized coordinates (preferred)
         else if (annotation.type === 'arrow' && annotation.startPoint && annotation.endPoint) {
-          // Scale coordinates based on video layout
-          const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
-          const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
-          const startX = layout.dx + (annotation.startPoint.x * scaleX);
-          const startY = layout.dy + (annotation.startPoint.y * scaleY);
-          const endX = layout.dx + (annotation.endPoint.x * scaleX);
-          const endY = layout.dy + (annotation.endPoint.y * scaleY);
+          let startX, startY, endX, endY;
+          
+          // Check if we have normalized coordinates
+          if (annotation.nStartX != null && annotation.nStartY != null && annotation.nEndX != null && annotation.nEndY != null) {
+            const start = normToCanvas(annotation.nStartX, annotation.nStartY, layout);
+            const end = normToCanvas(annotation.nEndX, annotation.nEndY, layout);
+            startX = start.x;
+            startY = start.y;
+            endX = end.x;
+            endY = end.y;
+          } else {
+            // Fallback to legacy coordinate scaling
+            const scaleX = (layout.vW * layout.scale) / (video.videoWidth || 1);
+            const scaleY = (layout.vH * layout.scale) / (video.videoHeight || 1);
+            startX = layout.dx + (annotation.startPoint.x * scaleX);
+            startY = layout.dy + (annotation.startPoint.y * scaleY);
+            endX = layout.dx + (annotation.endPoint.x * scaleX);
+            endY = layout.dy + (annotation.endPoint.y * scaleY);
+          }
           
           // Draw arrow line
           ctx.beginPath();
