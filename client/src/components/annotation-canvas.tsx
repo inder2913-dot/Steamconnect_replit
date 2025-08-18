@@ -28,8 +28,8 @@ interface AnnotationCanvasProps {
   className?: string;
   toolsOnly?: boolean;
   // Props for shared state between tools panel and drawing canvas
-  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move';
-  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move') => void;
+  currentTool?: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move' | 'smart-highlight' | 'zoom-area';
+  onToolChange?: (tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move' | 'smart-highlight' | 'zoom-area') => void;
   currentColor?: string;
   onColorChange?: (color: string) => void;
   brushSize?: number;
@@ -59,7 +59,7 @@ export function AnnotationCanvas({
   const [isDrawing, setIsDrawing] = useState(false);
   
   // Use props for shared state if provided, otherwise local state
-  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move'>('pen');
+  const [localCurrentTool, setLocalCurrentTool] = useState<'pen' | 'highlighter' | 'arrow' | 'circle' | 'square' | 'text' | 'move' | 'smart-highlight' | 'zoom-area'>('pen');
   const [localCurrentColor, setLocalCurrentColor] = useState('#EF4444');
   const [localBrushSize, setLocalBrushSize] = useState(3);
   
@@ -328,6 +328,50 @@ export function AnnotationCanvas({
       } else if (annotation.type === 'text' && annotation.startPoint && annotation.text && annotation.fontSize) {
         ctx.font = `${annotation.fontSize}px Arial`;
         ctx.fillText(annotation.text, annotation.startPoint.x, annotation.startPoint.y);
+      } else if (annotation.type === 'smart-highlight' && annotation.startPoint && annotation.width && annotation.height) {
+        // Smart Highlight - glowing rectangle with enhanced visibility
+        const { startPoint, width, height, color, size } = annotation;
+        
+        // Semi-transparent bright background
+        ctx.fillStyle = color + '40';
+        ctx.fillRect(startPoint.x, startPoint.y, width, height);
+        
+        // Glowing border effect
+        ctx.strokeStyle = color;
+        ctx.lineWidth = size * 2;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.rect(startPoint.x, startPoint.y, width, height);
+        ctx.stroke();
+        
+        // Reset shadow
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+      } else if (annotation.type === 'zoom-area' && annotation.startPoint && annotation.width && annotation.height) {
+        // Zoom Area - dashed rectangle with magnifying glass effect
+        const { startPoint, width, height, color, size } = annotation;
+        
+        // Dashed border
+        ctx.strokeStyle = color;
+        ctx.lineWidth = size;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.rect(startPoint.x, startPoint.y, width, height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        
+        // Add magnifying glass icon in corner
+        const iconSize = 20;
+        const iconX = startPoint.x + width - iconSize - 5;
+        const iconY = startPoint.y + 5;
+        ctx.beginPath();
+        ctx.arc(iconX, iconY + 8, 8, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(iconX + 6, iconY + 14);
+        ctx.lineTo(iconX + 10, iconY + 18);
+        ctx.stroke();
       }
     });
   }, [storedAnnotations, drawArrowPreview]);
@@ -473,7 +517,7 @@ export function AnnotationCanvas({
     
     if (currentTool === 'pen' || currentTool === 'highlighter') {
       setCurrentPath([coords]);
-    } else if (currentTool === 'arrow' || currentTool === 'circle' || currentTool === 'square') {
+    } else if (currentTool === 'arrow' || currentTool === 'circle' || currentTool === 'square' || currentTool === 'smart-highlight' || currentTool === 'zoom-area') {
       setStartPoint(coords);
     } else if (currentTool === 'text') {
       // For text tool, immediately create annotation
@@ -590,7 +634,7 @@ export function AnnotationCanvas({
         ctx.lineTo(coords.x, coords.y);
         ctx.stroke();
       }
-    } else if ((currentTool === 'circle' || currentTool === 'square' || currentTool === 'arrow') && startPoint) {
+    } else if ((currentTool === 'circle' || currentTool === 'square' || currentTool === 'arrow' || currentTool === 'smart-highlight' || currentTool === 'zoom-area') && startPoint) {
       // Clear canvas and redraw everything for shape preview
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
@@ -621,6 +665,52 @@ export function AnnotationCanvas({
       } else if (currentTool === 'arrow') {
         // Draw preview arrow
         drawArrowPreview(ctx, startPoint, coords);
+      } else if (currentTool === 'smart-highlight') {
+        // Draw Smart Highlight preview - glowing rectangle with enhanced visibility
+        const width = coords.x - startPoint.x;
+        const height = coords.y - startPoint.y;
+        
+        // Semi-transparent bright background
+        ctx.fillStyle = currentColor + '40';
+        ctx.fillRect(startPoint.x, startPoint.y, width, height);
+        
+        // Glowing border effect
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = brushSize * 2;
+        ctx.shadowColor = currentColor;
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.rect(startPoint.x, startPoint.y, width, height);
+        ctx.stroke();
+        
+        // Reset shadow
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+      } else if (currentTool === 'zoom-area') {
+        // Draw Zoom Area preview - dashed rectangle with magnifying glass effect
+        const width = coords.x - startPoint.x;
+        const height = coords.y - startPoint.y;
+        
+        // Dashed border
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = brushSize;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.rect(startPoint.x, startPoint.y, width, height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        
+        // Add magnifying glass icon in corner
+        const iconSize = 20;
+        const iconX = startPoint.x + width - iconSize - 5;
+        const iconY = startPoint.y + 5;
+        ctx.beginPath();
+        ctx.arc(iconX, iconY + 8, 8, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(iconX + 6, iconY + 14);
+        ctx.lineTo(iconX + 10, iconY + 18);
+        ctx.stroke();
       }
     }
   }, [isDrawing, isAdmin, currentTool, currentPath, currentColor, brushSize, startPoint, getCanvasCoordinates, redrawStoredAnnotations, drawArrowPreview, isDragging, selectedAnnotation, dragOffset, storedAnnotations, moveAnnotation]);
@@ -706,6 +796,32 @@ export function AnnotationCanvas({
       
       annotationData = {
         type: 'square',
+        startPoint,
+        width,
+        height,
+        color: currentColor,
+        size: brushSize,
+        id: generateId()
+      };
+    } else if (currentTool === 'smart-highlight' && startPoint) {
+      const width = coords.x - startPoint.x;
+      const height = coords.y - startPoint.y;
+      
+      annotationData = {
+        type: 'smart-highlight',
+        startPoint,
+        width,
+        height,
+        color: currentColor,
+        size: brushSize,
+        id: generateId()
+      };
+    } else if (currentTool === 'zoom-area' && startPoint) {
+      const width = coords.x - startPoint.x;
+      const height = coords.y - startPoint.y;
+      
+      annotationData = {
+        type: 'zoom-area',
         startPoint,
         width,
         height,
@@ -799,6 +915,33 @@ export function AnnotationCanvas({
             ↔️
           </Button>
 
+        </div>
+      </div>
+
+      <Separator />
+
+      {/* Advanced Tools */}
+      <div>
+        <p className="text-sm font-medium text-gray-700 mb-2">Advanced Tools</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant={currentTool === 'smart-highlight' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setCurrentTool('smart-highlight')}
+            className="flex items-center justify-center"
+            title="Smart Highlight - Highlight and enhance specific areas"
+          >
+            🔦
+          </Button>
+          <Button
+            variant={currentTool === 'zoom-area' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setCurrentTool('zoom-area')}
+            className="flex items-center justify-center"
+            title="Zoom Area - Focus on specific regions"
+          >
+            🔍
+          </Button>
         </div>
       </div>
 

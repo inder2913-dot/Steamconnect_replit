@@ -724,6 +724,56 @@ export default function UserPortal() {
                               ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
                               ctx.stroke();
                               console.log('User: Drew arrow from', startX, startY, 'to', endX, endY);
+                            } else if (data.type === 'smart-highlight' && data.startPoint && data.width && data.height) {
+                              const startX = data.startPoint.x * scaleX + offsetX;
+                              const startY = data.startPoint.y * scaleY + offsetY;
+                              const width = data.width * scaleX;
+                              const height = data.height * scaleY;
+                              
+                              // Smart Highlight - glowing rectangle with enhanced visibility
+                              ctx.fillStyle = (data.color || '#EF4444') + '40';
+                              ctx.fillRect(startX, startY, width, height);
+                              
+                              // Glowing border effect
+                              ctx.strokeStyle = data.color || '#EF4444';
+                              ctx.lineWidth = (data.size || 3) * 2;
+                              ctx.shadowColor = data.color || '#EF4444';
+                              ctx.shadowBlur = 15;
+                              ctx.beginPath();
+                              ctx.rect(startX, startY, width, height);
+                              ctx.stroke();
+                              
+                              // Reset shadow
+                              ctx.shadowColor = 'transparent';
+                              ctx.shadowBlur = 0;
+                              console.log('User: Drew smart highlight at', startX, startY, 'size', width, 'x', height);
+                            } else if (data.type === 'zoom-area' && data.startPoint && data.width && data.height) {
+                              const startX = data.startPoint.x * scaleX + offsetX;
+                              const startY = data.startPoint.y * scaleY + offsetY;
+                              const width = data.width * scaleX;
+                              const height = data.height * scaleY;
+                              
+                              // Zoom Area - dashed rectangle with magnifying glass effect
+                              ctx.strokeStyle = data.color || '#EF4444';
+                              ctx.lineWidth = data.size || 3;
+                              ctx.setLineDash([5, 5]);
+                              ctx.beginPath();
+                              ctx.rect(startX, startY, width, height);
+                              ctx.stroke();
+                              ctx.setLineDash([]);
+                              
+                              // Add magnifying glass icon in corner
+                              const iconSize = 20 * Math.min(scaleX, scaleY);
+                              const iconX = startX + width - iconSize - 5;
+                              const iconY = startY + 5;
+                              ctx.beginPath();
+                              ctx.arc(iconX, iconY + 8 * Math.min(scaleX, scaleY), 8 * Math.min(scaleX, scaleY), 0, 2 * Math.PI);
+                              ctx.stroke();
+                              ctx.beginPath();
+                              ctx.moveTo(iconX + 6 * Math.min(scaleX, scaleY), iconY + 14 * Math.min(scaleX, scaleY));
+                              ctx.lineTo(iconX + 10 * Math.min(scaleX, scaleY), iconY + 18 * Math.min(scaleX, scaleY));
+                              ctx.stroke();
+                              console.log('User: Drew zoom area at', startX, startY, 'size', width, 'x', height);
                             }
                           };
                         }
