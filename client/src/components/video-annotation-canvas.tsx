@@ -109,6 +109,14 @@ export function VideoAnnotationCanvas({
         // Pen and highlighter with normalized coordinates (preferred)
         else if ((annotation.type === 'pen' || annotation.type === 'highlighter') && annotation.points) {
           if (annotation.points.length > 0) {
+            // Apply transparency for highlighter tool, solid for pen tool
+            const originalTool = (annotation as any).originalTool || annotation.type;
+            if (originalTool === 'highlighter') {
+              ctx.globalAlpha = 0.5; // Make highlighter transparent
+            } else {
+              ctx.globalAlpha = 1.0; // Make pen solid
+            }
+            
             ctx.beginPath();
             annotation.points.forEach((point, i) => {
               // Check if we have normalized coordinates
@@ -127,6 +135,7 @@ export function VideoAnnotationCanvas({
               }
             });
             ctx.stroke();
+            ctx.globalAlpha = 1.0; // Reset alpha for other annotations
           }
         }
         // Square with normalized coordinates (preferred)

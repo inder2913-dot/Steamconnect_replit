@@ -565,7 +565,8 @@ export function AnnotationCanvas({
 
         if (annotation.type === 'pen' || annotation.type === 'highlighter') {
           if (annotation.points && annotation.points.length > 1) {
-            ctx.strokeStyle = annotation.type === 'highlighter' ? annotation.color + '80' : annotation.color;
+            const originalTool = (annotation as any).originalTool || annotation.type;
+            ctx.strokeStyle = originalTool === 'highlighter' ? annotation.color + '80' : annotation.color;
             ctx.beginPath();
             ctx.moveTo(annotation.points[0].x, annotation.points[0].y);
             for (let i = 1; i < annotation.points.length; i++) {
@@ -688,13 +689,14 @@ export function AnnotationCanvas({
     }
 
     if (currentTool === 'pen' || currentTool === 'highlighter') {
-      console.log(`🔍 ${currentTool.toUpperCase()} TOOL: Creating annotation in stopDrawing`);
+      // Make pen work exactly like highlighter for coordinate consistency
       annotationData = {
-        type: currentTool,
+        type: 'highlighter', // Both use highlighter type for coordinate handling
         points: [...currentPath, coords],
         color: currentColor,
         size: brushSize,
-        id: generateId()
+        id: generateId(),
+        originalTool: currentTool // Track original tool for rendering differences
       };
       
       // Add normalized coordinates if video reference is available
