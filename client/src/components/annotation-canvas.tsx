@@ -159,6 +159,13 @@ export function AnnotationCanvas({
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [localIsFrozen, setLocalIsFrozen] = useState(false);
   
+  // Text editing state
+  const [isTextEditing, setIsTextEditing] = useState(false);
+  const [textInput, setTextInput] = useState('');
+  const [textPosition, setTextPosition] = useState({ x: 0, y: 0 });
+  const [textBoxDragging, setTextBoxDragging] = useState(false);
+  const [textDragOffset, setTextDragOffset] = useState({ x: 0, y: 0 });
+  
   const isFrozen = propIsFrozen !== undefined ? propIsFrozen : localIsFrozen;
 
   const setCurrentTool = onToolChange || setLocalCurrentTool;
@@ -167,6 +174,77 @@ export function AnnotationCanvas({
 
   // Generate unique ID for annotations
   const generateId = () => `annotation-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+  // Finalize text annotation
+  const finalizeTextAnnotation = useCallback(() => {
+    if (!isTextEditing || !textInput.trim()) {
+      setIsTextEditing(false);
+      setTextInput('');
+      return;
+    }
+
+    const annotationData: AnnotationData = {
+      type: 'text',
+      startPoint: textPosition,
+      text: textInput,
+      color: currentColor,
+      size: brushSize,
+      fontSize: brushSize * 4,
+      id: generateId()
+    };
+    
+    // Add normalized coordinates if video reference is available
+    if (videoRef?.current) {
+      const layout = getContainLayout(videoRef.current);
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      
+      if (canvasRect) {
+        // Convert text position to normalized coordinates
+        const clientX = textPosition.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
+        const clientY = textPosition.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
+        const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
+        const { nx, ny } = videoToNorm(vx, vy, layout);
+        
+        // Add normalized coordinates
+        annotationData.nStartX = nx;
+        annotationData.nStartY = ny;
+        annotationData.vW = layout.vW;
+        annotationData.vH = layout.vH;
+      }
+    }
+    
+    onAnnotation?.(annotationData);
+    setStoredAnnotations(prev => [...prev, annotationData]);
+    setIsTextEditing(false);
+    setTextInput('');
+  }, [isTextEditing, textInput, textPosition, currentColor, brushSize, generateId, videoRef, onAnnotation]);
+
+  // Handle text box dragging with global mouse events
+  useEffect(() => {
+    if (!textBoxDragging) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (canvasRef.current) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        setTextPosition({
+          x: e.clientX - rect.left - textDragOffset.x,
+          y: e.clientY - rect.top - textDragOffset.y + 30
+        });
+      }
+    };
+
+    const handleMouseUp = () => {
+      setTextBoxDragging(false);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [textBoxDragging, textDragOffset]);
 
   // Enhanced hit testing that supports normalized coordinates
   const isPointInAnnotation = useCallback((clientX: number, clientY: number, annotation: AnnotationData): boolean => {
@@ -502,42 +580,10 @@ export function AnnotationCanvas({
     } else if (currentTool === 'arrow' || currentTool === 'circle' || currentTool === 'square') {
       setStartPoint(coords);
     } else if (currentTool === 'text') {
-      // For text tool, immediately create annotation
-      const text = prompt('Enter text:');
-      if (text) {
-        const annotationData: AnnotationData = {
-          type: 'text',
-          startPoint: coords,
-          text,
-          color: currentColor,
-          size: brushSize,
-          fontSize: brushSize * 4,
-          id: generateId()
-        };
-        
-        // Add normalized coordinates if video reference is available
-        if (videoRef?.current) {
-          const layout = getContainLayout(videoRef.current);
-          const canvasRect = canvasRef.current?.getBoundingClientRect();
-          
-          if (canvasRect) {
-            // Convert text position to normalized coordinates
-            const clientX = coords.x * (canvasRect.width / (canvasRef.current?.width || 1)) + canvasRect.left;
-            const clientY = coords.y * (canvasRect.height / (canvasRef.current?.height || 1)) + canvasRect.top;
-            const { vx, vy } = clientToVideoXY(clientX, clientY, layout);
-            const { nx, ny } = videoToNorm(vx, vy, layout);
-            
-            // Add normalized coordinates
-            annotationData.nStartX = nx;
-            annotationData.nStartY = ny;
-            annotationData.vW = layout.vW;
-            annotationData.vH = layout.vH;
-          }
-        }
-        
-        onAnnotation?.(annotationData);
-        setStoredAnnotations(prev => [...prev, annotationData]);
-      }
+      // For text tool, show interactive text box
+      setIsTextEditing(true);
+      setTextPosition(coords);
+      setTextInput('');
       setIsDrawing(false);
     }
   }, [isAdmin, currentTool, currentColor, brushSize, onAnnotation, getCanvasCoordinates, findAnnotationAtPoint]);
@@ -1050,25 +1096,90 @@ export function AnnotationCanvas({
   }
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={width}
-      height={height}
-      className={cn(
-        'absolute top-0 left-0 w-full h-full',
-        className
+    <div className="relative w-full h-full">
+      <canvas
+        ref={canvasRef}
+        width={width}
+        height={height}
+        className={cn(
+          'absolute top-0 left-0 w-full h-full',
+          className
+        )}
+        style={{
+          cursor: currentTool === 'move' ? 'move' : 'crosshair',
+          zIndex: 10
+        }}
+        onMouseDown={(e) => {
+          if (isTextEditing) {
+            // If clicking outside text box, finalize text
+            finalizeTextAnnotation();
+          } else {
+            startDrawing(e);
+          }
+        }}
+        onMouseMove={draw}
+        onMouseUp={stopDrawing}
+        onMouseLeave={stopDrawing}
+        onTouchStart={startDrawing}
+        onTouchMove={draw}
+        onTouchEnd={stopDrawing}
+      />
+      
+      {/* Interactive text input overlay */}
+      {isTextEditing && (
+        <div
+          className="absolute bg-white border-2 border-blue-500 rounded px-2 py-1 z-20 min-w-[100px] cursor-move"
+          style={{
+            left: textPosition.x,
+            top: textPosition.y - 30, // Position above the click point
+            fontSize: `${brushSize * 4}px`,
+            color: currentColor,
+          }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              // Only start dragging if clicking the container, not the input
+              e.stopPropagation();
+              setTextBoxDragging(true);
+              const rect = canvasRef.current!.getBoundingClientRect();
+              setTextDragOffset({
+                x: e.clientX - rect.left - textPosition.x,
+                y: e.clientY - rect.top - (textPosition.y - 30)
+              });
+            }
+          }}
+        >
+          <input
+            type="text"
+            value={textInput}
+            onChange={(e) => setTextInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                finalizeTextAnnotation();
+              } else if (e.key === 'Escape') {
+                setIsTextEditing(false);
+                setTextInput('');
+              }
+            }}
+            onBlur={(e) => {
+              // Delay the blur to allow for drag operations
+              setTimeout(() => {
+                if (!textBoxDragging) {
+                  finalizeTextAnnotation();
+                }
+              }, 100);
+            }}
+            placeholder="Type text here..."
+            autoFocus
+            className="bg-transparent border-none outline-none text-inherit font-inherit cursor-text"
+            style={{ 
+              fontSize: 'inherit',
+              color: 'inherit',
+              minWidth: '80px',
+              width: `${Math.max(80, textInput.length * 8)}px`
+            }}
+          />
+        </div>
       )}
-      style={{
-        cursor: currentTool === 'move' ? 'move' : 'crosshair',
-        zIndex: 10
-      }}
-      onMouseDown={startDrawing}
-      onMouseMove={draw}
-      onMouseUp={stopDrawing}
-      onMouseLeave={stopDrawing}
-      onTouchStart={startDrawing}
-      onTouchMove={draw}
-      onTouchEnd={stopDrawing}
-    />
+    </div>
   );
 }
