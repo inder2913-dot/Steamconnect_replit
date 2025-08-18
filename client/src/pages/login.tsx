@@ -37,12 +37,20 @@ export default function LoginPage() {
         localStorage.setItem('agent_token', data.token);
         localStorage.setItem('agent_user', JSON.stringify(data.user));
         
+        // Trigger auth state change event
+        window.dispatchEvent(new Event('authStateChange'));
+        
         toast({
           title: 'Login Successful',
           description: `Welcome back, ${data.user.name || 'Agent'}!`
         });
         
-        setLocation('/agent');
+        console.log('Redirecting to /agent...');
+        
+        // Small delay to ensure auth state is updated
+        setTimeout(() => {
+          setLocation('/agent');
+        }, 50);
       } else {
         console.error('Invalid login response:', data);
         toast({

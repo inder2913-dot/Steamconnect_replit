@@ -84,10 +84,44 @@ export function useAuth() {
         const parsedUser = JSON.parse(userData);
         setUser(parsedUser);
         setIsAuthenticated(true);
+        console.log('Auth state loaded from localStorage:', parsedUser);
       } catch (error) {
         logout();
       }
     }
+  }, []);
+
+  // Listen for storage changes (when login happens)
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const token = localStorage.getItem('agent_token');
+      const userData = localStorage.getItem('agent_user');
+      
+      if (token && userData) {
+        try {
+          const parsedUser = JSON.parse(userData);
+          setUser(parsedUser);
+          setIsAuthenticated(true);
+          console.log('Auth state updated from storage change:', parsedUser);
+        } catch (error) {
+          console.error('Failed to parse user data:', error);
+        }
+      } else {
+        setUser(null);
+        setIsAuthenticated(false);
+      }
+    };
+
+    // Listen for manual state changes
+    window.addEventListener('storage', handleStorageChange);
+    
+    // Also listen for a custom event for same-window changes
+    window.addEventListener('authStateChange', handleStorageChange);
+    
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('authStateChange', handleStorageChange);
+    };
   }, []);
 
   const logout = () => {
