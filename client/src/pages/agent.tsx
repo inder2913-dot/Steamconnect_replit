@@ -428,9 +428,15 @@ export default function AdminPortal() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Dashboard Header */}
         <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="hexaware-logo-text text-4xl text-foreground mb-2">AugVue</h1>
-            <h2 className="hexaware-hero-text text-xl text-foreground">Agent Portal</h2>
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 hexaware-gradient rounded-xl flex items-center justify-center shadow-sm">
+              <i className="fas fa-eye text-white text-lg"></i>
+            </div>
+            <div>
+              <h1 className="hexaware-logo-text text-4xl text-foreground mb-1">AugVue</h1>
+              <p className="hexaware-subtitle text-sm">Powered by Hexaware</p>
+              <h2 className="hexaware-hero-text text-xl text-foreground mt-1">Agent Portal</h2>
+            </div>
           </div>
           <ThemeToggle />
         </div>
