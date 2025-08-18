@@ -239,14 +239,37 @@ export default function UserPortal() {
       const newCamera = currentCamera === 'front' ? 'back' : 'front';
       console.log(`Switching from ${currentCamera} to ${newCamera} camera`);
       
+      // Get the video element first
+      const video = (window as any).userVideoElement;
+      
+      // Pause video and clear srcObject before switching to prevent play() interruption
+      if (video) {
+        video.pause();
+        video.srcObject = null;
+        // Wait a bit for the old stream to clear
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      
       // Use WebRTC hook's switchCamera function
       await webrtcSwitchCamera(newCamera);
       
       // Update video element with new stream
-      const video = (window as any).userVideoElement;
       if (video && localStream) {
-        video.srcObject = localStream;
-        await video.play();
+        try {
+          video.srcObject = localStream;
+          // Set muted to avoid audio feedback
+          video.muted = true;
+          // Use a promise-based play approach with error handling
+          await video.play().catch((playError: any) => {
+            // Ignore the specific "interrupted by load request" error since it's expected during switching
+            if (!playError.message.includes('interrupted by a new load request')) {
+              console.warn('Video play warning (non-critical):', playError.message);
+            }
+          });
+        } catch (videoError: any) {
+          console.warn('Video setup warning:', videoError.message);
+          // Don't throw error for video setup issues - camera still switched
+        }
       }
       
       setCurrentCamera(newCamera);
@@ -258,11 +281,14 @@ export default function UserPortal() {
       
     } catch (error: any) {
       console.error('Error switching camera:', error);
-      toast({
-        title: 'Camera Switch Failed',
-        description: error.message || 'Could not switch camera. Make sure your device has multiple cameras.',
-        variant: 'destructive'
-      });
+      // Only show error toast for actual camera switching failures, not video play interruptions
+      if (!error.message.includes('interrupted by a new load request')) {
+        toast({
+          title: 'Camera Switch Failed',
+          description: error.message || 'Could not switch camera. Make sure your device has multiple cameras.',
+          variant: 'destructive'
+        });
+      }
     }
   };
 
