@@ -187,6 +187,8 @@ export function registerRoutes(app: Express): Server {
       const room = io.sockets.adapter.rooms.get(roomName);
       const hasActiveConnections = room && room.size > 0;
       
+
+      
       return {
         pin,
         status: hasActiveConnections ? 'active' : 'inactive',
@@ -445,23 +447,29 @@ export function registerRoutes(app: Express): Server {
       if (sessionPin) {
         console.log(`User leaving session ${sessionPin}`);
         
+        // Clear socket session data
+        socket.data.sessionPin = undefined;
+        socket.data.role = undefined;
+        
         // Notify agent that user left
         socket.to(`session-${sessionPin}`).emit('user-left', { sessionPin });
         
         socket.leave(`session-${sessionPin}`);
         
-        // Update user counts
+        // Update user counts immediately
         sendUserCounts(sessionPin);
         
-        // Check if session is empty and clean up if needed
-        const roomName = `session-${sessionPin}`;
-        const room = io.sockets.adapter.rooms.get(roomName);
-        if (!room || room.size === 0) {
-          console.log(`Session ${sessionPin} is empty, cleaning up`);
-          activeSessions.delete(sessionPin);
-          // Emit session-ended to anyone still connected
-          io.to(roomName).emit('session-ended');
-        }
+        // Force check room status after a brief delay to ensure socket has left
+        setTimeout(() => {
+          const roomName = `session-${sessionPin}`;
+          const room = io.sockets.adapter.rooms.get(roomName);
+          if (!room || room.size === 0) {
+            console.log(`Session ${sessionPin} is empty after leave, cleaning up`);
+            activeSessions.delete(sessionPin);
+            // Emit session-ended to anyone still connected
+            io.to(roomName).emit('session-ended');
+          }
+        }, 100); // Small delay to ensure proper cleanup
       }
     });
 
@@ -483,23 +491,25 @@ export function registerRoutes(app: Express): Server {
           // Optionally notify users that host left (but don't end session automatically)
         }
         
-        // Update user counts
+        // Update user counts immediately
         sendUserCounts(sessionPin);
         
-        // Check if session is empty and clean up if needed
-        const room = io.sockets.adapter.rooms.get(roomName);
-        if (!room || room.size === 0) {
-          console.log(`Session ${sessionPin} is empty after disconnect, cleaning up`);
-          activeSessions.delete(sessionPin);
-          // Emit session-ended to anyone still connected
-          io.to(roomName).emit('session-ended');
-        } else {
-          // Update last activity even if session isn't empty
-          const sessionData = activeSessions.get(sessionPin);
-          if (sessionData) {
-            sessionData.lastActivity = new Date();
+        // Force check room status after a brief delay to ensure socket has disconnected
+        setTimeout(() => {
+          const room = io.sockets.adapter.rooms.get(roomName);
+          if (!room || room.size === 0) {
+            console.log(`Session ${sessionPin} is empty after disconnect, cleaning up`);
+            activeSessions.delete(sessionPin);
+            // Emit session-ended to anyone still connected
+            io.to(roomName).emit('session-ended');
+          } else {
+            // Update last activity even if session isn't empty
+            const sessionData = activeSessions.get(sessionPin);
+            if (sessionData) {
+              sessionData.lastActivity = new Date();
+            }
           }
-        }
+        }, 100); // Small delay to ensure proper cleanup
       }
     });
 
