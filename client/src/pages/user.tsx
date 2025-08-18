@@ -606,19 +606,22 @@ export default function UserPortal() {
                   <div className="absolute inset-0 pointer-events-none">
                     <canvas 
                       className="w-full h-full"
-                      style={{ zIndex: 10 }}
+                      style={{ 
+                        zIndex: 10,
+                        position: 'absolute',
+                        top: 0,
+                        left: 0
+                      }}
                       ref={(canvas) => {
                         if (canvas) {
-                          // Set canvas dimensions to match the actual display size
-                          const rect = canvas.getBoundingClientRect();
-                          canvas.width = rect.width;
-                          canvas.height = rect.height;
+                          // Set canvas to EXACT same dimensions as agent for perfect 1:1 coordinate mapping
+                          canvas.width = 180;
+                          canvas.height = 320;
                           
-                          console.log('User: Setting up annotation canvas');
-                          console.log('User: Canvas size:', canvas.width, 'x', canvas.height);
-                          console.log('User: Canvas display rect:', rect.width, 'x', rect.height);
-                          console.log('User: Agent canvas: 1920x1440 (4:3 aspect ratio)');
-                          console.log('User: User canvas aspect ratio:', (canvas.width / canvas.height).toFixed(3));
+                          console.log('User: Setting canvas to exact agent dimensions for 1:1 mapping');
+                          console.log('User: Canvas size set to:', canvas.width, 'x', canvas.height);
+                          console.log('User: Agent canvas: 180x320 (portrait)');
+                          console.log('User: Coordinate mapping: 1:1 (no scaling required)');
                           
                           // Store canvas reference for coordinate mapping
                           (window as any).userCanvasElement = canvas;
