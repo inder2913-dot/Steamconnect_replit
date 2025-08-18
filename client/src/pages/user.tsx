@@ -92,38 +92,35 @@ export default function UserPortal() {
         return;
       } else if (data.type === 'clear') {
         console.log('User: Clearing annotations from agent');
-        if ((window as any).clearAnnotations) {
-          (window as any).clearAnnotations();
-        }
+        setAnnotations([]);
         return;
       }
       
-      // Regular annotation drawing
-      console.log('User: Calling drawAnnotation function');
-      console.log('User: drawAnnotation exists?', !!((window as any).drawAnnotation));
-      if ((window as any).drawAnnotation) {
-        (window as any).drawAnnotation(data);
-      } else {
-        console.error('User: drawAnnotation function not available!');
-      }
+      // Regular annotation drawing - add to React state
+      console.log('User: Adding annotation to React state');
+      setAnnotations(prev => {
+        // Check if this annotation already exists to prevent duplicates
+        const exists = prev.find(ann => ann.id === data.id);
+        if (exists) {
+          console.log('User: Annotation already exists, skipping duplicate');
+          return prev;
+        }
+        console.log('User: Adding new annotation:', data.id);
+        return [...prev, data];
+      });
     };
 
     socket.on('annotation-draw', handleAnnotationDraw);
 
     socket.on('annotation-clear', () => {
       console.log('User: Clearing annotations from agent (legacy)');
-      if ((window as any).clearAnnotations) {
-        (window as any).clearAnnotations();
-      }
+      setAnnotations([]);
     });
 
     socket.on('clear-annotations', () => {
       console.log('User: Received clear-annotations message');
-      // Clear the user's canvas immediately
-      if ((window as any).clearAnnotations) {
-        (window as any).clearAnnotations();
-        console.log('User: Canvas cleared via clear-annotations');
-      }
+      setAnnotations([]);
+      console.log('User: Canvas cleared via clear-annotations');
     });
 
     // Handle session ended by agent
