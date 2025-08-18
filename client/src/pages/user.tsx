@@ -174,17 +174,21 @@ export default function UserPortal() {
         return;
       }
       
-      // COORDINATE MAPPING: Agent canvas is 180x320, User canvas is 600x800
-      const AGENT_WIDTH = 180;
-      const AGENT_HEIGHT = 320;
-      const USER_WIDTH = 600;
-      const USER_HEIGHT = 800;
+      // COORDINATE MAPPING: Scale from agent canvas to user screen
+      const dimensions = (window as any).userCanvasDimensions;
+      if (!dimensions) {
+        console.error('❌ Canvas dimensions not available for coordinate mapping');
+        return;
+      }
       
-      const scaleX = USER_WIDTH / AGENT_WIDTH;   // 600/180 = 3.333
-      const scaleY = USER_HEIGHT / AGENT_HEIGHT; // 800/320 = 2.5
+      const scaleX = dimensions.width / dimensions.agentWidth;
+      const scaleY = dimensions.height / dimensions.agentHeight;
       
-      console.log(`🔢 COORDINATE SCALING: ${AGENT_WIDTH}x${AGENT_HEIGHT} → ${USER_WIDTH}x${USER_HEIGHT}`);
+      console.log(`🔢 COORDINATE MAPPING:`);
+      console.log(`🔢 Agent: ${dimensions.agentWidth}x${dimensions.agentHeight}`);
+      console.log(`🔢 User: ${dimensions.width}x${dimensions.height}`);
       console.log(`🔢 Scale factors: X=${scaleX.toFixed(3)}, Y=${scaleY.toFixed(3)}`);
+      console.log(`🔢 Original data:`, data);
       
       // Set drawing style
       ctx.strokeStyle = data.color || '#EF4444';
@@ -237,6 +241,18 @@ export default function UserPortal() {
         ctx.stroke();
         ctx.setLineDash([]);
         console.log(`✅ Zoom Area: Agent(${data.startPoint.x.toFixed(1)},${data.startPoint.y.toFixed(1)}) → User(${startX.toFixed(1)},${startY.toFixed(1)})`);
+      } else if (data.type === 'square' && data.startPoint && data.width && data.height) {
+        const startX = data.startPoint.x * scaleX;
+        const startY = data.startPoint.y * scaleY;
+        const width = data.width * scaleX;
+        const height = data.height * scaleY;
+        
+        ctx.strokeStyle = data.color || '#EF4444';
+        ctx.lineWidth = data.size * Math.min(scaleX, scaleY);
+        ctx.beginPath();
+        ctx.rect(startX, startY, width, height);
+        ctx.stroke();
+        console.log(`✅ Square: Agent(${data.startPoint.x.toFixed(1)},${data.startPoint.y.toFixed(1)} ${data.width.toFixed(1)}x${data.height.toFixed(1)}) → User(${startX.toFixed(1)},${startY.toFixed(1)} ${width.toFixed(1)}x${height.toFixed(1)})`);
       }
       // Add other annotation types with scaling as needed...
     });
@@ -657,17 +673,24 @@ export default function UserPortal() {
                       }}
                       ref={(canvas) => {
                         if (canvas) {
-                          // Set canvas to match agent's increased canvas size (600x800)
-                          canvas.width = 600;
-                          canvas.height = 800;
+                          // Set canvas to match the actual display size for proper scaling
+                          const rect = canvas.getBoundingClientRect();
+                          canvas.width = rect.width;
+                          canvas.height = rect.height;
                           
-                          console.log('User: Setting canvas to exact agent dimensions for 1:1 mapping');
-                          console.log('User: Canvas size set to:', canvas.width, 'x', canvas.height);
-                          console.log('User: Agent canvas: 180x320 (portrait)');
-                          console.log('User: Coordinate mapping: 1:1 (no scaling required)');
+                          console.log('User: Canvas setup for coordinate mapping');
+                          console.log('User: Canvas internal size:', canvas.width, 'x', canvas.height);
+                          console.log('User: Canvas display size:', rect.width, 'x', rect.height);
+                          console.log('User: Agent canvas size: 180x320');
                           
-                          // Store canvas reference for coordinate mapping
+                          // Store canvas reference and dimensions for coordinate mapping
                           (window as any).userCanvasElement = canvas;
+                          (window as any).userCanvasDimensions = {
+                            width: canvas.width,
+                            height: canvas.height,
+                            agentWidth: 180,
+                            agentHeight: 320
+                          };
                           
                           // Global clear function
                           (window as any).clearAnnotations = () => {
