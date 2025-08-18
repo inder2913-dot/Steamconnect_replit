@@ -426,15 +426,17 @@ export function registerRoutes(app: Express): Server {
         // Update user counts
         sendUserCounts(sessionPin);
         
-        // Check if session is empty and clean up if needed
+        // Check if session is empty and clean up if needed (with a small delay to ensure room is updated)
         const roomName = `session-${sessionPin}`;
-        const room = io.sockets.adapter.rooms.get(roomName);
-        if (!room || room.size === 0) {
-          console.log(`Session ${sessionPin} is empty, cleaning up`);
-          activeSessions.delete(sessionPin);
-          // Emit session-ended to anyone still connected
-          io.to(roomName).emit('session-ended');
-        }
+        setTimeout(() => {
+          const room = io.sockets.adapter.rooms.get(roomName);
+          if (!room || room.size === 0) {
+            console.log(`Session ${sessionPin} is empty, cleaning up`);
+            activeSessions.delete(sessionPin);
+            // Emit session-ended to anyone still connected
+            io.to(roomName).emit('session-ended');
+          }
+        }, 100); // 100ms delay to ensure room is properly updated
       }
     });
 
@@ -459,14 +461,16 @@ export function registerRoutes(app: Express): Server {
         // Update user counts
         sendUserCounts(sessionPin);
         
-        // Check if session is empty and clean up if needed
-        const room = io.sockets.adapter.rooms.get(roomName);
-        if (!room || room.size === 0) {
-          console.log(`Session ${sessionPin} is empty after disconnect, cleaning up`);
-          activeSessions.delete(sessionPin);
-          // Emit session-ended to anyone still connected
-          io.to(roomName).emit('session-ended');
-        }
+        // Check if session is empty and clean up if needed (with a small delay to ensure room is updated)
+        setTimeout(() => {
+          const room = io.sockets.adapter.rooms.get(roomName);
+          if (!room || room.size === 0) {
+            console.log(`Session ${sessionPin} is empty after disconnect, cleaning up`);
+            activeSessions.delete(sessionPin);
+            // Emit session-ended to anyone still connected
+            io.to(roomName).emit('session-ended');
+          }
+        }, 100); // 100ms delay to ensure room is properly updated
       }
     });
 
