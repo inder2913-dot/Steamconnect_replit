@@ -34,7 +34,7 @@ console.log('🔐 SAML_LOGIN_URL:', process.env.SAML_LOGIN_URL?.substring(0, 50)
 
 const samlConfig = {
   entryPoint: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/saml2',
-  issuer: process.env.SAML_ISSUER || 'https://sts.windows.net/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/',
+  issuer: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback',
   cert: process.env.SAML_CERT,
   callbackUrl: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback',
   validateInResponseTo: false,
