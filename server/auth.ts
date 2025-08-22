@@ -28,6 +28,10 @@ const users = [
 const JWT_SECRET = process.env.JWT_SECRET || 'augvue-secret-key-change-in-production';
 
 // SAML Configuration
+console.log('🔐 Initializing SAML configuration...');
+console.log('🔐 SAML_CERT exists:', !!process.env.SAML_CERT);
+console.log('🔐 SAML_LOGIN_URL:', process.env.SAML_LOGIN_URL?.substring(0, 50) + '...');
+
 const samlConfig = {
   entryPoint: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/saml2',
   issuer: process.env.SAML_ISSUER || 'https://sts.windows.net/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/',
@@ -38,31 +42,43 @@ const samlConfig = {
 };
 
 // Initialize Passport SAML Strategy - only if certificate is available
-if (samlConfig.cert) {
+console.log('🔐 Checking SAML certificate...');
+console.log('🔐 Certificate length:', samlConfig.cert?.length);
+console.log('🔐 Certificate starts with BEGIN:', samlConfig.cert?.startsWith('-----BEGIN'));
+
+if (samlConfig.cert && samlConfig.cert.includes('BEGIN CERTIFICATE')) {
+  console.log('🔐 SAML certificate valid, initializing strategy...');
+  
   const completeSamlConfig = {
     ...samlConfig,
     cert: samlConfig.cert as string // Type assertion since we checked it exists
   };
   
-  passport.use(new SamlStrategy(completeSamlConfig, (profile: any, done: any) => {
-    console.log('SAML Profile:', profile);
+  try {
+    passport.use(new SamlStrategy(completeSamlConfig, (profile: any, done: any) => {
+      console.log('🔐 SAML Profile received:', profile);
+      
+      // Extract user information from SAML profile
+      const user = {
+        id: profile.id || profile.nameID || profile.email,
+        email: profile.email || profile.nameID,
+        name: profile.name || profile.displayName || 'SAML User',
+        role: 'agent', // Default role for SAML users
+        authMethod: 'saml'
+      };
+      
+      console.log('🔐 SAML User created:', user);
+      return done(null, user);
+    }));
     
-    // Extract user information from SAML profile
-    const user = {
-      id: profile.id || profile.nameID || profile.email,
-      email: profile.email || profile.nameID,
-      name: profile.name || profile.displayName || 'SAML User',
-      role: 'agent', // Default role for SAML users
-      authMethod: 'saml'
-    };
-    
-    console.log('SAML User created:', user);
-    return done(null, user);
-  }));
-  
-  console.log('SAML Strategy initialized successfully');
+    console.log('✅ SAML Strategy initialized successfully');
+  } catch (error) {
+    console.error('❌ SAML Strategy initialization failed:', error);
+  }
 } else {
-  console.log('SAML Strategy not initialized - certificate not configured');
+  console.log('❌ SAML Strategy not initialized - certificate not configured properly');
+  console.log('❌ Certificate exists:', !!samlConfig.cert);
+  console.log('❌ Has BEGIN marker:', samlConfig.cert?.includes('BEGIN CERTIFICATE'));
 }
 
 // Passport serialization

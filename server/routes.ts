@@ -4,6 +4,7 @@ import { Server as SocketServer } from "socket.io";
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
+import authRouter from './auth.js';
 
 // Store active sessions with PINs
 const activeSessions: Map<string, { 
@@ -224,50 +225,8 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // SAML login initiation
-  app.get('/api/auth/saml/login', (req, res) => {
-    res.json({
-      redirectUrl: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/YOUR_TENANT_ID/saml2',
-      message: 'SAML configuration required'
-    });
-  });
-
-  // SAML callback endpoint
-  app.post('/api/auth/saml/callback', (req, res) => {
-    try {
-      // This is where you would process the SAML response
-      const samlUser = {
-        email: req.body.email || 'saml.user@hexaware.com',
-        name: req.body.name || 'SAML User',
-        id: req.body.id || 'saml-user-id'
-      };
-      
-      // Generate JWT token
-      const token = jwt.sign(
-        { 
-          userId: samlUser.id, 
-          email: samlUser.email, 
-          name: samlUser.name,
-          role: 'agent',
-          authMethod: 'saml'
-        },
-        JWT_SECRET,
-        { expiresIn: '24h' }
-      );
-      
-      // Redirect to agent portal with token
-      res.redirect(`/agent?token=${token}`);
-      
-    } catch (error) {
-      console.error('SAML callback error:', error);
-      res.status(500).json({ message: 'SAML authentication failed' });
-    }
-  });
-
-  // Logout
-  app.post('/api/auth/logout', (req, res) => {
-    res.json({ message: 'Logged out successfully' });
-  });
+  // Import and use auth routes  
+  app.use('/api/auth', authRouter);
 
   // API endpoint to start a new session (for admin)
   app.post('/api/start-session', (req, res) => {
