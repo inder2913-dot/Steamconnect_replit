@@ -127,13 +127,18 @@ router.post('/login', async (req, res) => {
 
 // SAML login initiation
 router.get('/saml/login', (req, res, next) => {
-  if (!samlConfig.cert) {
+  console.log('SAML Login attempt - cert exists:', !!samlConfig.cert, 'length:', samlConfig.cert?.length);
+  
+  if (!samlConfig.cert || !samlConfig.cert.includes('BEGIN CERTIFICATE')) {
+    console.log('SAML not properly configured');
     return res.status(500).json({ 
       message: 'SAML not configured. Please add SAML environment variables.',
-      required: ['SAML_LOGIN_URL', 'SAML_ISSUER', 'SAML_CERT', 'SAML_CALLBACK_URL']
+      required: ['SAML_LOGIN_URL', 'SAML_ISSUER', 'SAML_CERT', 'SAML_CALLBACK_URL'],
+      redirectUrl: samlConfig.entryPoint
     });
   }
   
+  console.log('Initiating SAML authentication with passport');
   passport.authenticate('saml', { 
     failureRedirect: '/login?error=saml_failed',
     failureMessage: true 
