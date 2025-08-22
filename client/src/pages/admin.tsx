@@ -61,6 +61,45 @@ export default function AdminDashboard() {
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
 
+  // Handle SAML token from URL
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tokenFromUrl = urlParams.get('token');
+    
+    if (tokenFromUrl) {
+      localStorage.setItem('agent_token', tokenFromUrl);
+      
+      // Verify token and store user data
+      fetch('/api/auth/me', {
+        headers: {
+          'Authorization': `Bearer ${tokenFromUrl}`
+        }
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.user) {
+          localStorage.setItem('agent_user', JSON.stringify(data.user));
+          toast({
+            title: 'SAML Authentication Successful',
+            description: `Welcome back, ${data.user.name}!`
+          });
+          // Clean up URL
+          window.history.replaceState({}, document.title, window.location.pathname);
+          // Force reload to update auth state
+          window.location.reload();
+        }
+      })
+      .catch(error => {
+        console.error('Token verification failed:', error);
+        toast({
+          title: 'Authentication Error',
+          description: 'Failed to verify SAML token.',
+          variant: 'destructive'
+        });
+      });
+    }
+  }, [toast]);
+
   // Form states
   const [newAgent, setNewAgent] = useState({
     email: '',
