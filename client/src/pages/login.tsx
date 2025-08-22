@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +13,63 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { toast } = useToast();
+
+  // Handle URL parameters (from SAML redirect)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tokenFromUrl = urlParams.get('token');
+    const error = urlParams.get('error');
+    
+    // Handle authentication errors
+    if (error) {
+      const errorMessages: Record<string, string> = {
+        'saml_failed': 'SAML authentication failed. Please try again.',
+        'saml_error': 'An error occurred during SAML authentication.',
+        'token_failed': 'Failed to generate authentication token.',
+      };
+      
+      toast({
+        title: 'Authentication Error',
+        description: errorMessages[error] || 'An authentication error occurred.',
+        variant: 'destructive'
+      });
+      
+      // Clean up URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
+    
+    // If token from SAML, store it and redirect
+    if (tokenFromUrl) {
+      localStorage.setItem('agent_token', tokenFromUrl);
+      
+      // Verify token and redirect
+      fetch('/api/auth/me', {
+        headers: {
+          'Authorization': `Bearer ${tokenFromUrl}`
+        }
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.user) {
+          localStorage.setItem('agent_user', JSON.stringify(data.user));
+          window.dispatchEvent(new Event('authStateChange'));
+          
+          const redirectPath = data.user.role === 'admin' ? '/admin' : '/agent';
+          window.location.href = redirectPath;
+        }
+      })
+      .catch(() => {
+        localStorage.removeItem('agent_token');
+        toast({
+          title: 'Authentication Error',
+          description: 'Invalid authentication token.',
+          variant: 'destructive'
+        });
+      });
+      return;
+    }
+  }, [toast]);
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
@@ -75,14 +132,19 @@ export default function LoginPage() {
     mutationFn: async () => {
       const response = await fetch('/api/auth/saml/login');
       if (!response.ok) {
-        throw new Error('SAML login failed');
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.message || 'SAML login failed');
       }
       return response.json();
     },
     onSuccess: (data: any) => {
-      // Redirect to SAML provider
-      if (data && data.redirectUrl) {
-        window.location.href = data.redirectUrl;
+      // If we get a response, it means SAML is not configured
+      if (data && data.required) {
+        toast({
+          title: 'SAML Not Configured',
+          description: 'Please add SAML environment variables to enable Microsoft login',
+          variant: 'destructive'
+        });
       }
     },
     onError: (error: any) => {
@@ -108,7 +170,8 @@ export default function LoginPage() {
   };
 
   const handleSamlLogin = () => {
-    samlLoginMutation.mutate();
+    // Directly redirect to SAML endpoint - it will handle the redirect to Microsoft
+    window.location.href = '/api/auth/saml/login';
   };
 
   return (

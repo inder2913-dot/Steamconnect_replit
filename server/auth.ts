@@ -2,6 +2,8 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
+import passport from 'passport';
+import { Strategy as SamlStrategy } from 'passport-saml';
 
 const router = express.Router();
 
@@ -24,6 +26,53 @@ const users = [
 ];
 
 const JWT_SECRET = process.env.JWT_SECRET || 'augvue-secret-key-change-in-production';
+
+// SAML Configuration
+const samlConfig = {
+  entryPoint: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/saml2',
+  issuer: process.env.SAML_ISSUER || 'https://sts.windows.net/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/',
+  cert: process.env.SAML_CERT,
+  callbackUrl: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback',
+  validateInResponseTo: false,
+  disableRequestedAuthnContext: true
+};
+
+// Initialize Passport SAML Strategy - only if certificate is available
+if (samlConfig.cert) {
+  const completeSamlConfig = {
+    ...samlConfig,
+    cert: samlConfig.cert as string // Type assertion since we checked it exists
+  };
+  
+  passport.use(new SamlStrategy(completeSamlConfig, (profile: any, done: any) => {
+    console.log('SAML Profile:', profile);
+    
+    // Extract user information from SAML profile
+    const user = {
+      id: profile.id || profile.nameID || profile.email,
+      email: profile.email || profile.nameID,
+      name: profile.name || profile.displayName || 'SAML User',
+      role: 'agent', // Default role for SAML users
+      authMethod: 'saml'
+    };
+    
+    console.log('SAML User created:', user);
+    return done(null, user);
+  }));
+  
+  console.log('SAML Strategy initialized successfully');
+} else {
+  console.log('SAML Strategy not initialized - certificate not configured');
+}
+
+// Passport serialization
+passport.serializeUser((user: any, done) => {
+  done(null, user);
+});
+
+passport.deserializeUser((user: any, done) => {
+  done(null, user);
+});
 
 // Login schema validation
 const loginSchema = z.object({
@@ -77,48 +126,79 @@ router.post('/login', async (req, res) => {
 });
 
 // SAML login initiation
-router.get('/saml/login', (req, res) => {
-  // This would typically redirect to your SAML provider
-  // For now, return the configuration needed
-  res.json({
-    redirectUrl: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/YOUR_TENANT_ID/saml2',
-    message: 'SAML configuration required'
-  });
+router.get('/saml/login', (req, res, next) => {
+  if (!samlConfig.cert) {
+    return res.status(500).json({ 
+      message: 'SAML not configured. Please add SAML environment variables.',
+      required: ['SAML_LOGIN_URL', 'SAML_ISSUER', 'SAML_CERT', 'SAML_CALLBACK_URL']
+    });
+  }
+  
+  passport.authenticate('saml', { 
+    failureRedirect: '/login?error=saml_failed',
+    failureMessage: true 
+  })(req, res, next);
 });
 
-// SAML callback endpoint
-router.post('/saml/callback', (req, res) => {
-  try {
-    // This is where you would process the SAML response
-    // For now, we'll simulate a successful SAML login
-    
-    // Extract user info from SAML response (this would be done by a SAML library)
-    const samlUser = {
-      email: req.body.email || 'saml.user@hexaware.com',
-      name: req.body.name || 'SAML User',
-      id: req.body.id || 'saml-user-id'
-    };
-    
-    // Generate JWT token
-    const token = jwt.sign(
-      { 
-        userId: samlUser.id, 
-        email: samlUser.email, 
-        name: samlUser.name,
-        role: 'agent',
-        authMethod: 'saml'
-      },
-      JWT_SECRET,
-      { expiresIn: '24h' }
-    );
-    
-    // Redirect to agent portal with token
-    res.redirect(`/agent?token=${token}`);
-    
-  } catch (error) {
-    console.error('SAML callback error:', error);
-    res.status(500).json({ message: 'SAML authentication failed' });
+// SAML callback endpoint (POST)
+router.post('/saml/callback', (req, res, next) => {
+  if (!samlConfig.cert) {
+    return res.status(500).json({ message: 'SAML not configured' });
   }
+
+  passport.authenticate('saml', (err: any, user: any, info: any) => {
+    if (err) {
+      console.error('SAML Authentication Error:', err);
+      return res.redirect('/login?error=saml_error');
+    }
+    
+    if (!user) {
+      console.error('SAML Authentication Failed:', info);
+      return res.redirect('/login?error=saml_failed');
+    }
+    
+    try {
+      // Generate JWT token for the authenticated user
+      const token = jwt.sign(
+        { 
+          userId: user.id, 
+          email: user.email, 
+          name: user.name,
+          role: user.role || 'agent',
+          authMethod: 'saml'
+        },
+        JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+      
+      console.log('SAML Authentication Successful:', user.email);
+      
+      // Redirect based on user role
+      const redirectUrl = user.role === 'admin' ? '/admin' : '/agent';
+      res.redirect(`${redirectUrl}?token=${token}`);
+      
+    } catch (error) {
+      console.error('JWT Token Generation Error:', error);
+      res.redirect('/login?error=token_failed');
+    }
+  })(req, res, next);
+});
+
+// SAML metadata endpoint (for Azure configuration)
+router.get('/saml/metadata', (req, res) => {
+  if (!samlConfig.cert) {
+    return res.status(500).json({ message: 'SAML not configured' });
+  }
+  
+  const metadata = `<?xml version="1.0" encoding="UTF-8"?>
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${samlConfig.callbackUrl}">
+  <md:SPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <md:AssertionConsumerService index="0" isDefault="true" Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${samlConfig.callbackUrl}" />
+  </md:SPSSODescriptor>
+</md:EntityDescriptor>`;
+  
+  res.set('Content-Type', 'application/xml');
+  res.send(metadata);
 });
 
 // Logout
