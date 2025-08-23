@@ -102,7 +102,7 @@ router.get('/microsoft/login', (req, res) => {
   console.log('🔐 Dynamic redirect URI:', `${protocol}://${host}/api/auth/microsoft/callback`);
   const scope = encodeURIComponent('openid profile email');
   
-  const authUrl = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?` +
+  const authUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize?` +
     `client_id=${clientId}&` +
     `response_type=code&` +
     `redirect_uri=${redirectUri}&` +
@@ -154,7 +154,7 @@ router.get('/microsoft/callback', async (req, res) => {
     
     console.log('🔐 Exchanging authorization code for token...');
     
-    const tokenResponse = await fetch(`https://login.microsoftonline.com/common/oauth2/v2.0/token`, {
+    const tokenResponse = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
