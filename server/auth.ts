@@ -212,9 +212,8 @@ router.get('/microsoft/callback', async (req, res) => {
     
     console.log('🔐 Microsoft OAuth Authentication Successful:', user.email);
     
-    // Redirect to appropriate portal
-    const redirectPath = user.role === 'admin' ? '/admin' : '/agent';
-    res.redirect(`${redirectPath}?token=${token}`);
+    // Redirect to login page with token so it can process it
+    res.redirect(`/login?token=${token}`);
     
   } catch (error) {
     console.error('🔐 OAuth callback error:', error);
