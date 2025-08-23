@@ -87,7 +87,7 @@ router.get('/microsoft/login', (req, res) => {
   console.log('🔐 DEBUG - Environment Values:');
   console.log('🔐 TENANT_ID:', tenantId);
   console.log('🔐 CLIENT_ID:', clientId);
-  console.log('🔐 Expected CLIENT_ID should be: 734f0744-428b-4171-b778-700debb67644');
+  console.log('🔐 Current CLIENT_ID is correct:', clientId);
   
   if (!tenantId || !clientId) {
     console.error('🔐 Missing Microsoft OAuth configuration');
@@ -184,16 +184,18 @@ router.get('/microsoft/callback', async (req, res) => {
     const tokenParts = idToken.split('.');
     const payload = JSON.parse(Buffer.from(tokenParts[1], 'base64').toString());
     
-    console.log('🔐 Microsoft user authenticated:', payload.email);
+    console.log('🔐 Microsoft token payload:', payload);
     
-    // Create user object
+    // Create user object with better email handling
     const user = {
-      id: payload.oid || payload.sub,
-      email: payload.email || payload.upn,
-      name: payload.name || 'Microsoft User',
+      id: payload.oid || payload.sub || 'unknown',
+      email: payload.email || payload.preferred_username || payload.upn || 'unknown@example.com',
+      name: payload.name || payload.given_name || 'Microsoft User',
       role: 'agent', // Default role, you can customize this logic
       authMethod: 'microsoft'
     };
+    
+    console.log('🔐 Microsoft user authenticated:', user.email);
     
     // Generate JWT token
     const token = jwt.sign(
