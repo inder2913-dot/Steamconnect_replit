@@ -94,7 +94,12 @@ router.get('/microsoft/login', (req, res) => {
     return res.redirect('/login?error=oauth_not_configured');
   }
   
-  const redirectUri = encodeURIComponent('https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback');
+  // Use dynamic redirect URI based on current request
+  const protocol = req.headers['x-forwarded-proto'] || 'https';
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const redirectUri = encodeURIComponent(`${protocol}://${host}/api/auth/microsoft/callback`);
+  
+  console.log('🔐 Dynamic redirect URI:', `${protocol}://${host}/api/auth/microsoft/callback`);
   const scope = encodeURIComponent('openid profile email');
   
   const authUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize?` +
@@ -137,7 +142,10 @@ router.get('/microsoft/callback', async (req, res) => {
     const tenantId = process.env.MICROSOFT_TENANT_ID;
     const clientId = process.env.MICROSOFT_CLIENT_ID;
     const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
-    const redirectUri = 'https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback';
+    // Use dynamic redirect URI based on current request
+    const protocol = req.headers['x-forwarded-proto'] || 'https';
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/auth/microsoft/callback`;
     
     if (!tenantId || !clientId || !clientSecret) {
       console.error('🔐 Missing Microsoft OAuth configuration for token exchange');
