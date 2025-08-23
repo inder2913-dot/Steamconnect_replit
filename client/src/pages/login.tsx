@@ -23,9 +23,10 @@ export default function LoginPage() {
     // Handle authentication errors
     if (error) {
       const errorMessages: Record<string, string> = {
-        'saml_failed': 'SAML authentication failed. Please try again.',
-        'saml_error': 'An error occurred during SAML authentication.',
+        'oauth_failed': 'Microsoft authentication failed. Please try again.',
+        'oauth_callback_failed': 'An error occurred during Microsoft authentication.',
         'token_failed': 'Failed to generate authentication token.',
+        'no_code': 'No authorization code received from Microsoft.',
       };
       
       toast({
@@ -169,9 +170,9 @@ export default function LoginPage() {
     loginMutation.mutate({ email, password });
   };
 
-  const handleSamlLogin = () => {
-    // Directly redirect to SAML endpoint - it will handle the redirect to Microsoft
-    window.location.href = '/api/auth/saml/login';
+  const handleMicrosoftLogin = () => {
+    // Redirect to Microsoft OAuth endpoint (works better than SAML on Replit)
+    window.location.href = '/api/auth/microsoft/login';
   };
 
   return (
@@ -199,24 +200,16 @@ export default function LoginPage() {
           </CardHeader>
           
           <CardContent className="space-y-6">
-            {/* SAML Login Button */}
+            {/* Microsoft OAuth Login Button */}
             <Button
-              onClick={handleSamlLogin}
-              disabled={samlLoginMutation.isPending}
+              onClick={handleMicrosoftLogin}
               className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 text-lg font-medium"
-              data-testid="button-saml-login"
+              data-testid="button-microsoft-login"
             >
-              {samlLoginMutation.isPending ? (
-                <div className="flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                  Redirecting...
-                </div>
-              ) : (
-                <div className="flex items-center justify-center">
-                  <i className="fab fa-microsoft mr-2"></i>
-                  Sign in with Microsoft
-                </div>
-              )}
+              <div className="flex items-center justify-center">
+                <i className="fab fa-microsoft mr-2"></i>
+                Sign in with Microsoft
+              </div>
             </Button>
 
             {/* Divider */}

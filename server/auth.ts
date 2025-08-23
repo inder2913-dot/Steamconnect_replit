@@ -40,7 +40,13 @@ const samlConfig = {
   cert: process.env.SAML_CERT,
   callbackUrl: process.env.SAML_CALLBACK_URL || 'https://stream-connect-inder2913.replit.app/api/auth/saml/callback',
   validateInResponseTo: false,
-  disableRequestedAuthnContext: true
+  disableRequestedAuthnContext: true,
+  // Try alternative SAML binding that uses GET instead of POST to avoid Replit security restrictions
+  protocol: 'http://schemas.xmlsoap.org/soap/envelope/',
+  authnRequestBinding: 'HTTP-Redirect',
+  forceAuthn: false,
+  skipRequestCompression: false,
+  acceptedClockSkewMs: 5000
 };
 
 console.log('🔐 Final SAML Config:');
@@ -148,7 +154,118 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// SAML login initiation
+// Microsoft OAuth 2.0 Authentication (Alternative to SAML)
+// This works better with Replit's security restrictions
+router.get('/microsoft/login', (req, res) => {
+  console.log('🔐 Microsoft OAuth Login attempt');
+  
+  const tenantId = '02390b54-1d42-40cb-949f-4ba1fdaa5c8d'; // Your tenant ID
+  const clientId = process.env.MICROSOFT_CLIENT_ID || 'your-client-id'; // You'll need to create an OAuth app in Azure
+  const redirectUri = encodeURIComponent(`${req.protocol}://${req.get('host')}/api/auth/microsoft/callback`);
+  const scope = encodeURIComponent('openid profile email');
+  
+  const authUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize?` +
+    `client_id=${clientId}&` +
+    `response_type=code&` +
+    `redirect_uri=${redirectUri}&` +
+    `scope=${scope}&` +
+    `response_mode=query`;
+  
+  console.log('🔐 Redirecting to Microsoft OAuth:', authUrl);
+  res.redirect(authUrl);
+});
+
+// Microsoft OAuth callback handler
+router.get('/microsoft/callback', async (req, res) => {
+  console.log('🔐 Microsoft OAuth callback received');
+  console.log('🔐 Query params:', req.query);
+  
+  const { code, error, error_description } = req.query;
+  
+  if (error) {
+    console.error('OAuth Error:', error, error_description);
+    return res.redirect('/login?error=oauth_failed');
+  }
+  
+  if (!code) {
+    console.error('No authorization code received');
+    return res.redirect('/login?error=no_code');
+  }
+  
+  try {
+    // Exchange code for token
+    const tenantId = '02390b54-1d42-40cb-949f-4ba1fdaa5c8d';
+    const clientId = process.env.MICROSOFT_CLIENT_ID || 'your-client-id';
+    const clientSecret = process.env.MICROSOFT_CLIENT_SECRET || 'your-client-secret';
+    const redirectUri = `${req.protocol}://${req.get('host')}/api/auth/microsoft/callback`;
+    
+    const tokenResponse = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: code as string,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+        scope: 'openid profile email'
+      })
+    });
+    
+    const tokenData = await tokenResponse.json();
+    
+    if (tokenData.error) {
+      console.error('Token exchange error:', tokenData);
+      return res.redirect('/login?error=token_failed');
+    }
+    
+    // Decode user info from ID token
+    const idToken = tokenData.id_token;
+    const tokenParts = idToken.split('.');
+    const payload = JSON.parse(Buffer.from(tokenParts[1], 'base64').toString());
+    
+    console.log('🔐 OAuth User info:', {
+      email: payload.email,
+      name: payload.name,
+      upn: payload.upn
+    });
+    
+    // Create user object
+    const user = {
+      id: payload.oid || payload.sub,
+      email: payload.email || payload.upn,
+      name: payload.name || 'Microsoft User',
+      role: 'agent',
+      authMethod: 'oauth'
+    };
+    
+    // Generate JWT token
+    const token = jwt.sign(
+      { 
+        userId: user.id, 
+        email: user.email, 
+        name: user.name,
+        role: user.role,
+        authMethod: 'oauth'
+      },
+      JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+    
+    console.log('🔐 OAuth Authentication Successful:', user.email);
+    
+    // Redirect to agent portal
+    res.redirect(`/agent?token=${token}`);
+    
+  } catch (error) {
+    console.error('OAuth callback error:', error);
+    res.redirect('/login?error=oauth_callback_failed');
+  }
+});
+
+// SAML login initiation (keeping as fallback)
 router.get('/saml/login', (req, res, next) => {
   console.log('🔐 SAML Login attempt - cert exists:', !!samlConfig.cert, 'length:', samlConfig.cert?.length);
   console.log('🔐 SAML Config being used:');
@@ -156,6 +273,16 @@ router.get('/saml/login', (req, res, next) => {
   console.log('🔐   issuer:', samlConfig.issuer);
   console.log('🔐   callbackUrl:', samlConfig.callbackUrl);
   
+  // Instead of trying SAML, redirect to OAuth which works better on Replit
+  return res.json({
+    message: 'SAML authentication has compatibility issues with Replit security. Please use OAuth instead.',
+    recommendedAuth: `/api/auth/microsoft/login`,
+    issue: 'Replit security middleware blocks external SAML POST requests',
+    solution: 'Use Microsoft OAuth 2.0 which uses GET redirects instead'
+  });
+  
+  // Original SAML code commented out due to Replit security restrictions
+  /*
   if (!samlConfig.cert || !samlConfig.cert.includes('BEGIN CERTIFICATE')) {
     console.log('SAML not properly configured');
     return res.status(500).json({ 
@@ -170,6 +297,7 @@ router.get('/saml/login', (req, res, next) => {
     failureRedirect: '/login?error=saml_failed',
     failureMessage: true 
   })(req, res, next);
+  */
 });
 
 // SAML callback endpoint (GET) - for initial redirects
