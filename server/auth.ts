@@ -131,6 +131,12 @@ router.get('/microsoft/login', (req, res) => {
 router.get('/microsoft/callback', async (req, res) => {
   console.log('🔐 Microsoft OAuth callback received');
   console.log('🔐 Query params:', req.query);
+  console.log('🔐 Full URL:', req.url);
+  console.log('🔐 Environment check:', {
+    hasTenantId: !!process.env.MICROSOFT_TENANT_ID,
+    hasClientId: !!process.env.MICROSOFT_CLIENT_ID,
+    hasClientSecret: !!process.env.MICROSOFT_CLIENT_SECRET
+  });
   
   const { code, error, error_description } = req.query;
   
@@ -156,6 +162,8 @@ router.get('/microsoft/callback', async (req, res) => {
       return res.redirect('/login?error=oauth_not_configured');
     }
     
+    console.log('🔐 Exchanging authorization code for token...');
+    
     const tokenResponse = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
       method: 'POST',
       headers: {
@@ -171,7 +179,10 @@ router.get('/microsoft/callback', async (req, res) => {
       })
     });
     
+    console.log('🔐 Token response status:', tokenResponse.status, tokenResponse.statusText);
+    
     const tokenData = await tokenResponse.json();
+    console.log('🔐 Token response data keys:', Object.keys(tokenData));
     
     if (tokenData.error) {
       console.error('🔐 Token exchange error:', tokenData);
@@ -215,6 +226,8 @@ router.get('/microsoft/callback', async (req, res) => {
     
   } catch (error) {
     console.error('🔐 OAuth callback error:', error);
+    console.error('🔐 Error details:', error instanceof Error ? error.message : 'Unknown error');
+    console.error('🔐 Stack trace:', error instanceof Error ? error.stack : 'No stack trace');
     res.redirect('/login?error=oauth_callback_failed');
   }
 });
