@@ -277,7 +277,22 @@ router.get('/microsoft/test', (req, res) => {
   res.json({ 
     message: 'Microsoft auth routes working', 
     timestamp: new Date().toISOString(),
-    query: req.query 
+    query: req.query,
+    headers: req.headers,
+    url: req.url
+  });
+});
+
+// Add catch-all route for debugging Microsoft routes
+router.all('/microsoft/*', (req, res) => {
+  console.log('🚨 UNHANDLED Microsoft route:', req.method, req.path);
+  console.log('🚨 Query params:', req.query);
+  console.log('🚨 Body:', req.body);
+  res.status(404).json({
+    error: 'Microsoft route not found',
+    method: req.method,
+    path: req.path,
+    available_routes: ['/microsoft/login', '/microsoft/callback', '/microsoft/test']
   });
 });
 
