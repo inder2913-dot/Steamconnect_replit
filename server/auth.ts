@@ -186,6 +186,17 @@ router.get('/saml/callback', (req, res) => {
 router.post('/saml/callback', (req, res, next) => {
   console.log('🔐 SAML POST callback received');
   console.log('🔐 Request body keys:', Object.keys(req.body));
+  console.log('🔐 Request headers:', {
+    'content-type': req.headers['content-type'],
+    'user-agent': req.headers['user-agent']
+  });
+  
+  // Handle Azure SAML responses that don't include X-Requested-With header
+  // This is normal for SAML flows - Azure sends standard form POST
+  if (!req.headers['x-requested-with']) {
+    console.log('🔐 Adding X-Requested-With header for SAML compatibility');
+    req.headers['x-requested-with'] = 'XMLHttpRequest';
+  }
   
   if (!samlConfig.cert) {
     return res.status(500).json({ message: 'SAML not configured' });
