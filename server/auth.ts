@@ -34,7 +34,7 @@ console.log('🔐 SAML_LOGIN_URL:', process.env.SAML_LOGIN_URL?.substring(0, 50)
 
 const samlConfig = {
   entryPoint: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/saml2',
-  issuer: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback',
+  issuer: process.env.SAML_ISSUER || 'https://workspace-inder2913.replit.app',
   cert: process.env.SAML_CERT,
   callbackUrl: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback',
   validateInResponseTo: false,
@@ -161,8 +161,21 @@ router.get('/saml/login', (req, res, next) => {
   })(req, res, next);
 });
 
-// SAML callback endpoint (POST)
+// SAML callback endpoint (GET) - for initial redirects
+router.get('/saml/callback', (req, res) => {
+  console.log('🔐 SAML GET callback accessed - redirecting to login');
+  console.log('🔐 Query params:', req.query);
+  
+  // If this is a GET request to the callback, it's likely Azure redirecting
+  // Let's redirect to the login page to restart the SAML flow
+  res.redirect('/login?info=saml_redirect');
+});
+
+// SAML callback endpoint (POST) - for actual SAML response
 router.post('/saml/callback', (req, res, next) => {
+  console.log('🔐 SAML POST callback received');
+  console.log('🔐 Request body keys:', Object.keys(req.body));
+  
   if (!samlConfig.cert) {
     return res.status(500).json({ message: 'SAML not configured' });
   }
@@ -212,7 +225,7 @@ router.get('/saml/metadata', (req, res) => {
   }
   
   const metadata = `<?xml version="1.0" encoding="UTF-8"?>
-<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${samlConfig.callbackUrl}">
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${samlConfig.issuer}">
   <md:SPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
     <md:AssertionConsumerService index="0" isDefault="true" Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${samlConfig.callbackUrl}" />
   </md:SPSSODescriptor>
@@ -220,6 +233,19 @@ router.get('/saml/metadata', (req, res) => {
   
   res.set('Content-Type', 'application/xml');
   res.send(metadata);
+});
+
+// Configuration helper endpoint
+router.get('/saml/config', (req, res) => {
+  res.json({
+    entityId: samlConfig.issuer,
+    callbackUrl: samlConfig.callbackUrl,
+    azureConfiguration: {
+      identifier: samlConfig.issuer,
+      replyUrl: samlConfig.callbackUrl,
+      signOnUrl: `${req.protocol}://${req.get('host')}/login`
+    }
+  });
 });
 
 // Logout
