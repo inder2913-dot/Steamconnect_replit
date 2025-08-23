@@ -31,15 +31,22 @@ const JWT_SECRET = process.env.JWT_SECRET || 'augvue-secret-key-change-in-produc
 console.log('🔐 Initializing SAML configuration...');
 console.log('🔐 SAML_CERT exists:', !!process.env.SAML_CERT);
 console.log('🔐 SAML_LOGIN_URL:', process.env.SAML_LOGIN_URL?.substring(0, 50) + '...');
+console.log('🔐 SAML_ISSUER env var:', process.env.SAML_ISSUER);
+console.log('🔐 SAML_CALLBACK_URL env var:', process.env.SAML_CALLBACK_URL);
 
 const samlConfig = {
   entryPoint: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/saml2',
-  issuer: process.env.SAML_ISSUER || process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback',
+  issuer: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback', // Force use callback URL as issuer to match Azure config
   cert: process.env.SAML_CERT,
   callbackUrl: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback',
   validateInResponseTo: false,
   disableRequestedAuthnContext: true
 };
+
+console.log('🔐 Final SAML Config:');
+console.log('🔐 entryPoint:', samlConfig.entryPoint);
+console.log('🔐 issuer:', samlConfig.issuer);
+console.log('🔐 callbackUrl:', samlConfig.callbackUrl);
 
 // Initialize Passport SAML Strategy - only if certificate is available
 console.log('🔐 Checking SAML certificate...');
