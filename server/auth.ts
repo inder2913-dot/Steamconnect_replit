@@ -150,7 +150,11 @@ router.post('/login', async (req, res) => {
 
 // SAML login initiation
 router.get('/saml/login', (req, res, next) => {
-  console.log('SAML Login attempt - cert exists:', !!samlConfig.cert, 'length:', samlConfig.cert?.length);
+  console.log('🔐 SAML Login attempt - cert exists:', !!samlConfig.cert, 'length:', samlConfig.cert?.length);
+  console.log('🔐 SAML Config being used:');
+  console.log('🔐   entryPoint:', samlConfig.entryPoint);
+  console.log('🔐   issuer:', samlConfig.issuer);
+  console.log('🔐   callbackUrl:', samlConfig.callbackUrl);
   
   if (!samlConfig.cert || !samlConfig.cert.includes('BEGIN CERTIFICATE')) {
     console.log('SAML not properly configured');
@@ -161,7 +165,7 @@ router.get('/saml/login', (req, res, next) => {
     });
   }
   
-  console.log('Initiating SAML authentication with passport');
+  console.log('🔐 Initiating SAML authentication with passport');
   passport.authenticate('saml', { 
     failureRedirect: '/login?error=saml_failed',
     failureMessage: true 
@@ -247,12 +251,48 @@ router.get('/saml/config', (req, res) => {
   res.json({
     entityId: samlConfig.issuer,
     callbackUrl: samlConfig.callbackUrl,
+    entryPoint: samlConfig.entryPoint,
+    certificateConfigured: !!samlConfig.cert,
     azureConfiguration: {
       identifier: samlConfig.issuer,
       replyUrl: samlConfig.callbackUrl,
       signOnUrl: `${req.protocol}://${req.get('host')}/login`
+    },
+    troubleshooting: {
+      currentIssuer: samlConfig.issuer,
+      expectedByAzure: "Should match Azure Enterprise App 'Identifier (Entity ID)'",
+      instructions: "Make sure Azure Identifier exactly matches: " + samlConfig.issuer
     }
   });
+});
+
+// Test endpoint to manually check SAML configuration
+router.get('/saml/test', (req, res) => {
+  try {
+    res.json({ 
+      status: 'SAML Configuration Test',
+      config: {
+        issuer: samlConfig.issuer,
+        callbackUrl: samlConfig.callbackUrl,
+        entryPoint: samlConfig.entryPoint,
+        certificateLength: samlConfig.cert?.length || 0
+      },
+      azureRequirements: {
+        identifier: samlConfig.issuer,
+        replyUrl: samlConfig.callbackUrl,
+        note: "Azure Enterprise App Identifier must EXACTLY match the issuer above"
+      }
+    });
+  } catch (error: any) {
+    res.json({ 
+      error: 'Configuration test failed',
+      message: error?.message || 'Unknown error',
+      config: {
+        issuer: samlConfig.issuer,
+        callbackUrl: samlConfig.callbackUrl
+      }
+    });
+  }
 });
 
 // Logout
