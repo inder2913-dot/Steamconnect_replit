@@ -4,7 +4,7 @@ import { Server as SocketServer } from "socket.io";
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import authRouter from './auth.js';
+import authRouter from './auth';
 
 // Store active sessions with PINs
 const activeSessions: Map<string, { 
