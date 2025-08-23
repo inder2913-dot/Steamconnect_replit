@@ -104,9 +104,14 @@ export const authenticateToken = (req: any, res: any, next: any) => {
 router.get('/microsoft/login', (req, res) => {
   console.log('🔐 Microsoft OAuth Login initiated');
   
-  // You'll need to replace these values with your Azure App Registration details
-  const tenantId = 'YOUR_TENANT_ID'; // Replace with your Azure Tenant ID
-  const clientId = 'YOUR_CLIENT_ID'; // Replace with your Azure Client ID
+  const tenantId = process.env.MICROSOFT_TENANT_ID;
+  const clientId = process.env.MICROSOFT_CLIENT_ID;
+  
+  if (!tenantId || !clientId) {
+    console.error('🔐 Missing Microsoft OAuth configuration');
+    return res.redirect('/login?error=oauth_not_configured');
+  }
+  
   const redirectUri = encodeURIComponent('https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback');
   const scope = encodeURIComponent('openid profile email');
   
@@ -141,10 +146,15 @@ router.get('/microsoft/callback', async (req, res) => {
   
   try {
     // Exchange code for token
-    const tenantId = 'YOUR_TENANT_ID'; // Replace with your Azure Tenant ID
-    const clientId = 'YOUR_CLIENT_ID'; // Replace with your Azure Client ID
-    const clientSecret = 'YOUR_CLIENT_SECRET'; // Replace with your Azure Client Secret
+    const tenantId = process.env.MICROSOFT_TENANT_ID;
+    const clientId = process.env.MICROSOFT_CLIENT_ID;
+    const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
     const redirectUri = 'https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback';
+    
+    if (!tenantId || !clientId || !clientSecret) {
+      console.error('🔐 Missing Microsoft OAuth configuration for token exchange');
+      return res.redirect('/login?error=oauth_not_configured');
+    }
     
     const tokenResponse = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
       method: 'POST',

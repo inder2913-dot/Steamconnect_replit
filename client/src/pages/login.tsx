@@ -14,6 +14,65 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const { toast } = useToast();
 
+  // Handle URL parameters (for OAuth errors)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const error = urlParams.get('error');
+    const token = urlParams.get('token');
+    
+    // Handle OAuth errors
+    if (error) {
+      const errorMessages: Record<string, string> = {
+        'oauth_not_configured': 'Microsoft authentication is not configured properly.',
+        'oauth_failed': 'Microsoft authentication failed. Please try again.',
+        'oauth_callback_failed': 'An error occurred during Microsoft authentication.',
+        'token_failed': 'Failed to generate authentication token.',
+        'no_code': 'No authorization code received from Microsoft.',
+      };
+      
+      toast({
+        title: 'Authentication Error',
+        description: errorMessages[error] || 'An authentication error occurred.',
+        variant: 'destructive'
+      });
+      
+      // Clean up URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
+    
+    // Handle successful OAuth with token
+    if (token) {
+      localStorage.setItem('agent_token', token);
+      
+      // Verify token and redirect
+      fetch('/api/auth/me', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.user) {
+          localStorage.setItem('agent_user', JSON.stringify(data.user));
+          window.dispatchEvent(new Event('authStateChange'));
+          
+          const redirectPath = data.user.role === 'admin' ? '/admin' : '/agent';
+          window.location.href = redirectPath;
+        }
+      })
+      .catch(() => {
+        localStorage.removeItem('agent_token');
+        toast({
+          title: 'Authentication Error',
+          description: 'Invalid authentication token.',
+          variant: 'destructive'
+        });
+      });
+      return;
+    }
+  }, [toast]);
+
   const loginMutation = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
       const response = await fetch('/api/auth/login', {
