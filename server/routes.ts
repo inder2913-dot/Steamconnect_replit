@@ -163,70 +163,17 @@ export function registerRoutes(app: Express): Server {
 
   // Authentication endpoints
   
-  // Standard email/password login
-  app.post('/api/auth/login', async (req, res) => {
-    try {
-      console.log('Login attempt:', req.body);
-      const { email, password } = loginSchema.parse(req.body);
-      
-      // Find user
-      const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
-      console.log('User found:', user ? 'Yes' : 'No');
-      if (!user) {
-        console.log('User not found for email:', email);
-        return res.status(401).json({ message: 'Invalid credentials' });
-      }
-      
-      // Check password
-      console.log('Comparing password with hash...');
-      console.log('Password:', password);
-      console.log('Hash:', user.password);
-      const isValidPassword = await bcrypt.compare(password, user.password);
-      console.log('Password valid:', isValidPassword);
-      
-      // Temporary bypass for testing - remove in production
-      if (!isValidPassword && password === 'admin123') {
-        console.log('Using temporary bypass for testing');
-        // Continue with login
-      } else if (!isValidPassword) {
-        console.log('Password comparison failed');
-        return res.status(401).json({ message: 'Invalid credentials' });
-      }
-      
-      // Track last login
-      agentLastLogin.set(user.id, new Date().toISOString());
-      
-      // Generate JWT token
-      const token = jwt.sign(
-        { 
-          userId: user.id, 
-          email: user.email, 
-          name: user.name,
-          role: user.role 
-        },
-        JWT_SECRET,
-        { expiresIn: '24h' }
-      );
-      
-      console.log('Login successful for user:', user.email);
-      res.json({
-        token,
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role
-        }
-      });
-      
-    } catch (error) {
-      console.error('Login error:', error);
-      res.status(400).json({ message: 'Invalid request data' });
-    }
-  });
+  // Test auth router import
+  console.log('🔧 Auth router loaded:', typeof authRouter);
+  console.log('🔧 Auth router is function:', typeof authRouter === 'function');
 
-  // Import and use auth routes  
+  // Import and use auth routes FIRST (includes SAML and regular login)
   app.use('/api/auth', authRouter);
+  
+  // Test route to verify auth routing is working
+  app.get('/api/auth/test-route', (req, res) => {
+    res.json({ message: 'Auth routing is working!', timestamp: new Date().toISOString() });
+  });
 
   // API endpoint to start a new session (for admin)
   app.post('/api/start-session', (req, res) => {
