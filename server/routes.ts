@@ -161,6 +161,18 @@ export function registerRoutes(app: Express): Server {
     });
   });
 
+  // Test endpoint to verify internet accessibility
+  app.get('/api/test', (req, res) => {
+    res.json({ 
+      message: 'Server is accessible from internet!',
+      timestamp: new Date().toISOString(),
+      headers: {
+        'user-agent': req.headers['user-agent'],
+        'host': req.headers['host']
+      }
+    });
+  });
+
   // Authentication endpoints
   
   // Test auth router import
