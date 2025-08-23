@@ -14,64 +14,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const { toast } = useToast();
 
-  // Handle URL parameters (from SAML redirect)
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const tokenFromUrl = urlParams.get('token');
-    const error = urlParams.get('error');
-    
-    // Handle authentication errors
-    if (error) {
-      const errorMessages: Record<string, string> = {
-        'oauth_failed': 'Microsoft authentication failed. Please try again.',
-        'oauth_callback_failed': 'An error occurred during Microsoft authentication.',
-        'token_failed': 'Failed to generate authentication token.',
-        'no_code': 'No authorization code received from Microsoft.',
-      };
-      
-      toast({
-        title: 'Authentication Error',
-        description: errorMessages[error] || 'An authentication error occurred.',
-        variant: 'destructive'
-      });
-      
-      // Clean up URL
-      window.history.replaceState({}, document.title, window.location.pathname);
-      return;
-    }
-    
-    // If token from SAML, store it and redirect
-    if (tokenFromUrl) {
-      localStorage.setItem('agent_token', tokenFromUrl);
-      
-      // Verify token and redirect
-      fetch('/api/auth/me', {
-        headers: {
-          'Authorization': `Bearer ${tokenFromUrl}`
-        }
-      })
-      .then(res => res.json())
-      .then(data => {
-        if (data.user) {
-          localStorage.setItem('agent_user', JSON.stringify(data.user));
-          window.dispatchEvent(new Event('authStateChange'));
-          
-          const redirectPath = data.user.role === 'admin' ? '/admin' : '/agent';
-          window.location.href = redirectPath;
-        }
-      })
-      .catch(() => {
-        localStorage.removeItem('agent_token');
-        toast({
-          title: 'Authentication Error',
-          description: 'Invalid authentication token.',
-          variant: 'destructive'
-        });
-      });
-      return;
-    }
-  }, [toast]);
-
   const loginMutation = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
       const response = await fetch('/api/auth/login', {
@@ -129,34 +71,6 @@ export default function LoginPage() {
     }
   });
 
-  const samlLoginMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch('/api/auth/saml/login');
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.message || 'SAML login failed');
-      }
-      return response.json();
-    },
-    onSuccess: (data: any) => {
-      // If we get a response, it means SAML is not configured
-      if (data && data.required) {
-        toast({
-          title: 'SAML Not Configured',
-          description: 'Please add SAML environment variables to enable Microsoft login',
-          variant: 'destructive'
-        });
-      }
-    },
-    onError: (error: any) => {
-      toast({
-        title: 'SAML Login Failed',
-        description: error.message || 'Failed to initiate SAML login',
-        variant: 'destructive'
-      });
-    }
-  });
-
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
@@ -168,11 +82,6 @@ export default function LoginPage() {
       return;
     }
     loginMutation.mutate({ email, password });
-  };
-
-  const handleMicrosoftLogin = () => {
-    // Redirect to Microsoft OAuth endpoint (works better than SAML on Replit)
-    window.location.href = '/api/auth/microsoft/login';
   };
 
   return (
@@ -200,28 +109,6 @@ export default function LoginPage() {
           </CardHeader>
           
           <CardContent className="space-y-6">
-            {/* Microsoft OAuth Login Button */}
-            <Button
-              onClick={handleMicrosoftLogin}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 text-lg font-medium"
-              data-testid="button-microsoft-login"
-            >
-              <div className="flex items-center justify-center">
-                <i className="fab fa-microsoft mr-2"></i>
-                Sign in with Microsoft
-              </div>
-            </Button>
-
-            {/* Divider */}
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-gray-300" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-gray-500">Or continue with email</span>
-              </div>
-            </div>
-
             {/* Email/Password Form */}
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
@@ -266,6 +153,15 @@ export default function LoginPage() {
                 )}
               </Button>
             </form>
+
+            {/* Demo Credentials */}
+            <div className="bg-gray-50 p-4 rounded-lg">
+              <h4 className="font-medium text-gray-900 mb-2">Demo Credentials</h4>
+              <div className="text-sm text-gray-600 space-y-1">
+                <p><strong>Admin:</strong> admin@hexaware.com / admin123</p>
+                <p><strong>Agent:</strong> agent@hexaware.com / admin123</p>
+              </div>
+            </div>
 
             {/* Footer */}
             <div className="text-center text-sm text-gray-500 pt-4 border-t">

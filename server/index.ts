@@ -1,12 +1,11 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import passport from "passport";
 import session from "express-session";
 
 const app = express();
 
-// Session configuration for Passport
+// Session configuration
 app.use(session({
   secret: process.env.JWT_SECRET || 'augvue-session-secret',
   resave: false,
@@ -17,81 +16,6 @@ app.use(session({
   }
 }));
 
-// General CORS configuration to allow external authentication providers
-app.use((req, res, next) => {
-  // Allow specific origins for authentication
-  const allowedOrigins = [
-    'https://login.microsoftonline.com',
-    'https://sts.windows.net'
-  ];
-  
-  const origin = req.headers.origin;
-  if (allowedOrigins.includes(origin as string)) {
-    res.header('Access-Control-Allow-Origin', origin);
-  }
-  
-  res.header('Access-Control-Allow-Credentials', 'true');
-  res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Origin,X-Requested-With,Content-Type,Accept,Authorization');
-  
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-  
-  next();
-});
-
-// Initialize Passport
-app.use(passport.initialize());
-app.use(passport.session());
-
-// CORS and security configuration for SAML endpoints
-app.use('/api/auth/saml/*', (req, res, next) => {
-  console.log('🔐 SAML Route middleware - Method:', req.method, 'Path:', req.path);
-  
-  // Set CORS headers for Azure requests
-  res.header('Access-Control-Allow-Origin', 'https://login.microsoftonline.com');
-  res.header('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Requested-With');
-  res.header('Access-Control-Allow-Credentials', 'true');
-  
-  // Handle preflight requests
-  if (req.method === 'OPTIONS') {
-    console.log('🔐 SAML OPTIONS preflight request');
-    return res.status(200).end();
-  }
-  
-  next();
-});
-
-// SAML-specific middleware to handle Azure SAML POST requests
-// This must come before body parsing to handle Replit security requirements
-app.use('/api/auth/saml/callback', (req, res, next) => {
-  console.log('🔐 SAML Callback middleware - Method:', req.method);
-  console.log('🔐 Headers before modification:', {
-    'x-requested-with': req.headers['x-requested-with'],
-    'content-type': req.headers['content-type'],
-    'origin': req.headers['origin'],
-    'referer': req.headers['referer']
-  });
-  
-  // Add required headers for Replit security middleware
-  req.headers['x-requested-with'] = 'XMLHttpRequest';
-  req.headers['x-saml-request'] = 'true';
-  
-  // Set additional security headers to bypass Replit shield
-  res.header('X-Frame-Options', 'SAMEORIGIN');
-  res.header('X-Content-Type-Options', 'nosniff');
-  res.header('Referrer-Policy', 'same-origin');
-  
-  console.log('🔐 Headers after modification:', {
-    'x-requested-with': req.headers['x-requested-with'],
-    'x-saml-request': req.headers['x-saml-request']
-  });
-  
-  next();
-});
-
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -99,13 +23,6 @@ app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
   let capturedJsonResponse: Record<string, any> | undefined = undefined;
-
-  // Special logging for Microsoft auth routes
-  if (path.includes('/microsoft/')) {
-    console.log('🔍 ROUTE DEBUG:', req.method, path);
-    console.log('🔍 Query params:', req.query);
-    console.log('🔍 Headers:', req.headers);
-  }
 
   const originalResJson = res.json;
   res.json = function (bodyJson, ...args) {
