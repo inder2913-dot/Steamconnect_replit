@@ -83,6 +83,12 @@ router.get('/microsoft/login', (req, res) => {
   const tenantId = process.env.MICROSOFT_TENANT_ID;
   const clientId = process.env.MICROSOFT_CLIENT_ID;
   
+  // Debug: Log the actual values being used
+  console.log('🔐 DEBUG - Environment Values:');
+  console.log('🔐 TENANT_ID:', tenantId);
+  console.log('🔐 CLIENT_ID:', clientId);
+  console.log('🔐 Expected CLIENT_ID should be: 734f0744-428b-4171-b778-700debb67644');
+  
   if (!tenantId || !clientId) {
     console.error('🔐 Missing Microsoft OAuth configuration');
     return res.redirect('/login?error=oauth_not_configured');
