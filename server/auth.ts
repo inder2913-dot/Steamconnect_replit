@@ -232,6 +232,16 @@ router.get('/microsoft/callback', async (req, res) => {
   }
 });
 
+// Test route to verify our callback URL is accessible
+router.get('/microsoft/test-callback', (req, res) => {
+  console.log('🔐 Test callback route accessed');
+  res.json({ 
+    message: 'Callback route is working!',
+    timestamp: new Date().toISOString(),
+    expectedCallbackUrl: 'https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback'
+  });
+});
+
 // Get current user
 router.get('/me', authenticateToken, (req: any, res) => {
   res.json({ user: req.user });
