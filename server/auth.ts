@@ -179,7 +179,9 @@ router.get('/microsoft/login', (req, res) => {
 // Microsoft OAuth callback handler
 router.get('/microsoft/callback', async (req, res) => {
   console.log('🔐 Microsoft OAuth callback received');
+  console.log('🔐 Full URL:', req.url);
   console.log('🔐 Query params:', req.query);
+  console.log('🔐 Headers:', req.headers);
   
   const { code, error, error_description } = req.query;
   
@@ -262,9 +264,21 @@ router.get('/microsoft/callback', async (req, res) => {
     res.redirect(`/agent?token=${token}`);
     
   } catch (error) {
-    console.error('OAuth callback error:', error);
+    console.error('🔐 OAuth callback error:', error);
+    console.error('🔐 Error details:', error instanceof Error ? error.message : 'Unknown error');
+    console.error('🔐 Stack trace:', error instanceof Error ? error.stack : 'No stack');
     res.redirect('/login?error=oauth_callback_failed');
   }
+});
+
+// Test route to verify callback routing works
+router.get('/microsoft/test', (req, res) => {
+  console.log('🔐 Microsoft test route accessed');
+  res.json({ 
+    message: 'Microsoft auth routes working', 
+    timestamp: new Date().toISOString(),
+    query: req.query 
+  });
 });
 
 // SAML login initiation (keeping as fallback)
