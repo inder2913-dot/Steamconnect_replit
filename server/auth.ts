@@ -160,8 +160,9 @@ router.get('/microsoft/login', (req, res) => {
   console.log('🔐 Microsoft OAuth Login attempt');
   
   const tenantId = '02390b54-1d42-40cb-949f-4ba1fdaa5c8d'; // Your tenant ID
-  const clientId = process.env.MICROSOFT_CLIENT_ID || 'your-client-id'; // You'll need to create an OAuth app in Azure
-  const redirectUri = encodeURIComponent(`${req.protocol}://${req.get('host')}/api/auth/microsoft/callback`);
+  const clientId = process.env.MICROSOFT_CLIENT_ID || 'your-client-id';
+  // Force production domain for OAuth redirect
+  const redirectUri = encodeURIComponent('https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback');
   const scope = encodeURIComponent('openid profile email');
   
   const authUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize?` +
@@ -197,7 +198,8 @@ router.get('/microsoft/callback', async (req, res) => {
     const tenantId = '02390b54-1d42-40cb-949f-4ba1fdaa5c8d';
     const clientId = process.env.MICROSOFT_CLIENT_ID || 'your-client-id';
     const clientSecret = process.env.MICROSOFT_CLIENT_SECRET || 'your-client-secret';
-    const redirectUri = `${req.protocol}://${req.get('host')}/api/auth/microsoft/callback`;
+    // Force production domain for OAuth callback
+    const redirectUri = 'https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback';
     
     const tokenResponse = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
       method: 'POST',
