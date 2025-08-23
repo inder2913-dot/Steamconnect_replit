@@ -100,6 +100,13 @@ app.use((req, res, next) => {
   const path = req.path;
   let capturedJsonResponse: Record<string, any> | undefined = undefined;
 
+  // Special logging for Microsoft auth routes
+  if (path.includes('/microsoft/')) {
+    console.log('🔍 ROUTE DEBUG:', req.method, path);
+    console.log('🔍 Query params:', req.query);
+    console.log('🔍 Headers:', req.headers);
+  }
+
   const originalResJson = res.json;
   res.json = function (bodyJson, ...args) {
     capturedJsonResponse = bodyJson;
