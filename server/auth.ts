@@ -76,30 +76,6 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// Logout
-router.post('/logout', (req, res) => {
-  // For JWT, logout is handled client-side by removing the token
-  res.json({ message: 'Logged out successfully' });
-});
-
-// Verify token middleware
-export const authenticateToken = (req: any, res: any, next: any) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-  
-  if (!token) {
-    return res.status(401).json({ message: 'Access token required' });
-  }
-  
-  jwt.verify(token, JWT_SECRET, (err: any, user: any) => {
-    if (err) {
-      return res.status(403).json({ message: 'Invalid or expired token' });
-    }
-    req.user = user;
-    next();
-  });
-};
-
 // Microsoft OAuth 2.0 Authentication
 router.get('/microsoft/login', (req, res) => {
   console.log('🔐 Microsoft OAuth Login initiated');
@@ -232,15 +208,29 @@ router.get('/microsoft/callback', async (req, res) => {
   }
 });
 
-// Test route to verify our callback URL is accessible
-router.get('/microsoft/test-callback', (req, res) => {
-  console.log('🔐 Test callback route accessed');
-  res.json({ 
-    message: 'Callback route is working!',
-    timestamp: new Date().toISOString(),
-    expectedCallbackUrl: 'https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback'
-  });
+// Logout
+router.post('/logout', (req, res) => {
+  // For JWT, logout is handled client-side by removing the token
+  res.json({ message: 'Logged out successfully' });
 });
+
+// Verify token middleware
+export const authenticateToken = (req: any, res: any, next: any) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  
+  if (!token) {
+    return res.status(401).json({ message: 'Access token required' });
+  }
+  
+  jwt.verify(token, JWT_SECRET, (err: any, user: any) => {
+    if (err) {
+      return res.status(403).json({ message: 'Invalid or expired token' });
+    }
+    req.user = user;
+    next();
+  });
+};
 
 // Get current user
 router.get('/me', authenticateToken, (req: any, res) => {
