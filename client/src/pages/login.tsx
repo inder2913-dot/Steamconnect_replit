@@ -109,6 +109,33 @@ export default function LoginPage() {
           </CardHeader>
           
           <CardContent className="space-y-6">
+            {/* Microsoft Login Button */}
+            <Button
+              onClick={() => window.location.href = '/api/auth/microsoft/login'}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 text-lg font-medium"
+              data-testid="button-microsoft-login"
+            >
+              <div className="flex items-center justify-center">
+                <svg className="w-5 h-5 mr-2" viewBox="0 0 23 23" fill="currentColor">
+                  <path d="M1 1h10v10H1z"/>
+                  <path d="M12 1h10v10H12z"/>
+                  <path d="M1 12h10v10H1z"/>
+                  <path d="M12 12h10v10H12z"/>
+                </svg>
+                Sign in with Microsoft
+              </div>
+            </Button>
+
+            {/* Divider */}
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-gray-300" />
+              </div>
+              <div className="relative flex justify-center text-sm">
+                <span className="px-2 bg-white text-gray-500">Or continue with email</span>
+              </div>
+            </div>
+
             {/* Email/Password Form */}
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">

@@ -100,6 +100,115 @@ export const authenticateToken = (req: any, res: any, next: any) => {
   });
 };
 
+// Microsoft OAuth 2.0 Authentication
+router.get('/microsoft/login', (req, res) => {
+  console.log('🔐 Microsoft OAuth Login initiated');
+  
+  // You'll need to replace these values with your Azure App Registration details
+  const tenantId = 'YOUR_TENANT_ID'; // Replace with your Azure Tenant ID
+  const clientId = 'YOUR_CLIENT_ID'; // Replace with your Azure Client ID
+  const redirectUri = encodeURIComponent('https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback');
+  const scope = encodeURIComponent('openid profile email');
+  
+  const authUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize?` +
+    `client_id=${clientId}&` +
+    `response_type=code&` +
+    `redirect_uri=${redirectUri}&` +
+    `scope=${scope}&` +
+    `response_mode=query&` +
+    `state=${Date.now()}`; // Add state for security
+  
+  console.log('🔐 Redirecting to Microsoft OAuth');
+  res.redirect(authUrl);
+});
+
+// Microsoft OAuth callback handler
+router.get('/microsoft/callback', async (req, res) => {
+  console.log('🔐 Microsoft OAuth callback received');
+  console.log('🔐 Query params:', req.query);
+  
+  const { code, error, error_description } = req.query;
+  
+  if (error) {
+    console.error('🔐 OAuth Error:', error, error_description);
+    return res.redirect('/login?error=oauth_failed');
+  }
+  
+  if (!code) {
+    console.error('🔐 No authorization code received');
+    return res.redirect('/login?error=no_code');
+  }
+  
+  try {
+    // Exchange code for token
+    const tenantId = 'YOUR_TENANT_ID'; // Replace with your Azure Tenant ID
+    const clientId = 'YOUR_CLIENT_ID'; // Replace with your Azure Client ID
+    const clientSecret = 'YOUR_CLIENT_SECRET'; // Replace with your Azure Client Secret
+    const redirectUri = 'https://stream-connect-inder2913.replit.app/api/auth/microsoft/callback';
+    
+    const tokenResponse = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: code as string,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+        scope: 'openid profile email'
+      })
+    });
+    
+    const tokenData = await tokenResponse.json();
+    
+    if (tokenData.error) {
+      console.error('🔐 Token exchange error:', tokenData);
+      return res.redirect('/login?error=token_failed');
+    }
+    
+    // Decode user info from ID token
+    const idToken = tokenData.id_token;
+    const tokenParts = idToken.split('.');
+    const payload = JSON.parse(Buffer.from(tokenParts[1], 'base64').toString());
+    
+    console.log('🔐 Microsoft user authenticated:', payload.email);
+    
+    // Create user object
+    const user = {
+      id: payload.oid || payload.sub,
+      email: payload.email || payload.upn,
+      name: payload.name || 'Microsoft User',
+      role: 'agent', // Default role, you can customize this logic
+      authMethod: 'microsoft'
+    };
+    
+    // Generate JWT token
+    const token = jwt.sign(
+      { 
+        userId: user.id, 
+        email: user.email, 
+        name: user.name,
+        role: user.role,
+        authMethod: 'microsoft'
+      },
+      JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+    
+    console.log('🔐 Microsoft OAuth Authentication Successful:', user.email);
+    
+    // Redirect to appropriate portal
+    const redirectPath = user.role === 'admin' ? '/admin' : '/agent';
+    res.redirect(`${redirectPath}?token=${token}`);
+    
+  } catch (error) {
+    console.error('🔐 OAuth callback error:', error);
+    res.redirect('/login?error=oauth_callback_failed');
+  }
+});
+
 // Get current user
 router.get('/me', authenticateToken, (req: any, res) => {
   res.json({ user: req.user });
