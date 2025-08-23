@@ -36,9 +36,9 @@ console.log('🔐 SAML_CALLBACK_URL env var:', process.env.SAML_CALLBACK_URL);
 
 const samlConfig = {
   entryPoint: process.env.SAML_LOGIN_URL || 'https://login.microsoftonline.com/02390b54-1d42-40cb-949f-4ba1fdaa5c8d/saml2',
-  issuer: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback', // Force use callback URL as issuer to match Azure config
+  issuer: process.env.SAML_CALLBACK_URL || 'https://stream-connect-inder2913.replit.app/api/auth/saml/callback', // Force use callback URL as issuer to match Azure config
   cert: process.env.SAML_CERT,
-  callbackUrl: process.env.SAML_CALLBACK_URL || 'https://workspace-inder2913.replit.app/api/auth/saml/callback',
+  callbackUrl: process.env.SAML_CALLBACK_URL || 'https://stream-connect-inder2913.replit.app/api/auth/saml/callback',
   validateInResponseTo: false,
   disableRequestedAuthnContext: true
 };
