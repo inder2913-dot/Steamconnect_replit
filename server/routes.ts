@@ -897,5 +897,30 @@ export function registerRoutes(app: Express): Server {
   // Setup remote desktop routes and Socket.IO handlers
   setupRemoteDesktopRoutes(app, io);
 
+  // Desktop Agent Download Routes
+  app.get('/api/download/agent/:platform', (req, res) => {
+    const { platform } = req.params;
+    const platformMap: Record<string, string> = {
+      'windows': 'augvue-agent-windows.tar.gz',
+      'macos': 'augvue-agent-macos.tar.gz', 
+      'linux': 'augvue-agent-linux.tar.gz'
+    };
+    
+    const filename = platformMap[platform];
+    if (!filename) {
+      return res.status(404).json({ error: 'Platform not supported' });
+    }
+    
+    const filePath = `downloads/desktop-agents/${filename}`;
+    const displayName = `AugVue-Remote-Agent-${platform}.tar.gz`;
+    
+    res.download(filePath, displayName, (err) => {
+      if (err) {
+        console.error(`Download error for ${platform}:`, err);
+        res.status(404).json({ error: 'File not found' });
+      }
+    });
+  });
+
   return httpServer;
 }

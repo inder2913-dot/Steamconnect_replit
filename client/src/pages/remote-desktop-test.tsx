@@ -46,8 +46,14 @@ const RemoteDesktopTest = () => {
   ]);
 
   const downloadAgent = (platform: 'windows' | 'macos' | 'linux') => {
-    // In real implementation, this would trigger actual downloads
-    alert(`Downloading AugVue Remote Agent for ${platform.charAt(0).toUpperCase() + platform.slice(1)}...\n\nNote: This is a prototype - actual download functionality will be implemented.`);
+    // Create download link and trigger download
+    const downloadUrl = `/api/download/agent/${platform}`;
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = `AugVue-Remote-Agent-${platform}.tar.gz`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const connectToDevice = (deviceId: string) => {
