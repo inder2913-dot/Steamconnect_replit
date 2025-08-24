@@ -151,8 +151,8 @@ const RemoteDesktopTest = () => {
                       <Monitor className="w-5 h-5 text-blue-600" />
                     </div>
                     <div>
-                      <h4 className="font-medium">Windows Agent</h4>
-                      <p className="text-sm text-gray-600">For Windows 10/11 (x64)</p>
+                      <h4 className="font-medium">Windows Installer</h4>
+                      <p className="text-sm text-gray-600">Auto-installer with shortcuts & registry</p>
                     </div>
                   </div>
                   <Button onClick={() => downloadAgent('windows')} size="sm">
@@ -199,7 +199,9 @@ const RemoteDesktopTest = () => {
               <Alert>
                 <CheckCircle className="w-4 h-4" />
                 <AlertDescription>
-                  Agents automatically connect and appear in the "Connected Devices" list when installed.
+                  <strong>Windows:</strong> Extract and run installer-windows.bat as Administrator<br/>
+                  <strong>Mac/Linux:</strong> Extract, run npm install, then npm start<br/>
+                  Agents automatically appear in "Connected Devices" when running.
                 </AlertDescription>
               </Alert>
             </CardContent>

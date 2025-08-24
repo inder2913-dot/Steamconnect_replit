@@ -900,23 +900,49 @@ export function registerRoutes(app: Express): Server {
   // Desktop Agent Download Routes
   app.get('/api/download/agent/:platform', (req, res) => {
     const { platform } = req.params;
-    const platformMap: Record<string, string> = {
-      'windows': 'augvue-agent-windows.tar.gz',
-      'macos': 'augvue-agent-macos.tar.gz', 
-      'linux': 'augvue-agent-linux.tar.gz'
-    };
     
-    const filename = platformMap[platform];
-    if (!filename) {
-      return res.status(404).json({ error: 'Platform not supported' });
+    if (platform === 'windows') {
+      // Special handling for Windows - provide installer
+      const filePath = `downloads/desktop-agents/augvue-agent-windows-installer.tar.gz`;
+      const displayName = `AugVue-Remote-Agent-Windows-Installer.tar.gz`;
+      
+      res.download(filePath, displayName, (err) => {
+        if (err) {
+          console.error(`Download error for ${platform}:`, err);
+          res.status(404).json({ error: 'File not found' });
+        }
+      });
+    } else {
+      const platformMap: Record<string, string> = {
+        'macos': 'augvue-agent-macos.tar.gz', 
+        'linux': 'augvue-agent-linux.tar.gz'
+      };
+      
+      const filename = platformMap[platform];
+      if (!filename) {
+        return res.status(404).json({ error: 'Platform not supported' });
+      }
+      
+      const filePath = `downloads/desktop-agents/${filename}`;
+      const displayName = `AugVue-Remote-Agent-${platform}.tar.gz`;
+      
+      res.download(filePath, displayName, (err) => {
+        if (err) {
+          console.error(`Download error for ${platform}:`, err);
+          res.status(404).json({ error: 'File not found' });
+        }
+      });
     }
-    
-    const filePath = `downloads/desktop-agents/${filename}`;
-    const displayName = `AugVue-Remote-Agent-${platform}.tar.gz`;
+  });
+
+  // Alternative direct .exe download (mock)
+  app.get('/api/download/agent/windows/exe', (req, res) => {
+    const filePath = `downloads/desktop-agents/AugVue-Remote-Agent-Setup.exe`;
+    const displayName = `AugVue-Remote-Agent-Setup.exe`;
     
     res.download(filePath, displayName, (err) => {
       if (err) {
-        console.error(`Download error for ${platform}:`, err);
+        console.error('Download error for Windows exe:', err);
         res.status(404).json({ error: 'File not found' });
       }
     });

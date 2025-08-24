@@ -1,0 +1,27 @@
+This is a mock executable file for demonstration purposes.
+
+In a production environment, this would be a proper Windows .exe installer built using:
+
+1. Electron Builder with Windows targets
+2. NSIS installer generator  
+3. Code signing certificates
+4. Windows build environment
+
+To create a real .exe installer:
+
+1. Extract augvue-agent-windows-installer.tar.gz
+2. Run installer-windows.bat as Administrator
+3. The installer will handle all setup automatically
+
+The installer includes:
+- Automatic Node.js dependency check
+- System directory installation
+- Desktop and Start Menu shortcuts
+- Windows registry entries
+- Auto-start configuration
+- Proper uninstaller
+
+For enterprise deployment, contact your IT administrator.
+
+---
+© 2025 Hexaware Technologies
