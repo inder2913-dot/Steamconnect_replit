@@ -104,12 +104,8 @@ Stream details:
                 <AdminDashboard />
               </AuthGuard>
             </Route>
-            <Route path="/remote-desktop-test">
-              <RemoteDesktopTest />
-            </Route>
-            <Route path="/remote-agent-test">
-              <RemoteAgentTest />
-            </Route>
+            <Route path="/remote-desktop-test" component={RemoteDesktopTest} />
+            <Route path="/remote-agent-test" component={RemoteAgentTest} />
             <Route path="/user">
               <UserPortal />
             </Route>
