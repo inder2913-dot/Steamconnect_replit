@@ -12,6 +12,8 @@ import UserPortal from "@/pages/user";
 import LoginPage from "@/pages/login";
 import AdminDashboard from "@/pages/admin";
 import NotFound from "@/pages/not-found";
+import RemoteDesktopTest from "@/pages/remote-desktop-test";
+import RemoteAgentTest from "@/pages/remote-agent-test";
 import { AuthGuard } from "@/components/auth-guard";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -101,6 +103,12 @@ Stream details:
               <AuthGuard requireAuth={true}>
                 <AdminDashboard />
               </AuthGuard>
+            </Route>
+            <Route path="/remote-desktop-test">
+              <RemoteDesktopTest />
+            </Route>
+            <Route path="/remote-agent-test">
+              <RemoteAgentTest />
             </Route>
             <Route path="/user">
               <UserPortal />

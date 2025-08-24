@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AugVue Remote Agent</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0F4C81 0%, #1e3a8a 100%);
+            color: white;
+            height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .logo {
+            width: 48px;
+            height: 48px;
+            background: white;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+
+        .logo-text {
+            background: #0F4C81;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .subtitle {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 14px;
+        }
+
+        .container {
+            padding: 24px;
+        }
+
+        .status-card {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .status-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .status-label {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .status-value {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .badge-connected {
+            background: #10b981;
+            color: white;
+        }
+
+        .badge-disconnected {
+            background: #ef4444;
+            color: white;
+        }
+
+        .badge-enabled {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .badge-disabled {
+            background: #6b7280;
+            color: white;
+        }
+
+        .controls {
+            margin-top: 20px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 12px;
+        }
+
+        .btn:last-child {
+            margin-bottom: 0;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .device-info {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            line-height: 1.5;
+        }
+
+        .footer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 16px 24px;
+            background: rgba(0, 0, 0, 0.2);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 12px;
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 16px;
+            background: #10b981;
+            color: white;
+            border-radius: 8px;
+            font-size: 14px;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.3s;
+        }
+
+        .notification.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">
+            <div class="logo-text">AV</div>
+        </div>
+        <h1>AugVue Remote Agent</h1>
+        <p class="subtitle">A Hexaware Product</p>
+    </div>
+
+    <div class="container">
+        <div class="status-card">
+            <div class="status-item">
+                <span class="status-label">Connection Status</span>
+                <span id="connectionStatus" class="status-badge badge-disconnected">Disconnected</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Remote Control</span>
+                <span id="remoteControlStatus" class="status-badge badge-disabled">Disabled</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Device Name</span>
+                <span id="deviceName" class="status-value">Loading...</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Platform</span>
+                <span id="platform" class="status-value">Loading...</span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="toggleRemoteControl" class="btn btn-primary" disabled>
+                Enable Remote Control
+            </button>
+            <button id="startScreenShare" class="btn btn-success" disabled>
+                Start Screen Sharing
+            </button>
+        </div>
+
+        <div class="status-card" style="margin-top: 20px;">
+            <h3 style="margin-bottom: 12px; font-size: 16px;">Device Information</h3>
+            <div id="deviceInfo" class="device-info">
+                Loading device information...
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        © 2025 Hexaware Technologies • Enterprise Remote Support
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <script src="renderer.js"></script>
+</body>
+</html>

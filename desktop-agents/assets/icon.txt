@@ -1,0 +1,14 @@
+# Desktop Agent Icons
+
+This directory contains the application icons for the AugVue Remote Agent.
+
+## Required Icon Files:
+- icon.png (256x256) - Main application icon
+- icon.ico (Windows) - Windows executable icon
+- icon.icns (macOS) - macOS application bundle icon
+- tray-icon.png (16x16, 32x32) - System tray icon
+
+## Icon Design:
+The icons should feature the AugVue logo with the "AV" text on a blue background (#0F4C81) to match the Hexaware branding.
+
+For production builds, replace this placeholder with actual icon files.

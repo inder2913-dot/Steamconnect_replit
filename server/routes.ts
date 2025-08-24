@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import authRouter from './auth';
+import { setupRemoteDesktopRoutes } from './remote-desktop-routes';
 
 // Store active sessions with PINs
 const activeSessions: Map<string, { 
@@ -892,6 +893,9 @@ export function registerRoutes(app: Express): Server {
     const allSessions = [...realSessions, ...completedSessions];
     res.json(allSessions);
   });
+
+  // Setup remote desktop routes and Socket.IO handlers
+  setupRemoteDesktopRoutes(app, io);
 
   return httpServer;
 }
