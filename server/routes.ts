@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import authRouter from './auth';
 import { setupRemoteDesktopRoutes } from './remote-desktop-routes';
+import { setupChatRoutes } from './chat-routes';
 
 // Store active sessions with PINs
 const activeSessions: Map<string, { 
@@ -182,6 +183,9 @@ export function registerRoutes(app: Express): Server {
 
   // Import and use auth routes FIRST (includes SAML and regular login)
   app.use('/api/auth', authRouter);
+
+  // Setup chat routes
+  setupChatRoutes(app, io);
   
   // Test route to verify auth routing is working
   app.get('/api/auth/test-route', (req, res) => {

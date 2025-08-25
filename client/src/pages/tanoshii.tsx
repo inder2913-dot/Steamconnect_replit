@@ -38,11 +38,11 @@ const TanoshiiPlatform: React.FC = () => {
     {
       id: 'chat',
       title: 'Chat Channels',
-      description: 'Secure enterprise messaging with team collaboration features',
+      description: 'Multi-channel chat system with agent broadcasting and ITSM integration',
       icon: MessageSquare,
-      status: 'coming-soon',
-      route: '/tanoshii/chat',
-      features: ['Team channels', 'Direct messaging', 'File sharing', 'Message encryption'],
+      status: 'active',
+      route: '/chat',
+      features: ['Multi-group chat management', 'Agent broadcasting system', 'File sharing capabilities', 'ITSM integration'],
       color: 'bg-green-500'
     },
     {
@@ -115,14 +115,22 @@ const TanoshiiPlatform: React.FC = () => {
               </Badge>
             </div>
             <div className="flex items-center space-x-4">
+              <Link href="/chat/agent">
+                <Button variant="outline" size="sm">
+                  <Headphones className="w-4 h-4 mr-2" />
+                  Agent Portal
+                </Button>
+              </Link>
               <Button variant="outline" size="sm">
                 <Settings className="w-4 h-4 mr-2" />
                 Settings
               </Button>
-              <Button variant="outline" size="sm">
-                <Users className="w-4 h-4 mr-2" />
-                Admin
-              </Button>
+              <Link href="/admin">
+                <Button variant="outline" size="sm">
+                  <Users className="w-4 h-4 mr-2" />
+                  Admin
+                </Button>
+              </Link>
             </div>
           </div>
         </div>

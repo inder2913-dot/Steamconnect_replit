@@ -1,0 +1,532 @@
+import type { Express } from "express";
+import { eq, desc, and, inArray } from "drizzle-orm";
+import { db } from "./db";
+import {
+  chatGroups,
+  chats,
+  chatMessages,
+  chatFiles,
+  cannedMessages,
+  chatAgents,
+  insertChatGroupSchema,
+  insertChatSchema,
+  insertChatMessageSchema,
+  insertCannedMessageSchema,
+  insertChatAgentSchema,
+  type Chat,
+  type ChatMessage,
+  type ChatGroup
+} from "@shared/schema";
+import { ObjectStorageService } from "./objectStorage";
+import multer from "multer";
+import { randomUUID } from "crypto";
+
+// Configure multer for file uploads
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+});
+
+export function setupChatRoutes(app: Express, io: any) {
+  // Get all chat groups
+  app.get("/api/chat/groups", async (req, res) => {
+    try {
+      const groups = await db.query.chatGroups.findMany({
+        where: eq(chatGroups.isActive, true),
+        orderBy: [chatGroups.name]
+      });
+      res.json(groups);
+    } catch (error) {
+      console.error("Error fetching chat groups:", error);
+      res.status(500).json({ error: "Failed to fetch chat groups" });
+    }
+  });
+
+  // Create new chat group (admin only)
+  app.post("/api/chat/groups", async (req, res) => {
+    try {
+      const groupData = insertChatGroupSchema.parse(req.body);
+      const [group] = await db.insert(chatGroups).values(groupData).returning();
+      res.json(group);
+    } catch (error) {
+      console.error("Error creating chat group:", error);
+      res.status(500).json({ error: "Failed to create chat group" });
+    }
+  });
+
+  // Get canned messages for a group
+  app.get("/api/chat/groups/:groupId/canned-messages", async (req, res) => {
+    try {
+      const { groupId } = req.params;
+      const messages = await db.query.cannedMessages.findMany({
+        where: and(
+          eq(cannedMessages.groupId, groupId),
+          eq(cannedMessages.isActive, true)
+        ),
+        orderBy: [cannedMessages.title]
+      });
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching canned messages:", error);
+      res.status(500).json({ error: "Failed to fetch canned messages" });
+    }
+  });
+
+  // Create canned message
+  app.post("/api/chat/canned-messages", async (req, res) => {
+    try {
+      const messageData = insertCannedMessageSchema.parse(req.body);
+      const [message] = await db.insert(cannedMessages).values(messageData).returning();
+      res.json(message);
+    } catch (error) {
+      console.error("Error creating canned message:", error);
+      res.status(500).json({ error: "Failed to create canned message" });
+    }
+  });
+
+  // Start new chat
+  app.post("/api/chat/start", async (req, res) => {
+    try {
+      const chatData = insertChatSchema.parse(req.body);
+      
+      // Create the chat
+      const [chat] = await db.insert(chats).values(chatData).returning();
+
+      // Get the full chat with group details
+      const fullChat = await db.query.chats.findFirst({
+        where: eq(chats.id, chat.id),
+        with: {
+          group: true
+        }
+      });
+
+      // Broadcast new chat to all agents in the group
+      const groupAgents = await db.query.chatAgents.findMany({
+        where: and(
+          eq(chatAgents.groupId, chatData.groupId),
+          eq(chatAgents.isActive, true)
+        ),
+        with: {
+          agent: true
+        }
+      });
+
+      // Emit to all agents in the group
+      groupAgents.forEach(chatAgent => {
+        io.emit(`new-chat-${chatAgent.agentId}`, fullChat);
+      });
+
+      // Also emit to general agent room
+      io.emit(`new-chat-group-${chatData.groupId}`, fullChat);
+
+      res.json(fullChat);
+    } catch (error) {
+      console.error("Error starting chat:", error);
+      res.status(500).json({ error: "Failed to start chat" });
+    }
+  });
+
+  // Get chat by ID
+  app.get("/api/chat/:chatId", async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      const chat = await db.query.chats.findFirst({
+        where: eq(chats.id, chatId),
+        with: {
+          group: true,
+          assignedAgent: true,
+          messages: {
+            orderBy: [chatMessages.createdAt]
+          },
+          files: true
+        }
+      });
+
+      if (!chat) {
+        return res.status(404).json({ error: "Chat not found" });
+      }
+
+      res.json(chat);
+    } catch (error) {
+      console.error("Error fetching chat:", error);
+      res.status(500).json({ error: "Failed to fetch chat" });
+    }
+  });
+
+  // Get chats for agent (filtered by assigned groups)
+  app.get("/api/chat/agent/:agentId/chats", async (req, res) => {
+    try {
+      const { agentId } = req.params;
+      const { status, groupId } = req.query;
+
+      // Get agent's groups
+      const agentGroups = await db.query.chatAgents.findMany({
+        where: and(
+          eq(chatAgents.agentId, agentId),
+          eq(chatAgents.isActive, true)
+        )
+      });
+
+      const groupIds = agentGroups.map(ag => ag.groupId);
+
+      if (groupIds.length === 0) {
+        return res.json([]);
+      }
+
+      // Build where conditions
+      let whereConditions = [inArray(chats.groupId, groupIds)];
+      
+      if (status) {
+        whereConditions.push(eq(chats.status, status as string));
+      }
+      
+      if (groupId) {
+        whereConditions.push(eq(chats.groupId, groupId as string));
+      }
+
+      const chatList = await db.query.chats.findMany({
+        where: and(...whereConditions),
+        with: {
+          group: true,
+          assignedAgent: true,
+          messages: {
+            orderBy: [desc(chatMessages.createdAt)],
+            limit: 1
+          }
+        },
+        orderBy: [desc(chats.lastMessageAt)]
+      });
+
+      res.json(chatList);
+    } catch (error) {
+      console.error("Error fetching agent chats:", error);
+      res.status(500).json({ error: "Failed to fetch chats" });
+    }
+  });
+
+  // Assign chat to agent
+  app.put("/api/chat/:chatId/assign", async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      const { agentId } = req.body;
+
+      const [updatedChat] = await db
+        .update(chats)
+        .set({ 
+          assignedAgentId: agentId,
+          status: 'in_progress',
+          updatedAt: new Date()
+        })
+        .where(eq(chats.id, chatId))
+        .returning();
+
+      // Get full chat details
+      const fullChat = await db.query.chats.findFirst({
+        where: eq(chats.id, chatId),
+        with: {
+          group: true,
+          assignedAgent: true
+        }
+      });
+
+      // Notify user about assignment
+      io.emit(`chat-assigned-${chatId}`, {
+        chatId,
+        agentId,
+        agentName: fullChat?.assignedAgent?.username || 'Agent'
+      });
+
+      res.json(fullChat);
+    } catch (error) {
+      console.error("Error assigning chat:", error);
+      res.status(500).json({ error: "Failed to assign chat" });
+    }
+  });
+
+  // Move chat to different group
+  app.put("/api/chat/:chatId/move", async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      const { groupId } = req.body;
+
+      const [updatedChat] = await db
+        .update(chats)
+        .set({ 
+          groupId,
+          assignedAgentId: null, // Unassign when moving
+          updatedAt: new Date()
+        })
+        .where(eq(chats.id, chatId))
+        .returning();
+
+      // Get full chat details
+      const fullChat = await db.query.chats.findFirst({
+        where: eq(chats.id, chatId),
+        with: {
+          group: true
+        }
+      });
+
+      // Broadcast to new group agents
+      const groupAgents = await db.query.chatAgents.findMany({
+        where: and(
+          eq(chatAgents.groupId, groupId),
+          eq(chatAgents.isActive, true)
+        )
+      });
+
+      groupAgents.forEach(chatAgent => {
+        io.emit(`chat-moved-${chatAgent.agentId}`, fullChat);
+      });
+
+      res.json(fullChat);
+    } catch (error) {
+      console.error("Error moving chat:", error);
+      res.status(500).json({ error: "Failed to move chat" });
+    }
+  });
+
+  // Send message
+  app.post("/api/chat/:chatId/messages", async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      const messageData = insertChatMessageSchema.parse(req.body);
+      messageData.chatId = chatId;
+
+      // Insert message
+      const [message] = await db.insert(chatMessages).values(messageData).returning();
+
+      // Update chat's last message time
+      await db
+        .update(chats)
+        .set({ lastMessageAt: new Date() })
+        .where(eq(chats.id, chatId));
+
+      // Get chat details for broadcasting
+      const chat = await db.query.chats.findFirst({
+        where: eq(chats.id, chatId),
+        with: {
+          group: true,
+          assignedAgent: true
+        }
+      });
+
+      if (chat) {
+        // Broadcast message to all relevant parties
+        io.emit(`new-message-${chatId}`, message);
+        
+        // If message is from user, notify agents
+        if (messageData.senderType === 'user') {
+          const groupAgents = await db.query.chatAgents.findMany({
+            where: and(
+              eq(chatAgents.groupId, chat.groupId),
+              eq(chatAgents.isActive, true)
+            )
+          });
+
+          groupAgents.forEach(chatAgent => {
+            io.emit(`user-message-${chatAgent.agentId}`, {
+              chatId,
+              message,
+              chat
+            });
+          });
+        }
+      }
+
+      res.json(message);
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(500).json({ error: "Failed to send message" });
+    }
+  });
+
+  // File upload endpoint
+  app.post("/api/chat/:chatId/upload", upload.single('file'), async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      const { uploadedBy, uploadedByType } = req.body;
+      
+      if (!req.file) {
+        return res.status(400).json({ error: "No file provided" });
+      }
+
+      const objectStorageService = new ObjectStorageService();
+      
+      // Generate unique filename
+      const fileExtension = req.file.originalname.split('.').pop();
+      const uniqueFileName = `chat-${chatId}-${randomUUID()}.${fileExtension}`;
+      
+      // Get upload URL
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      
+      // Upload file to object storage
+      const response = await fetch(uploadURL, {
+        method: 'PUT',
+        body: req.file.buffer,
+        headers: {
+          'Content-Type': req.file.mimetype,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to upload file to storage');
+      }
+
+      // Save file record to database
+      const [fileRecord] = await db.insert(chatFiles).values({
+        chatId,
+        fileName: uniqueFileName,
+        originalName: req.file.originalname,
+        fileSize: req.file.size,
+        mimeType: req.file.mimetype,
+        filePath: uploadURL.split('?')[0], // Remove query params
+        uploadedBy,
+        uploadedByType
+      }).returning();
+
+      // Create message for file share
+      const fileMessage = await db.insert(chatMessages).values({
+        chatId,
+        senderId: uploadedBy,
+        senderType: uploadedByType,
+        senderName: uploadedByType === 'agent' ? 'Agent' : 'User',
+        content: `Shared file: ${req.file.originalname}`,
+        messageType: 'file',
+        fileUrl: fileRecord.filePath,
+        fileName: req.file.originalname,
+        fileSize: req.file.size
+      }).returning();
+
+      // Update chat's last message time
+      await db
+        .update(chats)
+        .set({ lastMessageAt: new Date() })
+        .where(eq(chats.id, chatId));
+
+      // Broadcast file message
+      io.emit(`new-message-${chatId}`, fileMessage[0]);
+      
+      res.json({
+        file: fileRecord,
+        message: fileMessage[0]
+      });
+    } catch (error) {
+      console.error("Error uploading file:", error);
+      res.status(500).json({ error: "Failed to upload file" });
+    }
+  });
+
+  // Update chat status
+  app.put("/api/chat/:chatId/status", async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      const { status } = req.body;
+
+      const [updatedChat] = await db
+        .update(chats)
+        .set({ 
+          status,
+          updatedAt: new Date()
+        })
+        .where(eq(chats.id, chatId))
+        .returning();
+
+      // Notify all parties about status change
+      io.emit(`chat-status-${chatId}`, { chatId, status });
+
+      res.json(updatedChat);
+    } catch (error) {
+      console.error("Error updating chat status:", error);
+      res.status(500).json({ error: "Failed to update chat status" });
+    }
+  });
+
+  // Get agent groups
+  app.get("/api/chat/agent/:agentId/groups", async (req, res) => {
+    try {
+      const { agentId } = req.params;
+      
+      const agentGroupsData = await db.query.chatAgents.findMany({
+        where: and(
+          eq(chatAgents.agentId, agentId),
+          eq(chatAgents.isActive, true)
+        ),
+        with: {
+          group: true
+        }
+      });
+
+      const groups = agentGroupsData.map(ag => ag.group);
+      res.json(groups);
+    } catch (error) {
+      console.error("Error fetching agent groups:", error);
+      res.status(500).json({ error: "Failed to fetch agent groups" });
+    }
+  });
+
+  // Assign agent to group
+  app.post("/api/chat/agent-groups", async (req, res) => {
+    try {
+      const assignmentData = insertChatAgentSchema.parse(req.body);
+      const [assignment] = await db.insert(chatAgents).values(assignmentData).returning();
+      res.json(assignment);
+    } catch (error) {
+      console.error("Error assigning agent to group:", error);
+      res.status(500).json({ error: "Failed to assign agent to group" });
+    }
+  });
+
+  // ITSM Integration endpoints
+  app.get("/api/chat/:chatId/itsm", async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      
+      const chat = await db.query.chats.findFirst({
+        where: eq(chats.id, chatId)
+      });
+
+      if (!chat) {
+        return res.status(404).json({ error: "Chat not found" });
+      }
+
+      // Return ITSM metadata
+      const metadata = chat.metadata as any;
+      res.json({
+        ticketId: metadata?.ticketId || null,
+        ticketUrl: metadata?.ticketUrl || null,
+        priority: chat.priority,
+        status: chat.status,
+        metadata: chat.metadata
+      });
+    } catch (error) {
+      console.error("Error fetching ITSM data:", error);
+      res.status(500).json({ error: "Failed to fetch ITSM data" });
+    }
+  });
+
+  // Update ITSM integration
+  app.put("/api/chat/:chatId/itsm", async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      const { ticketId, ticketUrl, priority, metadata } = req.body;
+
+      const [updatedChat] = await db
+        .update(chats)
+        .set({
+          priority: priority || undefined,
+          metadata: metadata || {},
+          updatedAt: new Date()
+        })
+        .where(eq(chats.id, chatId))
+        .returning();
+
+      res.json(updatedChat);
+    } catch (error) {
+      console.error("Error updating ITSM data:", error);
+      res.status(500).json({ error: "Failed to update ITSM data" });
+    }
+  });
+}

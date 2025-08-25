@@ -15,6 +15,8 @@ import NotFound from "@/pages/not-found";
 import RemoteDesktopTest from "@/pages/remote-desktop-test";
 import RemoteAgentTest from "@/pages/remote-agent-test";
 import TanoshiiPlatform from "@/pages/tanoshii";
+import ChatPortal from "@/pages/chat";
+import ChatAgentPortal from "@/pages/chat-agent";
 import { AuthGuard } from "@/components/auth-guard";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -108,6 +110,8 @@ Stream details:
             <Route path="/remote-desktop-test" component={RemoteDesktopTest} />
             <Route path="/remote-agent-test" component={RemoteAgentTest} />
             <Route path="/tanoshii" component={TanoshiiPlatform} />
+            <Route path="/chat" component={ChatPortal} />
+            <Route path="/chat/agent" component={ChatAgentPortal} />
             <Route path="/user">
               <UserPortal />
             </Route>
