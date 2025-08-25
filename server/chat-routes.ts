@@ -196,13 +196,21 @@ export function setupChatRoutes(app: Express, io: any) {
       const { chatId } = req.params;
       const { agentId } = req.body;
 
+      // For mock agents (testing), set assignedAgentId to null but change status
+      // In production, you'd validate the agent exists in users table
+      const updateData = agentId.startsWith('agent-') ? {
+        status: 'in_progress',
+        updatedAt: new Date()
+        // Don't set assignedAgentId for mock agents to avoid FK constraint
+      } : {
+        assignedAgentId: agentId,
+        status: 'in_progress', 
+        updatedAt: new Date()
+      };
+
       const [updatedChat] = await db
         .update(chats)
-        .set({ 
-          assignedAgentId: agentId,
-          status: 'in_progress',
-          updatedAt: new Date()
-        })
+        .set(updateData)
         .where(eq(chats.id, chatId))
         .returning();
 

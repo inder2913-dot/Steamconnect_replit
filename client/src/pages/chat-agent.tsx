@@ -193,14 +193,34 @@ const ChatAgentPortal: React.FC = () => {
         },
         body: JSON.stringify({ agentId: MOCK_AGENT.id }),
       });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
+      
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data, chatId) => {
       toast({
         title: "Chat Assigned",
         description: "You have been assigned to this chat.",
       });
       refetchChats();
+      
+      // Auto-select the assigned chat
+      const assignedChat = chats?.find(c => c.id === chatId);
+      if (assignedChat) {
+        setSelectedChat(assignedChat);
+      }
+    },
+    onError: (error: any) => {
+      console.error('Assignment error:', error);
+      toast({
+        title: "Assignment Failed",
+        description: error.message || "Could not assign chat. Please try again.",
+        variant: "destructive"
+      });
     }
   });
   
@@ -506,7 +526,7 @@ const ChatAgentPortal: React.FC = () => {
                       <span>{formatTime(chat.lastMessageAt || chat.createdAt || new Date().toISOString())}</span>
                     </div>
                     
-                    {!chat.assignedAgentId && (
+                    {chat.status === 'open' && (
                       <Button
                         size="sm"
                         className="w-full mt-2"
@@ -514,10 +534,11 @@ const ChatAgentPortal: React.FC = () => {
                           e.stopPropagation();
                           assignChatMutation.mutate(chat.id);
                         }}
+                        disabled={assignChatMutation.isPending}
                         data-testid={`button-assign-chat-${chat.id}`}
                       >
                         <UserCheck className="w-3 h-3 mr-1" />
-                        Take Chat
+                        {assignChatMutation.isPending ? 'Taking...' : 'Take Chat'}
                       </Button>
                     )}
                   </CardContent>
