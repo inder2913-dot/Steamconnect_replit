@@ -154,23 +154,10 @@ export function setupChatRoutes(app: Express, io: any) {
 
       console.log(`Fetching chats for agent: ${agentId}`);
 
-      // For testing: show all open chats regardless of agent assignments
-      // In production, you'd filter by agent groups
-      let whereConditions = [];
-      
-      if (status) {
-        whereConditions.push(eq(chats.status, status as string));
-      } else {
-        // Default to open chats
-        whereConditions.push(eq(chats.status, 'open'));
-      }
-      
-      if (groupId) {
-        whereConditions.push(eq(chats.groupId, groupId as string));
-      }
-
+      // Show chats that are either:
+      // 1. Open (unassigned) - agent can take these
+      // 2. In progress and assigned to this agent - agent's active chats
       const chatList = await db.query.chats.findMany({
-        where: whereConditions.length > 0 ? and(...whereConditions) : undefined,
         with: {
           group: true,
           assignedAgent: true,
@@ -182,8 +169,26 @@ export function setupChatRoutes(app: Express, io: any) {
         orderBy: [desc(chats.lastMessageAt)]
       });
 
-      console.log(`Found ${chatList.length} chats for agent ${agentId}`);
-      res.json(chatList);
+      // Filter to show relevant chats for this agent
+      const filteredChats = chatList.filter(chat => {
+        // Show open chats (unassigned)
+        if (chat.status === 'open') {
+          return true;
+        }
+        
+        // Show in-progress chats assigned to this agent (for mock agents, check status)
+        if (chat.status === 'in_progress') {
+          // For mock agents, we can't use assignedAgentId due to FK constraint
+          // So we'll show all in-progress chats for now
+          // In production, you'd check: chat.assignedAgentId === agentId
+          return true;
+        }
+        
+        return false;
+      });
+
+      console.log(`Found ${filteredChats.length} chats for agent ${agentId}`);
+      res.json(filteredChats);
     } catch (error) {
       console.error("Error fetching agent chats:", error);
       res.status(500).json({ error: "Failed to fetch chats" });
