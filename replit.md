@@ -26,11 +26,13 @@ This is a CareAR-like remote assistance application that enables real-time video
 - **AGENT MICROPHONE SYSTEM (Aug 18, 2025)**: Implemented proper agent-to-user audio communication system - agents now have their own microphone control in the Actions section of annotation tools (replacing user audio control), agent microphone starts muted by default for privacy, integrated with WebRTC for bidirectional audio transmission, and added proper microphone permission handling for agent communication capabilities
 - **MULTI-AGENT AUTHENTICATION SYSTEM (Aug 18, 2025)**: Implemented comprehensive authentication system with login page for agent portal access - includes JWT-based session management, SAML/Azure Entra ID integration endpoints, logout functionality, and comprehensive setup guide for enterprise SSO deployment. Agents must now authenticate before accessing the portal with support for both email/password and SAML authentication methods
 - **ADMIN DASHBOARD SYSTEM (Aug 18, 2025)**: Created comprehensive admin portal at /admin with role-based access control - includes agent management (create, view, update status), session analytics and reports, system configuration settings, SAML configuration interface, session recordings management, and real-time dashboard with key metrics. Admin users automatically redirect to admin dashboard upon login while regular agents go to agent portal
+- **TANOSHII ENTERPRISE PLATFORM (Aug 25, 2025)**: Created comprehensive enterprise support platform superset at /tanoshii that encompasses AugVue and provides navigation to additional enterprise tools including chat channels, AI chatbots, ticketing systems, DEX platform, and remote automation endpoints. Designed as a GoTo Resolve-style enterprise platform with modular architecture, comprehensive analytics dashboard, cloud integrations, and enterprise security features
 
 ## Application Structure
 - **User Portal (/)**: Users enter 6-digit PIN to join sessions and stream their camera
 - **Agent Portal (/agent)**: Agents create sessions, receive user video, and draw real-time annotations
 - **Admin Dashboard (/admin)**: Admin-only portal for managing agents, viewing session reports, and configuring system settings
+- **Tanoshii Platform (/tanoshii)**: Enterprise superset platform encompassing AugVue and other enterprise support tools with modular architecture for chat, chatbots, ticketing, DEX, and remote automations
 
 # User Preferences
 
