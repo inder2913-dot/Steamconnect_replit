@@ -145,6 +145,19 @@ const ChatAgentPortal: React.FC = () => {
       }
       queryClient.invalidateQueries({ queryKey: ['/api/chat/agent'] });
     });
+
+    // Listen for chat closure (when user closes the chat)
+    newSocket.on('chat-closed-' + selectedChat?.id, (data: any) => {
+      toast({
+        title: "Chat Ended",
+        description: data.closedBy === 'user' ? "The user has ended this chat session." : "Chat session has been ended.",
+      });
+      
+      // Clean up and return to chat list
+      setSelectedChat(null);
+      setChatMessages([]);
+      queryClient.invalidateQueries({ queryKey: ['/api/chat/agent'] });
+    });
     
     return () => {
       newSocket.disconnect();

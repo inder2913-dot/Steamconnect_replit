@@ -91,6 +91,17 @@ const ChatPortal: React.FC = () => {
         });
       }
     });
+
+    // Listen for chat closure (when agent closes the chat)
+    newSocket.on('chat-closed-' + currentChat?.id, (data: any) => {
+      toast({
+        title: "Chat Ended",
+        description: data.closedBy === 'agent' ? "The agent has ended this chat session." : "Chat session has been ended.",
+      });
+      
+      // Clean up and return to start screen
+      handleEndChat();
+    });
     
     return () => {
       newSocket.disconnect();
