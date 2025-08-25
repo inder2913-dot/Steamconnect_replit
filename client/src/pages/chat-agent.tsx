@@ -82,11 +82,21 @@ const ChatAgentPortal: React.FC = () => {
       setIsConnected(false);
     });
     
+    // Listen for new chats broadcast to all agents
+    newSocket.on('new-chat-broadcast', (chat: Chat) => {
+      console.log('New chat received via broadcast:', chat);
+      toast({
+        title: "New Chat Request",
+        description: `${chat.userName} needs help with "${chat.subject}"`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/chat/agent'] });
+    });
+    
     // Listen for new chats assigned to this agent
     newSocket.on(`new-chat-${MOCK_AGENT.id}`, (chat: Chat) => {
       console.log('New chat received:', chat);
       toast({
-        title: "New Chat Request",
+        title: "New Chat Request", 
         description: `${chat.userName} needs help with "${chat.subject}"`,
       });
       queryClient.invalidateQueries({ queryKey: ['/api/chat/agent'] });
@@ -115,6 +125,17 @@ const ChatAgentPortal: React.FC = () => {
     
     // Listen for user messages globally
     newSocket.on(`user-message-${MOCK_AGENT.id}`, (data: any) => {
+      if (data.chatId !== selectedChat?.id) {
+        toast({
+          title: "New Message",
+          description: `${data.message.senderName} sent a message`,
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/chat/agent'] });
+    });
+    
+    // Listen for general user messages broadcast
+    newSocket.on('user-message-broadcast', (data: any) => {
       if (data.chatId !== selectedChat?.id) {
         toast({
           title: "New Message",
@@ -338,8 +359,9 @@ const ChatAgentPortal: React.FC = () => {
     });
   };
   
-  const formatTime = (dateString: string) => {
-    return new Date(dateString).toLocaleTimeString([], { 
+  const formatTime = (dateString: string | Date) => {
+    const date = typeof dateString === 'string' ? new Date(dateString) : dateString;
+    return date.toLocaleTimeString([], { 
       hour: '2-digit', 
       minute: '2-digit' 
     });

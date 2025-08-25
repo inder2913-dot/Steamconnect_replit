@@ -17,7 +17,7 @@ import {
   type ChatMessage,
   type ChatGroup
 } from "@shared/schema";
-import { ObjectStorageService } from "./objectStorage";
+// import { ObjectStorageService } from "./objectStorage";
 import multer from "multer";
 import { randomUUID } from "crypto";
 
@@ -102,24 +102,15 @@ export function setupChatRoutes(app: Express, io: any) {
         }
       });
 
-      // Broadcast new chat to all agents in the group
-      const groupAgents = await db.query.chatAgents.findMany({
-        where: and(
-          eq(chatAgents.groupId, chatData.groupId),
-          eq(chatAgents.isActive, true)
-        ),
-        with: {
-          agent: true
-        }
-      });
-
-      // Emit to all agents in the group
-      groupAgents.forEach(chatAgent => {
-        io.emit(`new-chat-${chatAgent.agentId}`, fullChat);
-      });
-
-      // Also emit to general agent room
-      io.emit(`new-chat-group-${chatData.groupId}`, fullChat);
+      if (fullChat) {
+        // Broadcast new chat to all connected agents (simplified for testing)
+        // In production, you'd filter by agent groups
+        console.log('Broadcasting new chat to all agents:', fullChat.id);
+        io.emit('new-chat-broadcast', fullChat);
+        
+        // Also emit to specific group
+        io.emit(`new-chat-group-${chatData.groupId}`, fullChat);
+      }
 
       res.json(fullChat);
     } catch (error) {
@@ -292,8 +283,10 @@ export function setupChatRoutes(app: Express, io: any) {
   app.post("/api/chat/:chatId/messages", async (req, res) => {
     try {
       const { chatId } = req.params;
-      const messageData = insertChatMessageSchema.parse(req.body);
-      messageData.chatId = chatId;
+      const messageData = insertChatMessageSchema.parse({
+        ...req.body,
+        chatId: chatId
+      });
 
       // Insert message
       const [message] = await db.insert(chatMessages).values(messageData).returning();
@@ -319,6 +312,15 @@ export function setupChatRoutes(app: Express, io: any) {
         
         // If message is from user, notify agents
         if (messageData.senderType === 'user') {
+          // Broadcast to all agents (simplified for testing)
+          console.log('Broadcasting user message to all agents');
+          io.emit('user-message-broadcast', {
+            chatId,
+            message,
+            chat
+          });
+          
+          // Also send to specific group agents
           const groupAgents = await db.query.chatAgents.findMany({
             where: and(
               eq(chatAgents.groupId, chat.groupId),
