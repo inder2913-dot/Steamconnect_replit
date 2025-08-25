@@ -100,19 +100,17 @@ const TanoshiiPlatform: React.FC = () => {
       <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-6">
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
-                  <Shield className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Tanoshii</h1>
-                  <p className="text-sm text-slate-600 dark:text-slate-400">Enterprise Support Platform</p>
-                </div>
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
+                <Shield className="w-6 h-6 text-white" />
               </div>
-              <Badge variant="secondary" className="ml-4">
-                Powered by Hexaware
-              </Badge>
+              <div>
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Tanoshii</h1>
+                <p className="text-sm text-slate-600 dark:text-slate-400">Enterprise Support Platform</p>
+                <Badge variant="secondary" className="mt-2">
+                  Powered by Hexaware
+                </Badge>
+              </div>
             </div>
             <div className="flex items-center space-x-4">
               <Link href="/chat/agent">
