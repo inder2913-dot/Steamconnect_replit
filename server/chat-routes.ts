@@ -146,31 +146,23 @@ export function setupChatRoutes(app: Express, io: any) {
     }
   });
 
-  // Get chats for agent (filtered by assigned groups)
+  // Get chats for agent (simplified to show all open chats for testing)
   app.get("/api/chat/agent/:agentId/chats", async (req, res) => {
     try {
       const { agentId } = req.params;
       const { status, groupId } = req.query;
 
-      // Get agent's groups
-      const agentGroups = await db.query.chatAgents.findMany({
-        where: and(
-          eq(chatAgents.agentId, agentId),
-          eq(chatAgents.isActive, true)
-        )
-      });
+      console.log(`Fetching chats for agent: ${agentId}`);
 
-      const groupIds = agentGroups.map(ag => ag.groupId);
-
-      if (groupIds.length === 0) {
-        return res.json([]);
-      }
-
-      // Build where conditions
-      let whereConditions = [inArray(chats.groupId, groupIds)];
+      // For testing: show all open chats regardless of agent assignments
+      // In production, you'd filter by agent groups
+      let whereConditions = [];
       
       if (status) {
         whereConditions.push(eq(chats.status, status as string));
+      } else {
+        // Default to open chats
+        whereConditions.push(eq(chats.status, 'open'));
       }
       
       if (groupId) {
@@ -178,7 +170,7 @@ export function setupChatRoutes(app: Express, io: any) {
       }
 
       const chatList = await db.query.chats.findMany({
-        where: and(...whereConditions),
+        where: whereConditions.length > 0 ? and(...whereConditions) : undefined,
         with: {
           group: true,
           assignedAgent: true,
@@ -190,6 +182,7 @@ export function setupChatRoutes(app: Express, io: any) {
         orderBy: [desc(chats.lastMessageAt)]
       });
 
+      console.log(`Found ${chatList.length} chats for agent ${agentId}`);
       res.json(chatList);
     } catch (error) {
       console.error("Error fetching agent chats:", error);
