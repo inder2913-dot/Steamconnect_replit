@@ -242,6 +242,44 @@ export function setupChatRoutes(app: Express, io: any) {
     }
   });
 
+  // Close/End chat
+  app.put("/api/chat/:chatId/close", async (req, res) => {
+    try {
+      const { chatId } = req.params;
+      const { closedBy } = req.body; // 'agent' or 'user'
+
+      const [updatedChat] = await db
+        .update(chats)
+        .set({ 
+          status: 'closed',
+          updatedAt: new Date()
+        })
+        .where(eq(chats.id, chatId))
+        .returning();
+
+      // Get full chat details
+      const fullChat = await db.query.chats.findFirst({
+        where: eq(chats.id, chatId),
+        with: {
+          group: true,
+          assignedAgent: true
+        }
+      });
+
+      // Notify all parties about chat closure
+      io.emit(`chat-closed-${chatId}`, {
+        chatId,
+        closedBy,
+        status: 'closed'
+      });
+
+      res.json(fullChat);
+    } catch (error) {
+      console.error("Error closing chat:", error);
+      res.status(500).json({ error: "Failed to close chat" });
+    }
+  });
+
   // Move chat to different group
   app.put("/api/chat/:chatId/move", async (req, res) => {
     try {

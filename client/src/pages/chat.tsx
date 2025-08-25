@@ -22,7 +22,8 @@ import {
   FileText,
   Image,
   Video,
-  Download
+  Download,
+  X
 } from 'lucide-react';
 import type { ChatGroup, Chat, ChatMessage, CannedMessage } from '@shared/schema';
 
@@ -161,6 +162,41 @@ const ChatPortal: React.FC = () => {
       });
     }
   });
+
+  // Close chat mutation
+  const closeChatMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/chat/${currentChat?.id}/close`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ closedBy: 'user' }),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Chat Ended",
+        description: "Your chat session has been ended successfully.",
+      });
+      handleEndChat();
+    },
+    onError: (error: any) => {
+      console.error('Close chat error:', error);
+      toast({
+        title: "End Chat Failed",
+        description: error.message || "Could not end chat. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
   
   // File upload mutation
   const uploadFileMutation = useMutation({
@@ -220,6 +256,19 @@ const ChatPortal: React.FC = () => {
     });
   };
   
+  // Handle end chat function
+  const handleEndChat = () => {
+    if (socket) {
+      socket.disconnect();
+    }
+    setCurrentChat(null);
+    setChatMessages([]);
+    setShowStartChat(true);
+    setUserName('');
+    setUserEmail('');
+    setSubject('');
+  };
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -419,10 +468,11 @@ const ChatPortal: React.FC = () => {
             <Button 
               variant="outline" 
               size="sm"
-              onClick={() => setShowStartChat(true)}
+              onClick={() => closeChatMutation.mutate()}
+              disabled={closeChatMutation.isPending}
               data-testid="button-end-chat"
             >
-              End Chat
+              {closeChatMutation.isPending ? 'Ending...' : 'End Chat'}
             </Button>
           </div>
         </div>

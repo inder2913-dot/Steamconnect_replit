@@ -33,7 +33,8 @@ import {
   Filter,
   Search,
   RefreshCw,
-  Zap
+  Zap,
+  X
 } from 'lucide-react';
 import type { Chat, ChatMessage, ChatGroup, CannedMessage } from '@shared/schema';
 
@@ -244,6 +245,42 @@ const ChatAgentPortal: React.FC = () => {
         title: "Error",
         description: "Failed to send message. Please try again.",
         variant: "destructive",
+      });
+    }
+  });
+  
+  // Close chat mutation
+  const closeChatMutation = useMutation({
+    mutationFn: async (chatId: string) => {
+      const response = await fetch(`/api/chat/${chatId}/close`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ closedBy: 'agent' }),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Chat Closed",
+        description: "The chat has been closed successfully.",
+      });
+      refetchChats();
+      setSelectedChat(null); // Clear selection after closing
+    },
+    onError: (error: any) => {
+      console.error('Close chat error:', error);
+      toast({
+        title: "Close Failed",
+        description: error.message || "Could not close chat. Please try again.",
+        variant: "destructive"
       });
     }
   });
@@ -584,6 +621,18 @@ const ChatAgentPortal: React.FC = () => {
                   </div>
                   
                   <div className="flex items-center space-x-2">
+                    {/* Close Chat Button */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => closeChatMutation.mutate(selectedChat.id)}
+                      disabled={closeChatMutation.isPending}
+                      data-testid="button-close-chat"
+                    >
+                      <X className="w-4 h-4 mr-1" />
+                      {closeChatMutation.isPending ? 'Closing...' : 'Close Chat'}
+                    </Button>
+                    
                     {/* ITSM Integration */}
                     <Dialog open={showItsmDialog} onOpenChange={setShowItsmDialog}>
                       <DialogTrigger asChild>
