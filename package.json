@@ -49,6 +49,7 @@
     "@types/memoizee": "^0.4.12",
     "@types/multer": "^2.0.0",
     "@types/passport-saml": "^1.1.7",
+    "@types/restify": "^8.5.12",
     "bcryptjs": "^3.0.2",
     "botbuilder": "^4.23.2",
     "botframework-connector": "^4.23.2",
