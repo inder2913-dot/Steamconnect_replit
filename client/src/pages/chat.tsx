@@ -25,7 +25,7 @@ import {
   Download,
   X
 } from 'lucide-react';
-import type { ChatGroup, Chat, ChatMessage, CannedMessage } from '@shared/schema';
+import type { ChatGroup, Chat, ChatMessage } from '@shared/schema';
 
 const ChatPortal: React.FC = () => {
   const { toast } = useToast();
@@ -114,11 +114,7 @@ const ChatPortal: React.FC = () => {
     enabled: showStartChat
   });
   
-  // Fetch canned messages for selected group
-  const { data: cannedMessages = [] } = useQuery<CannedMessage[]>({
-    queryKey: ['/api/chat/groups', selectedGroup, 'canned-messages'],
-    enabled: !!selectedGroup
-  });
+
   
   // Start chat mutation
   const startChatMutation = useMutation({
@@ -294,9 +290,7 @@ const ChatPortal: React.FC = () => {
     uploadFileMutation.mutate(formData);
   };
   
-  const handleCannedMessage = (message: CannedMessage) => {
-    setMessageText(message.content);
-  };
+
   
   const formatTime = (dateString: string) => {
     return new Date(dateString).toLocaleTimeString([], { 
@@ -406,29 +400,7 @@ const ChatPortal: React.FC = () => {
                 />
               </div>
               
-              {/* Quick Templates */}
-              {cannedMessages.length > 0 && (
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    Quick Start Templates
-                  </label>
-                  <div className="grid grid-cols-1 gap-2">
-                    {cannedMessages.slice(0, 3).map((message) => (
-                      <Button
-                        key={message.id}
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSubject(message.title)}
-                        className="justify-start text-left"
-                        data-testid={`button-template-${message.id}`}
-                      >
-                        <Zap className="w-4 h-4 mr-2" />
-                        {message.title}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              )}
+
               
               <Button 
                 onClick={handleStartChat}
@@ -510,7 +482,7 @@ const ChatPortal: React.FC = () => {
                         <span className="text-xs font-medium">{message.senderName}</span>
                         <Clock className="w-3 h-3 ml-2 mr-1" />
                         <span className="text-xs opacity-75">
-                          {formatTime(message.createdAt || new Date().toISOString())}
+                          {formatTime(typeof message.createdAt === 'string' ? message.createdAt : new Date().toISOString())}
                         </span>
                       </div>
                       
@@ -579,35 +551,7 @@ const ChatPortal: React.FC = () => {
             </div>
           </div>
 
-          {/* Sidebar - Canned Messages */}
-          {cannedMessages.length > 0 && (
-            <div className="w-80 border-l border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-              <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-                <h3 className="font-medium text-slate-900 dark:text-white">Quick Responses</h3>
-              </div>
-              <ScrollArea className="h-full p-4">
-                <div className="space-y-2">
-                  {cannedMessages.map((message) => (
-                    <Card 
-                      key={message.id} 
-                      className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-                      onClick={() => handleCannedMessage(message)}
-                      data-testid={`card-canned-message-${message.id}`}
-                    >
-                      <CardContent className="p-3">
-                        <h4 className="font-medium text-sm text-slate-900 dark:text-white mb-1">
-                          {message.title}
-                        </h4>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
-                          {message.content}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
-          )}
+
         </div>
       </div>
     </div>
