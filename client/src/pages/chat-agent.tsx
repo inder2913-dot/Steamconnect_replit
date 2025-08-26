@@ -673,7 +673,7 @@ const ChatAgentPortal: React.FC = () => {
         {/* Main Chat Area */}
         <div className="flex-1 flex">
           {selectedChat ? (
-            <>
+            <div className="flex-1 flex">
               {/* Chat Section */}
               <div className="flex-1 flex flex-col">
                 {/* Chat Header */}
@@ -1206,8 +1206,8 @@ const ChatAgentPortal: React.FC = () => {
                 </Tabs>
               </div>
             </div>
-            </>
-          ) : (
+          </div>
+        ) : (
             // No chat selected
             <div className="flex-1 flex items-center justify-center bg-slate-50 dark:bg-slate-900">
               <div className="text-center">
