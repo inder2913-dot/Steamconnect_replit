@@ -1,12 +1,10 @@
-import OpenAI from 'openai';
+import { GoogleGenAI } from '@google/genai';
 
-if (!process.env.OPENAI_API_KEY) {
-  throw new Error('OPENAI_API_KEY environment variable is required');
+if (!process.env.GEMINI_API_KEY) {
+  throw new Error('GEMINI_API_KEY environment variable is required');
 }
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 
 export interface AIAnalysisResult {
   objects: {
@@ -39,39 +37,36 @@ export class AIVisionService {
     try {
       const prompt = this.getPromptForAnalysisType(analysisType, context);
       
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
+      const result = await genAI.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [
           {
-            role: "user",
-            content: [
+            role: 'user',
+            parts: [
+              { text: prompt },
               {
-                type: "text",
-                text: prompt
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:image/jpeg;base64,${base64Image}`,
-                  detail: "high"
+                inlineData: {
+                  mimeType: 'image/jpeg',
+                  data: base64Image
                 }
               }
             ]
           }
         ],
-        max_tokens: 2000,
-        temperature: 0.1,
+        config: {
+          responseMimeType: 'application/json'
+        }
       });
 
-      const content = response.choices[0]?.message?.content;
+      const content = result.text;
       if (!content) {
-        throw new Error('No response from AI vision service');
+        throw new Error('No response from Gemini AI vision service');
       }
 
       return this.parseAIResponse(content, analysisType);
     } catch (error) {
-      console.error('AI Vision Analysis Error:', error);
-      throw new Error('Failed to analyze image with AI');
+      console.error('Gemini AI Vision Analysis Error:', error);
+      throw new Error('Failed to analyze image with Gemini AI');
     }
   }
 
@@ -209,18 +204,23 @@ ${sessionContext ? `Session context: ${sessionContext}` : ''}
 
 Provide 3-5 specific, actionable suggestions for the remote assistance agent to help the user effectively.`;
 
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [{ role: "user", content: contextPrompt }],
-        max_tokens: 300,
-        temperature: 0.3,
+      const result = await genAI.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: contextPrompt }]
+          }
+        ]
       });
 
-      const suggestions = response.choices[0]?.message?.content
+      const content = result.text;
+      
+      const suggestions = content
         ?.split('\n')
-        .filter(line => line.trim())
-        .map(line => line.replace(/^\d+\.\s*/, '').replace(/^-\s*/, ''))
-        .filter(line => line.length > 10) || [];
+        .filter((line: string) => line.trim())
+        .map((line: string) => line.replace(/^\d+\.\s*/, '').replace(/^-\s*/, ''))
+        .filter((line: string) => line.length > 10) || [];
 
       return suggestions.slice(0, 5);
     } catch (error) {

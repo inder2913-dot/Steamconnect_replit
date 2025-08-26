@@ -74,7 +74,12 @@ export function AIAnalysisPanel({ videoRef, sessionId, className }: AIAnalysisPa
     return canvas.toDataURL('image/jpeg', 0.8);
   };
 
-  const performAnalysis = async (analysisType: string, context?: string) => {
+  const performAnalysis = async (analysisType: string, context?: string, event?: React.MouseEvent) => {
+    event?.preventDefault();
+    event?.stopPropagation();
+    
+    if (isAnalyzing) return;
+    
     const imageData = captureVideoFrame();
     if (!imageData) return;
 
@@ -117,9 +122,10 @@ export function AIAnalysisPanel({ videoRef, sessionId, className }: AIAnalysisPa
       });
     } catch (error) {
       console.error('Analysis error:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       toast({
-        title: "Analysis Failed",
-        description: "Unable to analyze the image. Please try again.",
+        title: "AI Analysis Failed",
+        description: `Switched to Google Gemini AI for better reliability. Error: ${errorMessage}`,
         variant: "destructive"
       });
     } finally {
@@ -148,7 +154,7 @@ export function AIAnalysisPanel({ videoRef, sessionId, className }: AIAnalysisPa
         {/* AI Analysis Buttons */}
         <div className="grid grid-cols-2 gap-2">
           <Button
-            onClick={() => performAnalysis('general')}
+            onClick={(e) => performAnalysis('general', 'Identify and describe all objects, items, and visual elements in this image. Focus on recognizing common objects, tools, devices, and equipment.', e)}
             disabled={isAnalyzing}
             variant="outline"
             size="sm"
@@ -159,7 +165,7 @@ export function AIAnalysisPanel({ videoRef, sessionId, className }: AIAnalysisPa
           </Button>
           
           <Button
-            onClick={() => performAnalysis('text-focus')}
+            onClick={(e) => performAnalysis('text-focus', 'Extract and interpret all visible text in this image. Include any labels, signs, displays, or written content.', e)}
             disabled={isAnalyzing}
             variant="outline"
             size="sm"
@@ -170,7 +176,7 @@ export function AIAnalysisPanel({ videoRef, sessionId, className }: AIAnalysisPa
           </Button>
           
           <Button
-            onClick={() => performAnalysis('troubleshooting')}
+            onClick={(e) => performAnalysis('troubleshooting', 'Analyze this image for potential technical issues, problems, or troubleshooting opportunities. Look for error indicators, damaged components, or areas requiring attention.', e)}
             disabled={isAnalyzing}
             variant="outline"
             size="sm"
@@ -181,7 +187,7 @@ export function AIAnalysisPanel({ videoRef, sessionId, className }: AIAnalysisPa
           </Button>
           
           <Button
-            onClick={() => performAnalysis('equipment')}
+            onClick={(e) => performAnalysis('equipment', 'Identify any technical equipment, devices, machinery, or electronic components in this image. Provide model information if recognizable.', e)}
             disabled={isAnalyzing}
             variant="outline"
             size="sm"
