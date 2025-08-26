@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useWebRTC } from '@/hooks/use-webrtc.ts';
 import { AnnotationCanvas, AnnotationData } from '@/components/annotation-canvas';
+import { AIAnalysisPanel } from '@/components/ai-analysis-panel';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useAuth } from '@/components/auth-guard';
 import { io, Socket } from 'socket.io-client';
@@ -963,11 +964,20 @@ export default function AdminPortal() {
                   </Card>
                 </div>
                 
-                {/* Annotation Tools Side Panel - Takes 1/4 width on large screens */}
-                <div className="lg:col-span-1">
+                {/* AI & Tools Side Panel - Takes 1/4 width on large screens */}
+                <div className="lg:col-span-1 space-y-4">
+                  {/* AI Vision Assistant */}
+                  {isVideoSessionActive && remoteStream && (
+                    <AIAnalysisPanel 
+                      videoRef={videoRef}
+                      sessionId={currentSession?.pin}
+                    />
+                  )}
+                  
+                  {/* Annotation Tools Panel */}
                   <Card className="h-fit sticky top-4">
                     <CardHeader>
-                      <CardTitle className="text-lg">Annotation Tools</CardTitle>
+                      <CardTitle className="text-lg">Drawing Tools</CardTitle>
                     </CardHeader>
                     <CardContent className="p-4">
                       {isVideoSessionActive && remoteStream ? (

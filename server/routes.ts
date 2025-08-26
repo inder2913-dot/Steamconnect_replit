@@ -967,6 +967,96 @@ export function registerRoutes(app: Express): Server {
     });
   });
 
+  // AI Vision Analysis endpoints
+  app.post('/api/ai/analyze-image', async (req, res) => {
+    try {
+      const { imageData, analysisType, context, sessionId } = req.body;
+      
+      if (!imageData) {
+        return res.status(400).json({ error: 'Image data is required' });
+      }
+
+      // Import AI service dynamically to avoid startup issues if OpenAI key is missing
+      const { aiVisionService } = await import('./ai-vision');
+      
+      const result = await aiVisionService.analyzeImage(
+        imageData.replace(/^data:image\/[a-z]+;base64,/, ''),
+        analysisType || 'general',
+        context
+      );
+
+      // Enhance with smart suggestions
+      if (sessionId) {
+        const enhancedSuggestions = await aiVisionService.generateSmartSuggestions(
+          result,
+          `Remote assistance session ${sessionId}`
+        );
+        result.smartSuggestions = enhancedSuggestions;
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('AI Analysis Error:', error);
+      res.status(500).json({ 
+        error: 'Failed to analyze image',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // AI Text Detection endpoint
+  app.post('/api/ai/detect-text', async (req, res) => {
+    try {
+      const { imageData, sessionId } = req.body;
+      
+      if (!imageData) {
+        return res.status(400).json({ error: 'Image data is required' });
+      }
+
+      const { aiVisionService } = await import('./ai-vision');
+      
+      const result = await aiVisionService.analyzeImage(
+        imageData.replace(/^data:image\/[a-z]+;base64,/, ''),
+        'text-focus'
+      );
+
+      res.json(result);
+    } catch (error) {
+      console.error('Text Detection Error:', error);
+      res.status(500).json({ 
+        error: 'Failed to detect text',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // AI Troubleshooting Analysis endpoint
+  app.post('/api/ai/troubleshoot', async (req, res) => {
+    try {
+      const { imageData, context, sessionId } = req.body;
+      
+      if (!imageData) {
+        return res.status(400).json({ error: 'Image data is required' });
+      }
+
+      const { aiVisionService } = await import('./ai-vision');
+      
+      const result = await aiVisionService.analyzeImage(
+        imageData.replace(/^data:image\/[a-z]+;base64,/, ''),
+        'troubleshooting',
+        context
+      );
+
+      res.json(result);
+    } catch (error) {
+      console.error('Troubleshooting Analysis Error:', error);
+      res.status(500).json({ 
+        error: 'Failed to analyze for troubleshooting',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
   // Setup Teams bot integration (temporarily disabled due to configuration issues)
   try {
     if (process.env.MICROSOFT_APP_ID && process.env.MICROSOFT_APP_PASSWORD) {
