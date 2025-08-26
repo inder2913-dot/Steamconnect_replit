@@ -2,7 +2,7 @@
 
 ## Step 1: Download the Teams App Package
 
-1. Download the file: `AugVue-Teams-App.zip` from your project root directory
+1. Download the file: `IT-Support-Teams-App.zip` from your project root directory
 2. Keep this ZIP file - you'll upload it directly to Teams
 
 ## Step 2: Import into Microsoft Teams

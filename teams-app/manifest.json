@@ -3,9 +3,9 @@
   "manifestVersion": "1.16",
   "version": "1.0.0",
   "id": "b8d9c47f-2e81-4a3b-9c5e-1f7a2e8b6d4c",
-  "packageName": "com.augvue.support.chat",
+  "packageName": "com.itsupport.chat",
   "developer": {
-    "name": "AugVue Support",
+    "name": "IT Support",
     "websiteUrl": "https://your-replit-app.replit.app",
     "privacyUrl": "https://your-replit-app.replit.app/privacy",
     "termsOfUseUrl": "https://your-replit-app.replit.app/terms"
@@ -15,12 +15,12 @@
     "outline": "icon-outline.png"
   },
   "name": {
-    "short": "AugVue Support",
-    "full": "AugVue Enterprise Support Chat"
+    "short": "IT Support",
+    "full": "IT Support Chat Assistant"
   },
   "description": {
-    "short": "Get instant support through chat",
-    "full": "Connect with enterprise support agents for real-time assistance through our integrated chat system"
+    "short": "Get instant IT support through chat",
+    "full": "Connect with IT support agents for real-time technical assistance and troubleshooting"
   },
   "accentColor": "#0F4C81",
   "bots": [
