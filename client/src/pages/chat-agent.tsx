@@ -673,9 +673,9 @@ const ChatAgentPortal: React.FC = () => {
         {/* Main Chat Area */}
         <div className="flex-1 flex">
           {selectedChat ? (
-            <div className="flex-1 flex h-full">
+            <div className="flex-1 flex">
               {/* Chat Section */}
-              <div className="flex-1 flex flex-col min-w-0">
+              <div className="flex-1 flex flex-col">
                 {/* Chat Header */}
                 <div className="bg-white dark:bg-slate-800 shadow-sm border-b border-slate-200 dark:border-slate-700 p-4">
                 <div className="flex justify-between items-center">
@@ -885,9 +885,9 @@ const ChatAgentPortal: React.FC = () => {
               </div>
               
               {/* Right Pane - User Info and Tools */}
-              <div className="w-96 border-l-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex shrink-0">
-                <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="flex-1 flex">
-                  <TabsList className="flex flex-col h-full w-20 p-1 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 rounded-none space-y-1">
+              <div className="w-96 border-l-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex flex-col shrink-0">
+                <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="flex-1 flex h-full">
+                  <TabsList className="flex flex-col w-20 p-1 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 rounded-none space-y-1 h-full justify-start">
                     <TabsTrigger value="user-info" className="w-full h-16 flex flex-col items-center justify-center text-xs p-2" data-testid="tab-user-info">
                       <Info className="w-4 h-4 mb-1" />
                       <span>User</span>
