@@ -1,5 +1,5 @@
 import type { Express } from "express";
-import { eq, desc, and, inArray } from "drizzle-orm";
+import { eq, desc, and, inArray, or } from "drizzle-orm";
 import { db } from "./db";
 import {
   chatGroups,
@@ -20,7 +20,7 @@ import {
   type ChatGroup,
   type ItsmTicket
 } from "@shared/schema";
-// import { ObjectStorageService } from "./objectStorage";
+import { ObjectStorageService } from "./objectStorage";
 import multer from "multer";
 import { randomUUID } from "crypto";
 
@@ -608,7 +608,10 @@ export function setupChatRoutes(app: Express, io: any) {
     try {
       const { userId } = req.params;
       const tickets = await db.query.itsmTickets.findMany({
-        where: eq(itsmTickets.userId, userId),
+        where: or(
+          eq(itsmTickets.requestedFor, userId),
+          eq(itsmTickets.requestedBy, userId)
+        ),
         orderBy: [desc(itsmTickets.createdAt)],
         limit: 10
       });

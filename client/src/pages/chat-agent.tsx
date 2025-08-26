@@ -885,32 +885,33 @@ const ChatAgentPortal: React.FC = () => {
               </div>
               
               {/* Right Pane - User Info and Tools */}
-              <div className="w-96 border-l border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex flex-col">
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-                  <TabsList className="grid w-full grid-cols-5 rounded-none border-b border-slate-200 dark:border-slate-700">
-                    <TabsTrigger value="user-info" className="text-xs" data-testid="tab-user-info">
-                      <Info className="w-3 h-3 mr-1" />
-                      User
+              <div className="w-96 border-l border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex">
+                <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="flex-1 flex">
+                  <TabsList className="flex flex-col h-full w-20 p-1 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 rounded-none space-y-1">
+                    <TabsTrigger value="user-info" className="w-full h-16 flex flex-col items-center justify-center text-xs p-2" data-testid="tab-user-info">
+                      <Info className="w-4 h-4 mb-1" />
+                      <span>User</span>
                     </TabsTrigger>
-                    <TabsTrigger value="canned-messages" className="text-xs" data-testid="tab-canned-messages">
-                      <Zap className="w-3 h-3 mr-1" />
-                      Quick
+                    <TabsTrigger value="canned-messages" className="w-full h-16 flex flex-col items-center justify-center text-xs p-2" data-testid="tab-canned-messages">
+                      <Zap className="w-4 h-4 mb-1" />
+                      <span>Quick</span>
                     </TabsTrigger>
-                    <TabsTrigger value="chat-history" className="text-xs" data-testid="tab-chat-history">
-                      <History className="w-3 h-3 mr-1" />
-                      History
+                    <TabsTrigger value="chat-history" className="w-full h-16 flex flex-col items-center justify-center text-xs p-2" data-testid="tab-chat-history">
+                      <History className="w-4 h-4 mb-1" />
+                      <span>History</span>
                     </TabsTrigger>
-                    <TabsTrigger value="create-ticket" className="text-xs" data-testid="tab-create-ticket">
-                      <Plus className="w-3 h-3 mr-1" />
-                      Ticket
+                    <TabsTrigger value="create-ticket" className="w-full h-16 flex flex-col items-center justify-center text-xs p-2" data-testid="tab-create-ticket">
+                      <Plus className="w-4 h-4 mb-1" />
+                      <span>Ticket</span>
                     </TabsTrigger>
-                    <TabsTrigger value="user-tickets" className="text-xs" data-testid="tab-user-tickets">
-                      <Ticket className="w-3 h-3 mr-1" />
-                      Tickets
+                    <TabsTrigger value="user-tickets" className="w-full h-16 flex flex-col items-center justify-center text-xs p-2" data-testid="tab-user-tickets">
+                      <Ticket className="w-4 h-4 mb-1" />
+                      <span>Tickets</span>
                     </TabsTrigger>
                   </TabsList>
                   
-                  <TabsContent value="user-info" className="flex-1 p-4 space-y-4">
+                  <div className="flex-1">
+                    <TabsContent value="user-info" className="h-full p-4 space-y-4 overflow-auto">
                     <div>
                       <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
                         User Information
@@ -960,7 +961,7 @@ const ChatAgentPortal: React.FC = () => {
                     </div>
                   </TabsContent>
                   
-                  <TabsContent value="canned-messages" className="flex-1 p-4">
+                    <TabsContent value="canned-messages" className="h-full p-4 overflow-auto">
                     <div>
                       <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
                         Quick Responses
@@ -997,7 +998,7 @@ const ChatAgentPortal: React.FC = () => {
                     </div>
                   </TabsContent>
                   
-                  <TabsContent value="chat-history" className="flex-1 p-4">
+                    <TabsContent value="chat-history" className="h-full p-4 overflow-auto">
                     <div>
                       <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
                         Previous Chats
@@ -1038,7 +1039,7 @@ const ChatAgentPortal: React.FC = () => {
                     </div>
                   </TabsContent>
                   
-                  <TabsContent value="create-ticket" className="flex-1 p-4">
+                    <TabsContent value="create-ticket" className="h-full p-4 overflow-auto">
                     <div>
                       <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
                         Create ITSM Ticket
@@ -1150,7 +1151,7 @@ const ChatAgentPortal: React.FC = () => {
                     </div>
                   </TabsContent>
                   
-                  <TabsContent value="user-tickets" className="flex-1 p-4">
+                    <TabsContent value="user-tickets" className="h-full p-4 overflow-auto">
                     <div>
                       <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
                         User's Previous Tickets
@@ -1201,6 +1202,7 @@ const ChatAgentPortal: React.FC = () => {
                       </ScrollArea>
                     </div>
                   </TabsContent>
+                  </div>
                 </Tabs>
               </div>
             </div>
