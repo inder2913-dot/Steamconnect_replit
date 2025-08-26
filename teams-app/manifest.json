@@ -2,13 +2,13 @@
   "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
   "manifestVersion": "1.16",
   "version": "1.0.0",
-  "id": "your-app-id-here",
+  "id": "b8d9c47f-2e81-4a3b-9c5e-1f7a2e8b6d4c",
   "packageName": "com.augvue.support.chat",
   "developer": {
     "name": "AugVue Support",
-    "websiteUrl": "https://your-domain.com",
-    "privacyUrl": "https://your-domain.com/privacy",
-    "termsOfUseUrl": "https://your-domain.com/terms"
+    "websiteUrl": "https://your-replit-app.replit.app",
+    "privacyUrl": "https://your-replit-app.replit.app/privacy",
+    "termsOfUseUrl": "https://your-replit-app.replit.app/terms"
   },
   "icons": {
     "color": "icon-color.png",
@@ -25,7 +25,7 @@
   "accentColor": "#0F4C81",
   "bots": [
     {
-      "botId": "your-bot-id-here",
+      "botId": "b8d9c47f-2e81-4a3b-9c5e-1f7a2e8b6d4c",
       "scopes": [
         "personal",
         "team",
@@ -61,10 +61,10 @@
     "messageTeamMembers"
   ],
   "validDomains": [
-    "your-domain.com"
+    "your-replit-app.replit.app"
   ],
   "webApplicationInfo": {
-    "id": "your-app-id-here",
-    "resource": "https://your-domain.com"
+    "id": "b8d9c47f-2e81-4a3b-9c5e-1f7a2e8b6d4c",
+    "resource": "https://your-replit-app.replit.app"
   }
 }
