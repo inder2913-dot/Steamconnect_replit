@@ -1,0 +1,19 @@
+{
+  "name": "augvue-teams-app",
+  "version": "1.0.0",
+  "description": "Microsoft Teams integration for AugVue Support",
+  "main": "teams-bot.ts",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/teams-bot.js"
+  },
+  "keywords": ["teams", "bot", "support", "chat"],
+  "author": "AugVue Support",
+  "license": "MIT",
+  "dependencies": {
+    "botbuilder": "^4.20.0",
+    "@microsoft/teamsfx": "^2.1.0",
+    "restify": "^11.1.0",
+    "botframework-connector": "^4.20.0"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "id": "your-app-id-here",
+  "packageName": "com.augvue.support.chat",
+  "developer": {
+    "name": "AugVue Support",
+    "websiteUrl": "https://your-domain.com",
+    "privacyUrl": "https://your-domain.com/privacy",
+    "termsOfUseUrl": "https://your-domain.com/terms"
+  },
+  "icons": {
+    "color": "icon-color.png",
+    "outline": "icon-outline.png"
+  },
+  "name": {
+    "short": "AugVue Support",
+    "full": "AugVue Enterprise Support Chat"
+  },
+  "description": {
+    "short": "Get instant support through chat",
+    "full": "Connect with enterprise support agents for real-time assistance through our integrated chat system"
+  },
+  "accentColor": "#0F4C81",
+  "bots": [
+    {
+      "botId": "your-bot-id-here",
+      "scopes": [
+        "personal",
+        "team",
+        "groupchat"
+      ],
+      "commandLists": [
+        {
+          "scopes": [
+            "personal",
+            "team",
+            "groupchat"
+          ],
+          "commands": [
+            {
+              "title": "Start Chat",
+              "description": "Start a new support chat session"
+            },
+            {
+              "title": "Help",
+              "description": "Get help with using the support system"
+            },
+            {
+              "title": "Status",
+              "description": "Check your current chat status"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "validDomains": [
+    "your-domain.com"
+  ],
+  "webApplicationInfo": {
+    "id": "your-app-id-here",
+    "resource": "https://your-domain.com"
+  }
+}

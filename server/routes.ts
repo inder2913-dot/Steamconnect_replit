@@ -7,6 +7,7 @@ import { z } from 'zod';
 import authRouter from './auth';
 import { setupRemoteDesktopRoutes } from './remote-desktop-routes';
 import { setupChatRoutes } from './chat-routes';
+import { setupTeamsBot } from './teams-server';
 
 // Store active sessions with PINs
 const activeSessions: Map<string, { 
@@ -900,6 +901,20 @@ export function registerRoutes(app: Express): Server {
 
   // Setup remote desktop routes and Socket.IO handlers
   setupRemoteDesktopRoutes(app, io);
+
+  // Setup Teams bot integration (commented out temporarily)
+  /*
+  const { server: teamsServer, teamsBot } = setupTeamsBot(io);
+  
+  // Store Teams bot instance for agent message integration
+  app.set('teamsBot', teamsBot);
+  
+  // Start Teams bot server on different port
+  const teamsPort = process.env.TEAMS_BOT_PORT || 3978;
+  teamsServer.listen(teamsPort, () => {
+    console.log(`Teams bot server listening on port ${teamsPort}`);
+  });
+  */
 
   // Desktop Agent Download Routes
   app.get('/api/download/agent/:platform', (req, res) => {

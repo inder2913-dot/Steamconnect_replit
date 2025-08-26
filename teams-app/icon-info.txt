@@ -1,0 +1,15 @@
+# Teams App Icons Required
+
+You need to create two PNG icons for your Teams app:
+
+1. **icon-color.png** (192x192 pixels)
+   - Full color icon representing AugVue Support
+   - Should use Hexaware brand colors (#0F4C81)
+   - Displayed in the Teams app store and app bar
+
+2. **icon-outline.png** (32x32 pixels)  
+   - Single color outline version
+   - Used in Teams UI when space is limited
+   - Should be white or transparent background
+
+Place these files in the teams-app/ directory and update the manifest.json paths accordingly.
