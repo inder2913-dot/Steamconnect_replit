@@ -31,12 +31,21 @@ import {
   UserCheck,
   Settings,
   Filter,
-  Search,
   RefreshCw,
   Zap,
-  X
+  X,
+  Info,
+  History,
+  Plus,
+  Ticket,
+  Calendar,
+  Mail,
+  Phone,
+  Building,
+  MapPin,
+  Globe
 } from 'lucide-react';
-import type { Chat, ChatMessage, ChatGroup, CannedMessage } from '@shared/schema';
+import type { Chat, ChatMessage, ChatGroup, CannedMessage, ItsmTicket } from '@shared/schema';
 
 // Mock agent data - in real app this would come from auth
 const MOCK_AGENT = {
@@ -57,7 +66,17 @@ const ChatAgentPortal: React.FC = () => {
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('open');
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  
+  // Right pane state
+  const [activeTab, setActiveTab] = useState<string>('user-info');
+  
+  // ITSM ticket creation state
+  const [newTicketType, setNewTicketType] = useState<string>('incident');
+  const [newTicketTitle, setNewTicketTitle] = useState<string>('');
+  const [newTicketDescription, setNewTicketDescription] = useState<string>('');
+  const [newTicketPriority, setNewTicketPriority] = useState<string>('medium');
+  const [newTicketCategory, setNewTicketCategory] = useState<string>('');
+  const [newTicketSubcategory, setNewTicketSubcategory] = useState<string>('');
   
   // File upload
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -179,6 +198,18 @@ const ChatAgentPortal: React.FC = () => {
   const { data: cannedMessages = [] } = useQuery<CannedMessage[]>({
     queryKey: ['/api/chat/groups', selectedGroup, 'canned-messages'],
     enabled: selectedGroup !== 'all'
+  });
+  
+  // Fetch user's previous chats when a chat is selected
+  const { data: userPreviousChats = [] } = useQuery<Chat[]>({
+    queryKey: ['/api/chat/user', selectedChat?.userId, 'previous-chats'],
+    enabled: !!selectedChat?.userId
+  });
+  
+  // Fetch user's previous tickets when a chat is selected
+  const { data: userPreviousTickets = [] } = useQuery<ItsmTicket[]>({
+    queryKey: ['/api/itsm/user', selectedChat?.userId, 'tickets'],
+    enabled: !!selectedChat?.userId
   });
   
   // Load chat messages when chat is selected
@@ -366,6 +397,55 @@ const ChatAgentPortal: React.FC = () => {
     }
   });
   
+  // Create ITSM ticket
+  const createTicketMutation = useMutation({
+    mutationFn: async (ticketData: any) => {
+      const response = await fetch('/api/itsm/tickets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...ticketData,
+          userId: selectedChat?.userId,
+          userEmail: selectedChat?.userEmail,
+          chatId: selectedChat?.id,
+          agentId: MOCK_AGENT.id
+        }),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Ticket Created",
+        description: "ITSM ticket has been created successfully.",
+      });
+      
+      // Reset form
+      setNewTicketTitle('');
+      setNewTicketDescription('');
+      setNewTicketCategory('');
+      setNewTicketSubcategory('');
+      
+      // Refresh user tickets
+      queryClient.invalidateQueries({ queryKey: ['/api/itsm/user', selectedChat?.userId, 'tickets'] });
+    },
+    onError: (error: any) => {
+      console.error('Create ticket error:', error);
+      toast({
+        title: "Ticket Creation Failed",
+        description: error.message || "Could not create ticket. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+  
   // ITSM Integration
   const updateItsmMutation = useMutation({
     mutationFn: async (itsmData: any) => {
@@ -379,7 +459,6 @@ const ChatAgentPortal: React.FC = () => {
       return response.json();
     },
     onSuccess: () => {
-      setShowItsmDialog(false);
       toast({
         title: "ITSM Updated",
         description: "ITSM integration has been updated.",
@@ -417,7 +496,7 @@ const ChatAgentPortal: React.FC = () => {
     setMessageText(message.content);
   };
   
-  const handleItsmUpdate = () => {
+  const handleItsmUpdate = (ticketId: string, priority: string) => {
     updateItsmMutation.mutate({
       ticketId,
       priority,
@@ -467,11 +546,8 @@ const ChatAgentPortal: React.FC = () => {
   const filteredChats = chats.filter(chat => {
     const matchesGroup = selectedGroup === 'all' || chat.groupId === selectedGroup;
     const matchesStatus = statusFilter === 'all' || chat.status === statusFilter;
-    const matchesSearch = searchTerm === '' || 
-      chat.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      chat.userName?.toLowerCase().includes(searchTerm.toLowerCase());
     
-    return matchesGroup && matchesStatus && matchesSearch;
+    return matchesGroup && matchesStatus;
   });
 
   return (
@@ -500,17 +576,6 @@ const ChatAgentPortal: React.FC = () => {
             
             {/* Filters */}
             <div className="space-y-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  placeholder="Search chats..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                  data-testid="input-search-chats"
-                />
-              </div>
-              
               <div className="grid grid-cols-2 gap-2">
                 <Select value={selectedGroup} onValueChange={setSelectedGroup}>
                   <SelectTrigger data-testid="select-group-filter">
@@ -606,11 +671,13 @@ const ChatAgentPortal: React.FC = () => {
         </div>
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 flex">
           {selectedChat ? (
             <>
-              {/* Chat Header */}
-              <div className="bg-white dark:bg-slate-800 shadow-sm border-b border-slate-200 dark:border-slate-700 p-4">
+              {/* Chat Section */}
+              <div className="flex-1 flex flex-col">
+                {/* Chat Header */}
+                <div className="bg-white dark:bg-slate-800 shadow-sm border-b border-slate-200 dark:border-slate-700 p-4">
                 <div className="flex justify-between items-center">
                   <div>
                     <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
@@ -727,128 +794,416 @@ const ChatAgentPortal: React.FC = () => {
               </div>
 
               {/* Messages Area */}
-              <div className="flex-1 flex">
-                {/* Messages */}
-                <div className="flex-1 flex flex-col">
-                  <ScrollArea className="flex-1 p-4" id="agent-messages-container">
-                    <div className="space-y-4">
-                      {chatMessages.map((message) => (
-                        <div 
-                          key={message.id} 
-                          className={`flex ${message.senderType === 'agent' ? 'justify-end' : 'justify-start'}`}
-                        >
-                          <div className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
-                            message.senderType === 'agent' 
-                              ? 'bg-blue-600 text-white' 
-                              : 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                          }`}>
-                            <div className="flex items-center mb-1">
-                              <User className="w-3 h-3 mr-1" />
-                              <span className="text-xs font-medium">{message.senderName}</span>
-                              <Clock className="w-3 h-3 ml-2 mr-1" />
-                              <span className="text-xs opacity-75">
-                                {formatTime(message.createdAt || new Date().toISOString())}
-                              </span>
-                              {message.isCannedMessage && (
-                                <Zap className="w-3 h-3 ml-1 opacity-75" />
-                              )}
-                            </div>
-                            
-                            {message.messageType === 'file' ? (
-                              <div className="flex items-center space-x-2">
-                                {getFileIcon(message.fileName || '')}
-                                <span className="text-sm">{message.fileName}</span>
-                                <Button size="sm" variant="ghost" className="h-6 w-6 p-0">
-                                  <Download className="w-3 h-3" />
-                                </Button>
-                              </div>
-                            ) : (
-                              <p className="text-sm">{message.content}</p>
+              <div className="flex-1 flex flex-col">
+                <ScrollArea className="flex-1 p-4" id="agent-messages-container">
+                  <div className="space-y-4">
+                    {chatMessages.map((message) => (
+                      <div 
+                        key={message.id} 
+                        className={`flex ${message.senderType === 'agent' ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+                          message.senderType === 'agent' 
+                            ? 'bg-blue-600 text-white' 
+                            : 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                        }`}>
+                          <div className="flex items-center mb-1">
+                            <User className="w-3 h-3 mr-1" />
+                            <span className="text-xs font-medium">{message.senderName}</span>
+                            <Clock className="w-3 h-3 ml-2 mr-1" />
+                            <span className="text-xs opacity-75">
+                              {formatTime(message.createdAt || new Date().toISOString())}
+                            </span>
+                            {message.isCannedMessage && (
+                              <Zap className="w-3 h-3 ml-1 opacity-75" />
                             )}
                           </div>
+                          
+                          {message.messageType === 'file' ? (
+                            <div className="flex items-center space-x-2">
+                              {getFileIcon(message.fileName || '')}
+                              <span className="text-sm">{message.fileName}</span>
+                              <Button size="sm" variant="ghost" className="h-6 w-6 p-0">
+                                <Download className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <p className="text-sm">{message.content}</p>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
 
-                  {/* Message Input */}
-                  <div className="border-t border-slate-200 dark:border-slate-700 p-4 bg-white dark:bg-slate-800">
-                    <div className="flex space-x-2">
-                      <div className="flex-1">
-                        <Textarea
-                          placeholder="Type your response..."
-                          value={messageText}
-                          onChange={(e) => setMessageText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
-                              e.preventDefault();
-                              handleSendMessage();
-                            }
-                          }}
-                          className="min-h-[60px] resize-none"
-                          data-testid="textarea-agent-message"
-                        />
-                      </div>
-                      <div className="flex flex-col space-y-2">
-                        <input
-                          type="file"
-                          ref={fileInputRef}
-                          onChange={handleFileUpload}
-                          className="hidden"
-                          accept="*/*"
-                        />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={uploadingFile}
-                          data-testid="button-attach-file-agent"
-                        >
-                          <Paperclip className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          onClick={handleSendMessage}
-                          disabled={!messageText.trim() || sendMessageMutation.isPending}
-                          size="sm"
-                          data-testid="button-send-agent-message"
-                        >
-                          <Send className="w-4 h-4" />
-                        </Button>
-                      </div>
+                {/* Message Input */}
+                <div className="border-t border-slate-200 dark:border-slate-700 p-4 bg-white dark:bg-slate-800">
+                  <div className="flex space-x-2">
+                    <div className="flex-1">
+                      <Textarea
+                        placeholder="Type your response..."
+                        value={messageText}
+                        onChange={(e) => setMessageText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          }
+                        }}
+                        className="min-h-[60px] resize-none"
+                        data-testid="textarea-agent-message"
+                      />
+                    </div>
+                    <div className="flex flex-col space-y-2">
+                      <input
+                        type="file"
+                        ref={fileInputRef}
+                        onChange={handleFileUpload}
+                        className="hidden"
+                        accept="*/*"
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploadingFile}
+                        data-testid="button-attach-file-agent"
+                      >
+                        <Paperclip className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        onClick={handleSendMessage}
+                        disabled={!messageText.trim() || sendMessageMutation.isPending}
+                        size="sm"
+                        data-testid="button-send-agent-message"
+                      >
+                        <Send className="w-4 h-4" />
+                      </Button>
                     </div>
                   </div>
                 </div>
-
-                {/* Canned Messages Sidebar */}
-                {cannedMessages.length > 0 && (
-                  <div className="w-80 border-l border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-                    <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-                      <h3 className="font-medium text-slate-900 dark:text-white">Quick Responses</h3>
-                    </div>
-                    <ScrollArea className="h-full p-4">
-                      <div className="space-y-2">
-                        {cannedMessages.map((message) => (
-                          <Card 
-                            key={message.id} 
-                            className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-                            onClick={() => handleCannedMessage(message)}
-                            data-testid={`card-canned-message-agent-${message.id}`}
-                          >
-                            <CardContent className="p-3">
-                              <h4 className="font-medium text-sm text-slate-900 dark:text-white mb-1">
-                                {message.title}
-                              </h4>
-                              <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
-                                {message.content}
-                              </p>
-                            </CardContent>
-                          </Card>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                  </div>
-                )}
               </div>
+              
+              {/* Right Pane - User Info and Tools */}
+              <div className="w-96 border-l border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex flex-col">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+                  <TabsList className="grid w-full grid-cols-5 rounded-none border-b border-slate-200 dark:border-slate-700">
+                    <TabsTrigger value="user-info" className="text-xs" data-testid="tab-user-info">
+                      <Info className="w-3 h-3 mr-1" />
+                      User
+                    </TabsTrigger>
+                    <TabsTrigger value="canned-messages" className="text-xs" data-testid="tab-canned-messages">
+                      <Zap className="w-3 h-3 mr-1" />
+                      Quick
+                    </TabsTrigger>
+                    <TabsTrigger value="chat-history" className="text-xs" data-testid="tab-chat-history">
+                      <History className="w-3 h-3 mr-1" />
+                      History
+                    </TabsTrigger>
+                    <TabsTrigger value="create-ticket" className="text-xs" data-testid="tab-create-ticket">
+                      <Plus className="w-3 h-3 mr-1" />
+                      Ticket
+                    </TabsTrigger>
+                    <TabsTrigger value="user-tickets" className="text-xs" data-testid="tab-user-tickets">
+                      <Ticket className="w-3 h-3 mr-1" />
+                      Tickets
+                    </TabsTrigger>
+                  </TabsList>
+                  
+                  <TabsContent value="user-info" className="flex-1 p-4 space-y-4">
+                    <div>
+                      <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
+                        User Information
+                      </h3>
+                      
+                      <div className="space-y-3">
+                        <div className="flex items-center space-x-3 p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
+                          <User className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+                          <div>
+                            <p className="text-sm font-medium text-slate-900 dark:text-white">
+                              {selectedChat.userName}
+                            </p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400">Full Name</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center space-x-3 p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
+                          <Mail className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+                          <div>
+                            <p className="text-sm font-medium text-slate-900 dark:text-white">
+                              {selectedChat.userEmail}
+                            </p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400">Email Address</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center space-x-3 p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
+                          <Building className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+                          <div>
+                            <p className="text-sm font-medium text-slate-900 dark:text-white">
+                              Support Department
+                            </p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400">Department</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center space-x-3 p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
+                          <Clock className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+                          <div>
+                            <p className="text-sm font-medium text-slate-900 dark:text-white">
+                              {formatTime(selectedChat.createdAt || new Date().toISOString())}
+                            </p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400">Session Started</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </TabsContent>
+                  
+                  <TabsContent value="canned-messages" className="flex-1 p-4">
+                    <div>
+                      <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
+                        Quick Responses
+                      </h3>
+                      
+                      <ScrollArea className="h-full">
+                        <div className="space-y-2">
+                          {cannedMessages.length > 0 ? (
+                            cannedMessages.map((message) => (
+                              <Card 
+                                key={message.id} 
+                                className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                                onClick={() => handleCannedMessage(message)}
+                                data-testid={`card-canned-message-${message.id}`}
+                              >
+                                <CardContent className="p-3">
+                                  <h4 className="font-medium text-sm text-slate-900 dark:text-white mb-1">
+                                    {message.title}
+                                  </h4>
+                                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                                    {message.content}
+                                  </p>
+                                </CardContent>
+                              </Card>
+                            ))
+                          ) : (
+                            <div className="text-center py-8 text-slate-500 dark:text-slate-400">
+                              <Zap className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                              <p>No quick responses available</p>
+                            </div>
+                          )}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  </TabsContent>
+                  
+                  <TabsContent value="chat-history" className="flex-1 p-4">
+                    <div>
+                      <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
+                        Previous Chats
+                      </h3>
+                      
+                      <ScrollArea className="h-full">
+                        <div className="space-y-2">
+                          {userPreviousChats.length > 0 ? (
+                            userPreviousChats.map((chat) => (
+                              <Card 
+                                key={chat.id} 
+                                className="hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                                data-testid={`card-previous-chat-${chat.id}`}
+                              >
+                                <CardContent className="p-3">
+                                  <div className="flex justify-between items-start mb-2">
+                                    <h4 className="font-medium text-sm text-slate-900 dark:text-white line-clamp-1">
+                                      {chat.subject}
+                                    </h4>
+                                    <Badge className={`text-xs ${getPriorityColor(chat.priority || 'medium')}`}>
+                                      {chat.status}
+                                    </Badge>
+                                  </div>
+                                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                                    {formatTime(chat.createdAt || new Date().toISOString())}
+                                  </p>
+                                </CardContent>
+                              </Card>
+                            ))
+                          ) : (
+                            <div className="text-center py-8 text-slate-500 dark:text-slate-400">
+                              <History className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                              <p>No previous chats found</p>
+                            </div>
+                          )}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  </TabsContent>
+                  
+                  <TabsContent value="create-ticket" className="flex-1 p-4">
+                    <div>
+                      <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
+                        Create ITSM Ticket
+                      </h3>
+                      
+                      <ScrollArea className="h-full">
+                        <div className="space-y-4">
+                          <div>
+                            <label className="block text-sm font-medium mb-2 text-slate-900 dark:text-white">
+                              Ticket Type
+                            </label>
+                            <Select value={newTicketType} onValueChange={setNewTicketType}>
+                              <SelectTrigger data-testid="select-ticket-type">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="incident">Incident</SelectItem>
+                                <SelectItem value="service_request">Service Request</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          
+                          <div>
+                            <label className="block text-sm font-medium mb-2 text-slate-900 dark:text-white">
+                              Title
+                            </label>
+                            <Input
+                              value={newTicketTitle}
+                              onChange={(e) => setNewTicketTitle(e.target.value)}
+                              placeholder="Brief description of the issue"
+                              data-testid="input-ticket-title"
+                            />
+                          </div>
+                          
+                          <div>
+                            <label className="block text-sm font-medium mb-2 text-slate-900 dark:text-white">
+                              Description
+                            </label>
+                            <Textarea
+                              value={newTicketDescription}
+                              onChange={(e) => setNewTicketDescription(e.target.value)}
+                              placeholder="Detailed description of the issue"
+                              className="min-h-[80px]"
+                              data-testid="textarea-ticket-description"
+                            />
+                          </div>
+                          
+                          <div>
+                            <label className="block text-sm font-medium mb-2 text-slate-900 dark:text-white">
+                              Priority
+                            </label>
+                            <Select value={newTicketPriority} onValueChange={setNewTicketPriority}>
+                              <SelectTrigger data-testid="select-ticket-priority">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="low">Low</SelectItem>
+                                <SelectItem value="medium">Medium</SelectItem>
+                                <SelectItem value="high">High</SelectItem>
+                                <SelectItem value="urgent">Urgent</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          
+                          <div>
+                            <label className="block text-sm font-medium mb-2 text-slate-900 dark:text-white">
+                              Category
+                            </label>
+                            <Input
+                              value={newTicketCategory}
+                              onChange={(e) => setNewTicketCategory(e.target.value)}
+                              placeholder="e.g., Hardware, Software, Network"
+                              data-testid="input-ticket-category"
+                            />
+                          </div>
+                          
+                          <div>
+                            <label className="block text-sm font-medium mb-2 text-slate-900 dark:text-white">
+                              Subcategory
+                            </label>
+                            <Input
+                              value={newTicketSubcategory}
+                              onChange={(e) => setNewTicketSubcategory(e.target.value)}
+                              placeholder="e.g., Laptop, Email, WiFi"
+                              data-testid="input-ticket-subcategory"
+                            />
+                          </div>
+                          
+                          <Button
+                            onClick={() => {
+                              createTicketMutation.mutate({
+                                type: newTicketType,
+                                title: newTicketTitle,
+                                description: newTicketDescription,
+                                priority: newTicketPriority,
+                                category: newTicketCategory,
+                                subcategory: newTicketSubcategory
+                              });
+                            }}
+                            disabled={createTicketMutation.isPending || !newTicketTitle.trim() || !newTicketDescription.trim()}
+                            className="w-full"
+                            data-testid="button-create-ticket"
+                          >
+                            <Plus className="w-4 h-4 mr-2" />
+                            {createTicketMutation.isPending ? 'Creating...' : 'Create Ticket'}
+                          </Button>
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  </TabsContent>
+                  
+                  <TabsContent value="user-tickets" className="flex-1 p-4">
+                    <div>
+                      <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-4">
+                        User's Previous Tickets
+                      </h3>
+                      
+                      <ScrollArea className="h-full">
+                        <div className="space-y-2">
+                          {userPreviousTickets.length > 0 ? (
+                            userPreviousTickets.map((ticket) => (
+                              <Card 
+                                key={ticket.id} 
+                                className="hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                                data-testid={`card-user-ticket-${ticket.id}`}
+                              >
+                                <CardContent className="p-3">
+                                  <div className="flex justify-between items-start mb-2">
+                                    <div>
+                                      <h4 className="font-medium text-sm text-slate-900 dark:text-white line-clamp-1">
+                                        {ticket.ticketNumber}
+                                      </h4>
+                                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">
+                                        {ticket.title}
+                                      </p>
+                                    </div>
+                                    <div className="flex flex-col items-end space-y-1">
+                                      <Badge className={`text-xs ${getPriorityColor(ticket.priority)}`}>
+                                        {ticket.priority}
+                                      </Badge>
+                                      <Badge variant="outline" className="text-xs">
+                                        {ticket.status}
+                                      </Badge>
+                                    </div>
+                                  </div>
+                                  <div className="flex justify-between items-center text-xs text-slate-600 dark:text-slate-400">
+                                    <span>{ticket.type}</span>
+                                    <span>{formatTime(ticket.createdAt || new Date().toISOString())}</span>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            ))
+                          ) : (
+                            <div className="text-center py-8 text-slate-500 dark:text-slate-400">
+                              <Ticket className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                              <p>No previous tickets found</p>
+                            </div>
+                          )}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  </TabsContent>
+                </Tabs>
+              </div>
+            </div>
             </>
           ) : (
             // No chat selected

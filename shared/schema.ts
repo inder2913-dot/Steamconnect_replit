@@ -131,6 +131,28 @@ export const chatAgents = pgTable("chat_agents", {
   createdAt: timestamp("created_at").defaultNow()
 });
 
+// ITSM Tickets Table
+export const itsmTickets = pgTable("itsm_tickets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ticketNumber: text("ticket_number").notNull().unique(),
+  type: text("type").notNull(), // 'incident' or 'service_request'
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  priority: text("priority").notNull().default('medium'), // low, medium, high, urgent
+  status: text("status").notNull().default('new'), // new, in_progress, resolved, closed
+  category: text("category"),
+  subcategory: text("subcategory"),
+  requestedFor: text("requested_for").notNull(), // User ID or email
+  requestedBy: text("requested_by").notNull(), // User ID or email
+  assignedTo: text("assigned_to"), // Agent ID
+  chatId: varchar("chat_id").references(() => chats.id), // Link to originating chat
+  dueDate: timestamp("due_date"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  metadata: jsonb("metadata") // Additional ITSM system data
+});
+
 // Relations
 export const chatGroupsRelations = relations(chatGroups, ({ many }) => ({
   chats: many(chats),
@@ -187,6 +209,13 @@ export const chatAgentsRelations = relations(chatAgents, ({ one }) => ({
   })
 }));
 
+export const itsmTicketsRelations = relations(itsmTickets, ({ one }) => ({
+  chat: one(chats, {
+    fields: [itsmTickets.chatId],
+    references: [chats.id]
+  })
+}));
+
 // Insert schemas
 export const insertChatGroupSchema = createInsertSchema(chatGroups).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertChatSchema = createInsertSchema(chats).omit({ id: true, createdAt: true, updatedAt: true, lastMessageAt: true });
@@ -194,6 +223,7 @@ export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ i
 export const insertChatFileSchema = createInsertSchema(chatFiles).omit({ id: true, createdAt: true });
 export const insertCannedMessageSchema = createInsertSchema(cannedMessages).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertChatAgentSchema = createInsertSchema(chatAgents).omit({ id: true, createdAt: true });
+export const insertItsmTicketSchema = createInsertSchema(itsmTickets).omit({ id: true, createdAt: true, updatedAt: true });
 
 // Types
 export type ChatGroup = typeof chatGroups.$inferSelect;
@@ -202,6 +232,7 @@ export type ChatMessage = typeof chatMessages.$inferSelect;
 export type ChatFile = typeof chatFiles.$inferSelect;
 export type CannedMessage = typeof cannedMessages.$inferSelect;
 export type ChatAgent = typeof chatAgents.$inferSelect;
+export type ItsmTicket = typeof itsmTickets.$inferSelect;
 
 export type InsertChatGroup = z.infer<typeof insertChatGroupSchema>;
 export type InsertChat = z.infer<typeof insertChatSchema>;
@@ -209,3 +240,4 @@ export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type InsertChatFile = z.infer<typeof insertChatFileSchema>;
 export type InsertCannedMessage = z.infer<typeof insertCannedMessageSchema>;
 export type InsertChatAgent = z.infer<typeof insertChatAgentSchema>;
+export type InsertItsmTicket = z.infer<typeof insertItsmTicketSchema>;

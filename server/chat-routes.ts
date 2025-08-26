@@ -8,14 +8,17 @@ import {
   chatFiles,
   cannedMessages,
   chatAgents,
+  itsmTickets,
   insertChatGroupSchema,
   insertChatSchema,
   insertChatMessageSchema,
   insertCannedMessageSchema,
   insertChatAgentSchema,
+  insertItsmTicketSchema,
   type Chat,
   type ChatMessage,
-  type ChatGroup
+  type ChatGroup,
+  type ItsmTicket
 } from "@shared/schema";
 // import { ObjectStorageService } from "./objectStorage";
 import multer from "multer";
@@ -573,6 +576,65 @@ export function setupChatRoutes(app: Express, io: any) {
     } catch (error) {
       console.error("Error updating ITSM data:", error);
       res.status(500).json({ error: "Failed to update ITSM data" });
+    }
+  });
+
+  // ===== ITSM TICKET ROUTES =====
+
+  // Create new ITSM ticket
+  app.post("/api/itsm/tickets", async (req, res) => {
+    try {
+      const ticketData = insertItsmTicketSchema.parse(req.body);
+      
+      // Generate ticket number
+      const ticketCount = await db.$count(itsmTickets);
+      const ticketNumber = `INC-${(ticketCount + 1).toString().padStart(6, '0')}`;
+      
+      const [ticket] = await db.insert(itsmTickets).values({
+        ...ticketData,
+        ticketNumber,
+        status: 'open'
+      }).returning();
+      
+      res.json(ticket);
+    } catch (error) {
+      console.error("Error creating ITSM ticket:", error);
+      res.status(500).json({ error: "Failed to create ITSM ticket" });
+    }
+  });
+
+  // Get user's previous tickets
+  app.get("/api/itsm/user/:userId/tickets", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const tickets = await db.query.itsmTickets.findMany({
+        where: eq(itsmTickets.userId, userId),
+        orderBy: [desc(itsmTickets.createdAt)],
+        limit: 10
+      });
+      res.json(tickets);
+    } catch (error) {
+      console.error("Error fetching user tickets:", error);
+      res.status(500).json({ error: "Failed to fetch user tickets" });
+    }
+  });
+
+  // Get user's previous chats
+  app.get("/api/chat/user/:userId/previous-chats", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const previousChats = await db.query.chats.findMany({
+        where: and(
+          eq(chats.userId, userId),
+          inArray(chats.status, ['resolved', 'closed'])
+        ),
+        orderBy: [desc(chats.createdAt)],
+        limit: 10
+      });
+      res.json(previousChats);
+    } catch (error) {
+      console.error("Error fetching user's previous chats:", error);
+      res.status(500).json({ error: "Failed to fetch user's previous chats" });
     }
   });
 }
