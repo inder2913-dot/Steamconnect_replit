@@ -111,7 +111,11 @@ Stream details:
             <Route path="/remote-agent-test" component={RemoteAgentTest} />
             <Route path="/tanoshii" component={TanoshiiPlatform} />
             <Route path="/chat" component={ChatPortal} />
-            <Route path="/chat/agent" component={ChatAgentPortal} />
+            <Route path="/chat/agent">
+              <AuthGuard requireAuth={true}>
+                <ChatAgentPortal />
+              </AuthGuard>
+            </Route>
             <Route path="/user">
               <UserPortal />
             </Route>
