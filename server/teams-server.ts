@@ -10,8 +10,13 @@ import {
 } from "botbuilder";
 import { TeamsBot } from "../teams-app/teams-bot";
 
-// Configuration for Teams bot  
-const botFrameworkAuthentication = createBotFrameworkAuthenticationFromConfiguration();
+// Configuration for Teams bot
+const botFrameworkAuthentication = createBotFrameworkAuthenticationFromConfiguration(null, {
+  MicrosoftAppId: process.env.MICROSOFT_APP_ID || '',
+  MicrosoftAppPassword: process.env.MICROSOFT_APP_PASSWORD || '',
+  MicrosoftAppType: process.env.MICROSOFT_APP_TYPE || 'MultiTenant',
+  MicrosoftAppTenantId: process.env.MICROSOFT_APP_TENANT_ID || ''
+});
 
 // Create adapter
 const adapter = new CloudAdapter(botFrameworkAuthentication);
@@ -95,26 +100,28 @@ class TeamsConversationBot extends TeamsBot {
     const conversationReference = this.getConversationReference(userId);
     if (conversationReference) {
       // Use adapter to continue conversation and send message
-      await adapter.continueConversationAsync(botFrameworkAuthentication, conversationReference, async (context: TurnContext) => {
+      await adapter.continueConversationAsync(conversationReference, async (context: TurnContext) => {
         await context.sendActivity(`**${agentName}**: ${message}`);
       });
     }
   }
 }
 
-export function setupTeamsBot(app: any, io: any) {
+export function setupTeamsBot(io: any) {
   // Create Teams bot instance
   const teamsBot = new TeamsConversationBot(io, conversationState, userState);
 
-  // Add Teams endpoints to the existing Express app
-  
+  // Create HTTP server for Teams bot
+  const server = restify.createServer();
+  server.use(restify.plugins.bodyParser());
+
   // Listen for incoming requests
-  app.post('/api/teams/messages', async (req: any, res: any) => {
-    await adapter.process(req, res as any, (context) => teamsBot.run(context));
+  server.post('/api/teams/messages', async (req, res) => {
+    await adapter.process(req, res, (context) => teamsBot.run(context));
   });
 
   // API endpoint for agents to send messages to Teams users
-  app.post('/api/teams/send-message', async (req: any, res: any) => {
+  server.post('/api/teams/send-message', async (req, res) => {
     try {
       const { userId, agentName, message } = req.body;
       
@@ -133,11 +140,11 @@ export function setupTeamsBot(app: any, io: any) {
   });
 
   // Health check endpoint
-  app.get('/api/teams/health', (req: any, res: any) => {
+  server.get('/api/teams/health', (req, res) => {
     res.json({ status: 'healthy', timestamp: new Date().toISOString() });
   });
 
-  return teamsBot;
+  return { server, teamsBot };
 }
 
 // Export types for use in other files

@@ -967,20 +967,5 @@ export function registerRoutes(app: Express): Server {
     });
   });
 
-  // Setup Teams bot integration (temporarily disabled due to configuration issues)
-  try {
-    if (process.env.MICROSOFT_APP_ID && process.env.MICROSOFT_APP_PASSWORD) {
-      console.log('🤖 Setting up Microsoft Teams bot integration...');
-      setupTeamsBot(app, io);
-      console.log('🤖 Teams bot integration enabled successfully');
-    } else {
-      console.log('🤖 Teams integration disabled - missing environment variables');
-      console.log('🤖 To enable: Set MICROSOFT_APP_ID and MICROSOFT_APP_PASSWORD in environment');
-    }
-  } catch (error) {
-    console.error('🤖 Failed to setup Teams bot:', error);
-    console.log('🤖 Teams integration disabled - check configuration');
-  }
-
   return httpServer;
 }
