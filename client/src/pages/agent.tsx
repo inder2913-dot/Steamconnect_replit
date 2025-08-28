@@ -91,7 +91,48 @@ export default function AdminPortal() {
       setIsConnected(false);
     });
 
-    // WebRTC signaling events
+    // Handle user joining session - trigger WebRTC connection
+    socketConnection.on('join-session', async (data) => {
+      if (data.role === 'guest' && currentSession?.pin) {
+        console.log('Agent: User joined session, starting WebRTC...');
+        setSessionState('active');
+        setIsVideoSessionActive(true);
+        
+        // Start agent's own audio stream for communication
+        try {
+          console.log('Agent: Requesting microphone access...');
+          const agentStream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: false
+          });
+          
+          // Mute by default
+          const audioTrack = agentStream.getAudioTracks()[0];
+          if (audioTrack) {
+            audioTrack.enabled = false;
+            console.log('Agent: Microphone obtained and muted by default');
+          }
+          
+          // Store agent's audio stream globally for the toggle function
+          (window as any).agentAudioStream = agentStream;
+          
+          // Store reference to add to peer connection later when it's established
+          (window as any).agentAudioTrackToAdd = agentStream.getAudioTracks()[0];
+        } catch (error) {
+          console.error('Agent: Failed to get microphone access:', error);
+          toast({
+            title: 'Microphone Access Required',
+            description: 'Please allow microphone access to communicate with the user.',
+            variant: 'destructive'
+          });
+        }
+        
+        // Join as receiver for WebRTC
+        socketConnection.emit('join-as-receiver');
+      }
+    });
+
+    // WebRTC signaling events (legacy - for direct streaming)
     socketConnection.on('sender-joined', async () => {
       console.log('Agent: User joined as sender, joining as receiver...');
       setSessionState('active');
