@@ -366,14 +366,24 @@ export function registerRoutes(app: Express): Server {
       const roomName = `session-${pin}`;
       socket.join(roomName);
       
-      // Store session with timestamps
-      const now = new Date();
-      activeSessions.set(pin, { 
-        hostSocketId: socket.id, 
-        annotations: [],
-        createdAt: now,
-        lastActivity: now
-      });
+      // Update existing session or create new one
+      const existingSession = activeSessions.get(pin);
+      if (existingSession) {
+        // Update existing session with host socket ID
+        existingSession.hostSocketId = socket.id;
+        existingSession.lastActivity = new Date();
+        console.log('Host connected to existing session:', pin);
+      } else {
+        // Create new session if it doesn't exist
+        const now = new Date();
+        activeSessions.set(pin, { 
+          hostSocketId: socket.id, 
+          annotations: [],
+          createdAt: now,
+          lastActivity: now
+        });
+        console.log('Host created new session:', pin);
+      }
       
       sendUserCounts(pin);
       socket.to(roomName).emit('host-joined');
