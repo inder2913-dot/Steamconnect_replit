@@ -432,9 +432,10 @@ export function registerRoutes(app: Express): Server {
       sendUserCounts(sessionId);
     });
 
-    // Simple-stream WebRTC signaling handlers
+    // Session-aware WebRTC signaling handlers
     socket.on('join-as-sender', () => {
-      console.log('Sender joined (legacy):', socket.id);
+      console.log('Sender joined:', socket.id);
+      console.log('🔴 Socket session pin:', socket.data.sessionPin);
       
       // Don't override existing session role if already set
       if (!socket.data.role) {
@@ -442,11 +443,21 @@ export function registerRoutes(app: Express): Server {
       }
       
       console.log('🔴 Socket role after join-as-sender:', socket.data.role);
-      socket.broadcast.emit('sender-joined');
+      
+      // If in a session, broadcast only to that session room
+      if (socket.data.sessionPin) {
+        const roomName = `session-${socket.data.sessionPin}`;
+        console.log('🔴 Broadcasting sender-joined to session room:', roomName);
+        socket.to(roomName).emit('sender-joined');
+      } else {
+        // Fallback to global broadcast for direct streaming
+        socket.broadcast.emit('sender-joined');
+      }
     });
 
     socket.on('join-as-receiver', () => {
-      console.log('User joined as receiver (legacy):', socket.id);
+      console.log('Agent joined as receiver:', socket.id);
+      console.log('🔴 Socket session pin:', socket.data.sessionPin);
       
       // Don't override existing session role if already set
       if (!socket.data.role) {
@@ -454,23 +465,56 @@ export function registerRoutes(app: Express): Server {
       }
       
       console.log('🔴 Socket role after join-as-receiver:', socket.data.role);
-      socket.broadcast.emit('receiver-joined');
+      
+      // If in a session, broadcast only to that session room
+      if (socket.data.sessionPin) {
+        const roomName = `session-${socket.data.sessionPin}`;
+        console.log('🔴 Broadcasting receiver-joined to session room:', roomName);
+        socket.to(roomName).emit('receiver-joined');
+      } else {
+        // Fallback to global broadcast for direct streaming
+        socket.broadcast.emit('receiver-joined');
+      }
     });
 
-    // WebRTC signaling - scoped to session
+    // Session-aware WebRTC signaling
     socket.on('offer', (offer) => {
       console.log('Relaying offer from sender to receiver');
-      socket.broadcast.emit('offer', offer);
+      console.log('🔴 Socket session pin for offer:', socket.data.sessionPin);
+      
+      if (socket.data.sessionPin) {
+        const roomName = `session-${socket.data.sessionPin}`;
+        console.log('🔴 Sending offer to session room:', roomName);
+        socket.to(roomName).emit('offer', offer);
+      } else {
+        socket.broadcast.emit('offer', offer);
+      }
     });
 
     socket.on('answer', (answer) => {
       console.log('Relaying answer from receiver to sender');
-      socket.broadcast.emit('answer', answer);
+      console.log('🔴 Socket session pin for answer:', socket.data.sessionPin);
+      
+      if (socket.data.sessionPin) {
+        const roomName = `session-${socket.data.sessionPin}`;
+        console.log('🔴 Sending answer to session room:', roomName);
+        socket.to(roomName).emit('answer', answer);
+      } else {
+        socket.broadcast.emit('answer', answer);
+      }
     });
 
     socket.on('ice-candidate', (candidate) => {
       console.log('Relaying ICE candidate');
-      socket.broadcast.emit('ice-candidate', candidate);
+      console.log('🔴 Socket session pin for ICE:', socket.data.sessionPin);
+      
+      if (socket.data.sessionPin) {
+        const roomName = `session-${socket.data.sessionPin}`;
+        console.log('🔴 Sending ICE candidate to session room:', roomName);
+        socket.to(roomName).emit('ice-candidate', candidate);
+      } else {
+        socket.broadcast.emit('ice-candidate', candidate);
+      }
     });
 
     // Handle video dimensions sharing for better coordinate mapping
