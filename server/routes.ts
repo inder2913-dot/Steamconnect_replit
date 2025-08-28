@@ -743,46 +743,7 @@ export function registerRoutes(app: Express): Server {
       }
     });
 
-    // Legacy simple streaming support (for backwards compatibility)
-    socket.on('join-as-sender', () => {
-      console.log('User joined as sender (legacy):', socket.id);
-      socket.data.role = 'sender';
-      socket.join('streaming-room');
-      
-      const room = io.sockets.adapter.rooms.get('streaming-room');
-      let senders = 0, receivers = 0;
-      
-      if (room) {
-        room.forEach(socketId => {
-          const socket = io.sockets.sockets.get(socketId);
-          if (socket?.data?.role === 'sender') senders++;
-          if (socket?.data?.role === 'receiver') receivers++;
-        });
-      }
-      
-      io.to('streaming-room').emit('user-count', { senders, receivers });
-      socket.to('streaming-room').emit('sender-joined');
-    });
-
-    socket.on('join-as-receiver', () => {
-      console.log('User joined as receiver (legacy):', socket.id);
-      socket.data.role = 'receiver';
-      socket.join('streaming-room');
-      
-      const room = io.sockets.adapter.rooms.get('streaming-room');
-      let senders = 0, receivers = 0;
-      
-      if (room) {
-        room.forEach(socketId => {
-          const socket = io.sockets.sockets.get(socketId);
-          if (socket?.data?.role === 'sender') senders++;
-          if (socket?.data?.role === 'receiver') receivers++;
-        });
-      }
-      
-      io.to('streaming-room').emit('user-count', { senders, receivers });
-      socket.to('streaming-room').emit('receiver-joined');
-    });
+    // Legacy handlers removed - duplicates were overriding main handlers
   });
 
   // Admin-only middleware
